@@ -49,16 +49,16 @@ function spotifySearchUrl(artist: string, title: string): string {
   return `https://open.spotify.com/search/${encodeURIComponent(`${artist} ${title}`.trim())}`;
 }
 
-async function searchItunes(term: string, limit = 10): Promise<ItunesTrack[]> {
+async function searchItunes(term: string, limit = 15, country = "SK"): Promise<ItunesTrack[]> {
   const url = new URL("https://itunes.apple.com/search");
   url.search = new URLSearchParams({
     term,
     media: "music",
     entity: "song",
     limit: String(limit),
-    country: "SK",
+    country,
   }).toString();
-  const response = await fetch(url, { signal: AbortSignal.timeout(5000), redirect: "error" });
+  const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
   if (!response.ok) return [];
   const data = await response.json().catch(() => null);
   return Array.isArray(data?.results) ? (data.results as ItunesTrack[]) : [];
@@ -118,7 +118,10 @@ Deno.serve(async (request) => {
       return json({ tracks: [track] });
     }
 
-    const rawTracks = await searchItunes(query, 10);
+    let rawTracks = await searchItunes(query, 15, "SK");
+    if (rawTracks.length === 0) {
+      rawTracks = await searchItunes(query, 15, "US");
+    }
     const tracks: MusicResult[] = rawTracks.flatMap((item, index) => {
       const title = typeof item.trackName === "string" ? item.trackName.trim().slice(0, 140) : "";
       const artist = typeof item.artistName === "string" ? item.artistName.trim().slice(0, 140) : "";
