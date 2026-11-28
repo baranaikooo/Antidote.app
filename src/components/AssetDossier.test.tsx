@@ -65,8 +65,6 @@ describe("AssetDossier Bento Profile", () => {
         onUpdateUser={vi.fn()}
         onBack={vi.fn()}
         onSettings={onSettings}
-        pendingRadius={null}
-        onChangeRadius={vi.fn()}
       />,
     );
 
@@ -74,8 +72,8 @@ describe("AssetDossier Bento Profile", () => {
     expect(screen.getByRole("heading", { name: "Marek" })).toBeVisible();
     expect(screen.getByText(/Ráno behám pri Dunaji/)).toBeVisible();
     expect(screen.getByText("1 / 4")).toBeVisible();
-    expect(screen.getByText("Do 35 km")).toBeVisible();
-    expect(screen.getByText("Ženy")).toBeVisible();
+    expect(screen.queryByText("Okruh hľadania")).not.toBeInTheDocument();
+    expect(screen.queryByText("Koho hľadáš")).not.toBeInTheDocument();
     expect(screen.getByText("Bezpečný")).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "Nastavenia" }));
@@ -107,8 +105,6 @@ describe("AssetDossier Bento Profile", () => {
         onUpdateUser={onUpdateUser}
         onBack={vi.fn()}
         onSettings={vi.fn()}
-        pendingRadius={null}
-        onChangeRadius={vi.fn()}
       />,
     );
 

@@ -336,7 +336,6 @@ export function SystemConfig({
         </div>
       </section>
 
-      <AndroidUpdateSettings />
       {user.id && <MessageNotificationSettings key={user.id} userId={user.id} />}
 
       <details className="personal-section settings-disclosure">
@@ -404,6 +403,8 @@ export function SystemConfig({
           <ChevronRight className="size-5" />
         </button>
       </details>
+
+      <AndroidUpdateSettings />
 
       <Drawer
         open={showWipeConfirm || showLogoutConfirm}

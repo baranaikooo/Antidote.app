@@ -65,6 +65,8 @@ describe("Android app updates", () => {
     vi.mocked(installAndroidUpdate).mockResolvedValue({ state: "permission" });
     render(<AndroidUpdateProvider enabled><AndroidUpdateSettings /></AndroidUpdateProvider>);
     expect(await screen.findByText("Nainštalovaná verzia 1.0.3")).toBeInTheDocument();
+    expect(await screen.findByText("Stiahnuť aktualizáciu")).not.toBeVisible();
+    fireEvent.click(screen.getByText("Aktualizácie aplikácie"));
     expect(await screen.findByText("Dostupná verzia 1.0.4")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Stiahnuť aktualizáciu" }));
     expect(await screen.findByText(/Inštalácia z Antidote nie je povolená/)).toBeInTheDocument();
