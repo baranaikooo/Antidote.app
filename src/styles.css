@@ -253,6 +253,8 @@ html.dark {
 :root {
   --m3-primary-container: color-mix(in srgb, var(--accent) 17%, var(--card));
   --m3-on-primary-container: var(--foreground);
+  /* Capacitor supplies the inset when the Android WebView cannot report it. */
+  --app-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   --app-line: var(--border);
   --app-radius: 1rem;
   --control-radius: 0.75rem;
@@ -261,6 +263,11 @@ html.dark {
   --app-ease: var(--m3-ease-spatial);
   --app-ink: var(--dark-canvas);
   --app-paper: #f1f1f1;
+}
+
+.app-shell {
+  /* Keep the system status bar outside the scrollable content. */
+  padding-top: var(--app-safe-top);
 }
 
 .discover-topline > div svg circle { fill: var(--accent); }
@@ -287,7 +294,7 @@ html.dark {
 
 .onboarding-viewport {
   max-width: 34rem;
-  padding-block: max(1rem, env(safe-area-inset-top)) max(2rem, env(safe-area-inset-bottom));
+  padding-block: 1rem max(2rem, env(safe-area-inset-bottom));
   padding-inline: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
 }
 
@@ -327,7 +334,7 @@ html.dark {
 
 .priority-balance {
   position: sticky;
-  top: env(safe-area-inset-top, 0px);
+  top: 0;
   z-index: 2;
   padding-block: 0.375rem;
   background: var(--background);
@@ -373,7 +380,7 @@ html.dark {
   width: 3rem;
   height: 3rem;
   place-items: center;
-  scroll-margin-top: calc(6rem + env(safe-area-inset-top, 0px));
+  scroll-margin-top: 6rem;
   border: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 12%, var(--card));
@@ -433,11 +440,11 @@ html.dark {
   color: var(--foreground);
 }
 .app-main-viewport {
-  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-top: 1rem;
   padding-inline: var(--app-gutter);
   padding-bottom: calc(4.75rem + var(--app-bottom));
 }
-.update-notice { position: fixed; z-index: 45; top: max(0.75rem, env(safe-area-inset-top)); left: 50%; display: flex; width: min(calc(100% - 2rem), 28rem); align-items: center; gap: 0.5rem; padding: 0.625rem 0.625rem 0.625rem 0.875rem; transform: translateX(-50%); border: 0; border-radius: 1.5rem; background: color-mix(in srgb, var(--card) 94%, var(--accent)); color: var(--foreground); box-shadow: 0 8px 24px #0002; font-size: 0.875rem; }
+.update-notice { position: fixed; z-index: 45; top: calc(var(--app-safe-top) + 0.75rem); left: 50%; display: flex; width: min(calc(100% - 2rem), 28rem); align-items: center; gap: 0.5rem; padding: 0.625rem 0.625rem 0.625rem 0.875rem; transform: translateX(-50%); border: 0; border-radius: 1.5rem; background: color-mix(in srgb, var(--card) 94%, var(--accent)); color: var(--foreground); box-shadow: 0 8px 24px #0002; font-size: 0.875rem; }
 .update-notice > svg { flex: none; color: var(--accent); }
 .update-notice > span, .update-notice .update-progress { flex: 1; min-width: 0; }
 .update-progress { margin-block: 0.4rem; }
@@ -1025,7 +1032,6 @@ html.dark {
 
 .thread-viewport {
   padding: 0;
-  padding-top: env(safe-area-inset-top);
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   overflow: hidden;
 }
@@ -1372,14 +1378,14 @@ html.dark {
 @media (min-width: 900px) {
   .app-main .app-main-viewport {
     max-width: 56rem;
-    padding-top: calc(5.25rem + env(safe-area-inset-top));
+    padding-top: 5.25rem;
     padding-bottom: 2.5rem;
   }
   .app-main .personal-screen {
     max-width: 52rem;
   }
   .app-main .app-nav-dock {
-    inset: max(0.875rem, env(safe-area-inset-top)) var(--app-gutter) auto;
+    inset: calc(var(--app-safe-top) + 0.875rem) var(--app-gutter) auto;
     max-width: 32rem;
     padding: 0;
     border-top: 0;
@@ -1427,7 +1433,7 @@ html.dark {
 
 .welcome-viewport {
   max-width: 33rem;
-  padding-block: max(clamp(1rem, 6dvh, 4rem), env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-bottom));
+  padding-block: clamp(1rem, 6dvh, 4rem) max(1.25rem, env(safe-area-inset-bottom));
   padding-inline: max(1.25rem, env(safe-area-inset-left)) max(1.25rem, env(safe-area-inset-right));
 }
 .welcome-screen {
@@ -1555,7 +1561,7 @@ html.dark {
   display: flex;
   max-width: 30rem;
   flex-direction: column;
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
+  padding: 1rem max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
 }
 .permission-primer {
   display: grid;
@@ -1857,7 +1863,7 @@ html.dark {
 /* Profile Bento (Návrh C - Material 3 Expressive) */
 .profile-bento-page {
   gap: 0.875rem;
-  padding-top: max(0.875rem, env(safe-area-inset-top));
+  padding-top: 0.875rem;
   padding-bottom: 1.5rem;
 }
 
