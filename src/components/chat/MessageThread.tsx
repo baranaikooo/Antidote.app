@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, Eye, Mic, MoreVertical, Reply, Send, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, Eye, Image, Mic, MoreVertical, Reply, Send, X } from "lucide-react";
 import type { ChatMessage, Conversation } from "@/lib/resonance";
 import {
   fetchSharedProfileVideos,
@@ -512,7 +512,7 @@ export function MessageThread({
 
   return (
     <section className="conversation-screen" aria-label="Rozhovor">
-      <header className="conversation-header flex shrink-0 items-center justify-between gap-3 px-3 py-3">
+      <header className="conversation-header flex shrink-0 items-center justify-between gap-3 py-3">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
@@ -637,7 +637,7 @@ export function MessageThread({
         ref={viewport}
         role="region"
         aria-label="História správ"
-        className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 [overflow-anchor:none]"
+        className="conversation-history min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain [overflow-anchor:none]"
         onScroll={trackScroll}
       >
         {loadFailed && (
@@ -1016,7 +1016,7 @@ export function MessageThread({
                   aria-controls="chat-media-picker"
                   onClick={() => setShowGifs((open) => !open)}
                 >
-                  <Sparkles className="size-5" aria-hidden="true" />
+                  <Image className="size-5" aria-hidden="true" />
                 </button>
                 <textarea
                   ref={composerInput}

@@ -368,7 +368,7 @@ export function Chamber({
       className="conversation-screen"
       aria-label={onAnswer ? "Hlasová odpoveď" : "Hlasová správa"}
     >
-      <header className="conversation-header flex shrink-0 items-center gap-3 px-3 py-3">
+      <header className="conversation-header flex shrink-0 items-center gap-3 py-3">
         <button
           type="button"
           aria-label="Späť na rozhovor"
@@ -387,7 +387,7 @@ export function Chamber({
           <p className="text-sm text-muted-foreground">{name}</p>
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+      <div className="conversation-history min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="rounded-2xl bg-card p-4">
           <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{prompt}</p>
           <p className="mt-2 text-sm text-muted-foreground">

@@ -31,7 +31,6 @@ import {
 
 import { Landing } from "@/features/onboarding/LandingScreen";
 import type { GoogleProfile } from "@/components/GoogleSignInButton";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useHaptic } from "@/hooks/use-haptics";
 import {
   attachStreamToVideo,
@@ -138,7 +137,6 @@ export const Route = createFileRoute("/")({
 function Shell({
   children,
   landing = false,
-  mobileLanding = false,
   primer = false,
   main = false,
   thread = false,
@@ -147,7 +145,6 @@ function Shell({
 }: {
   children: React.ReactNode;
   landing?: boolean;
-  mobileLanding?: boolean;
   primer?: boolean;
   main?: boolean;
   thread?: boolean;
@@ -159,23 +156,10 @@ function Shell({
   const onboardingStep = onboardingScreen && ONBOARDING_STEP_LABELS[onboardingScreen];
   return (
     <div
-      className={`relative h-[100dvh] w-full overflow-hidden ${primer ? "bg-background" : main ? "app-main" : mobileLanding ? "app-mobile-welcome" : landing ? "app-welcome" : onboarding ? "app-onboarding" : ""}`}
+      className={`relative h-[100dvh] w-full overflow-hidden ${primer ? "bg-background" : main ? "app-main" : onboarding ? "app-onboarding" : ""}`}
     >
-      {landing && !mobileLanding && !primer && (
-        <picture>
-          <source srcSet="/antidote-fold.webp" type="image/webp" />
-          <img
-            className="landing-art"
-            src="/antidote-fold.jpg"
-            alt=""
-            width={1536}
-            height={1024}
-            fetchPriority="high"
-          />
-        </picture>
-      )}
       <div
-        className={`mx-auto h-full max-w-2xl overflow-y-auto overscroll-contain px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${primer ? "permission-primer-viewport" : mobileLanding ? "mobile-welcome-viewport" : landing ? "landing-viewport" : main ? "app-main-viewport" : thread ? "thread-viewport" : onboarding ? "onboarding-viewport" : "pb-28 pt-5"}`}
+        className={`mx-auto h-full max-w-2xl overflow-y-auto overscroll-contain px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${primer ? "permission-primer-viewport" : landing ? "welcome-viewport" : main ? "app-main-viewport" : thread ? "thread-viewport" : onboarding ? "onboarding-viewport" : "pb-28 pt-5"}`}
       >
         {onboarding && (
           <header className="onboarding-header">
@@ -295,7 +279,7 @@ const AppChrome = registerPlugin<{ setTheme(options: { dark: boolean }): Promise
   "AppChrome",
 );
 
-function useTheme(darkChrome: boolean): [ThemeMode, (m: ThemeMode) => void] {
+function useTheme(): [ThemeMode, (m: ThemeMode) => void] {
   const [mode, setMode] = useState<ThemeMode>(() => {
     if (typeof window === "undefined") return "system";
     return (localStorage.getItem("reson:theme") as ThemeMode) || "system";
@@ -308,7 +292,7 @@ function useTheme(darkChrome: boolean): [ThemeMode, (m: ThemeMode) => void] {
       document.documentElement.classList.toggle("dark", dark);
       document.documentElement.classList.toggle("light", !dark);
       if (Capacitor.isPluginAvailable("AppChrome")) {
-        void AppChrome.setTheme({ dark: darkChrome || dark }).catch(() => {});
+        void AppChrome.setTheme({ dark }).catch(() => {});
       }
     }
 
@@ -326,7 +310,7 @@ function useTheme(darkChrome: boolean): [ThemeMode, (m: ThemeMode) => void] {
     const onSystemTheme = (event: MediaQueryListEvent) => applyTheme(event.matches);
     systemTheme.addEventListener("change", onSystemTheme);
     return () => systemTheme.removeEventListener("change", onSystemTheme);
-  }, [darkChrome, mode]);
+  }, [mode]);
 
   return [mode, setMode];
 }
@@ -378,9 +362,7 @@ function AntidoteApp() {
   const [screen, setScreen] = useState<Screen>("landing");
   const onboardingStage = getOnboardingStage(screen);
   const [resumedOnboarding, setResumedOnboarding] = useState<Screen | null>(null);
-  const isNarrowScreen = useIsMobile();
-  const mobileLayout = isNarrowScreen || Capacitor.getPlatform() === "android";
-  const [theme, setTheme] = useTheme(screen === "landing" && !mobileLayout);
+  const [theme, setTheme] = useTheme();
   const themeLoadedRef = useRef(false);
   const themeRef = useRef(theme);
 
@@ -1454,7 +1436,6 @@ function AntidoteApp() {
   return (
     <Shell
       landing={screen === "landing"}
-      mobileLanding={screen === "landing" && mobileLayout}
       main={showNav}
       thread={screen === "thread"}
       onboardingScreen={onboardingStage >= 0 ? screen : undefined}
@@ -1467,7 +1448,6 @@ function AntidoteApp() {
         <Suspense fallback={<AppSplash />}>
         {screen === "landing" && (
           <Landing
-            mobile={mobileLayout}
             onGoogle={(profile) => {
               haptic("success");
               setGoogleProfile(profile);
