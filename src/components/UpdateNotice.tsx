@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { RefreshCw, X } from "lucide-react";
+import { DisclosureSummary } from "@/components/ui/disclosure-summary";
 
 import {
   androidUpdatePlatform,
@@ -144,21 +145,31 @@ export function AndroidUpdateSettings() {
   const update = useContext(AndroidUpdateContext);
   if (!update?.platform) return null;
   return (
-    <section className="personal-section settings-disclosure" aria-labelledby="android-updates-heading">
-      <h2 className="personal-heading mb-2" id="android-updates-heading">Aktualizácie aplikácie</h2>
-      {update.installed && <p className="personal-intro">Nainštalovaná verzia {update.installed.name}</p>}
-      {update.available && <p className="personal-intro">Dostupná verzia {update.available.name}</p>}
-      <button
-        type="button"
-        className="personal-action mt-3"
-        disabled={update.busy}
-        onClick={() => void (update.available || update.platform === "legacy" ? update.install() : update.checkNow())}
-      >
-        {update.platform === "legacy" || update.available ? "Stiahnuť aktualizáciu" : "Skontrolovať aktualizácie"}
-      </button>
-      {update.progress && <AndroidProgress progress={update.progress} />}
-      {update.message && <p className="personal-intro" role="status">{update.message}</p>}
-    </section>
+    <details className="personal-section settings-disclosure">
+      <DisclosureSummary className="personal-summary">
+        <span>
+          <span className="personal-heading">Aktualizácie aplikácie</span>
+          {update.installed && (
+            <span className="summary-detail">Nainštalovaná verzia {update.installed.name}</span>
+          )}
+        </span>
+      </DisclosureSummary>
+      <div className="border-t border-border pb-2 pt-3">
+        {update.available && (
+          <p className="mb-3 text-sm text-muted-foreground">Dostupná verzia {update.available.name}</p>
+        )}
+        <button
+          type="button"
+          className="personal-action"
+          disabled={update.busy}
+          onClick={() => void (update.available || update.platform === "legacy" ? update.install() : update.checkNow())}
+        >
+          {update.platform === "legacy" || update.available ? "Stiahnuť aktualizáciu" : "Skontrolovať aktualizácie"}
+        </button>
+        {update.progress && <AndroidProgress progress={update.progress} />}
+        {update.message && <p className="personal-intro" role="status">{update.message}</p>}
+      </div>
+    </details>
   );
 }
 

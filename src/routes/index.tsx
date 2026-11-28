@@ -955,8 +955,8 @@ function AntidoteApp() {
   const [isLoadingMarket, setIsLoadingMarket] = useState(true);
   const [marketFailed, setMarketFailed] = useState(false);
   const [marketRevision, setMarketRevision] = useState(0);
-  const [pendingRadius, setPendingRadius] = useState<number | null>(null);
-  const savingRadiusRef = useRef(false);
+  const [savingFilters, setSavingFilters] = useState(false);
+  const savingFiltersRef = useRef(false);
 
   useEffect(() => {
     if (!profile?.topPriority) return;
@@ -989,16 +989,19 @@ function AntidoteApp() {
     };
   }, [profile, marketRevision]);
 
-  async function updateSearchRadius(radius: number) {
-    if (savingRadiusRef.current || !profile) throw new Error("Radius unavailable");
+  async function updateDiscoveryFilters(filters: Partial<Pick<UserProfile, "radiusKm" | "orientation">>) {
+    if (savingFiltersRef.current || !profile) throw new Error("Filters unavailable");
     const id = profile.id;
-    savingRadiusRef.current = true;
-    setPendingRadius(radius);
+    savingFiltersRef.current = true;
+    setSavingFilters(true);
     try {
       if (id && id !== "00000000-0000-0000-0000-000000000001") {
         const { error } = await supabase
           .from("profiles")
-          .update({ radius_km: radius })
+          .update({
+            ...(filters.radiusKm !== undefined && { radius_km: filters.radiusKm }),
+            ...(filters.orientation !== undefined && { orientation: filters.orientation }),
+          })
           .eq("id", id);
         if (error) throw error;
       }
@@ -1006,11 +1009,11 @@ function AntidoteApp() {
       setIsLoadingMarket(true);
       setLiveCandidates([]);
       setProfile((current) =>
-        current && current.id === id ? { ...current, radiusKm: radius } : current,
+        current && current.id === id ? { ...current, ...filters } : current,
       );
     } finally {
-      savingRadiusRef.current = false;
-      setPendingRadius(null);
+      savingFiltersRef.current = false;
+      setSavingFilters(false);
     }
   }
 
@@ -1750,15 +1753,15 @@ function AntidoteApp() {
           <div className="animate-kinetic-fade">
             <Dashboard
               profile={profile}
-              matches={pendingRadius === null ? rankedMatches : []}
-              pendingRadius={pendingRadius}
+              matches={savingFilters ? [] : rankedMatches}
+              savingFilters={savingFilters}
               loading={isLoadingMarket}
               failed={marketFailed}
               onRefresh={() => {
                 setIsLoadingMarket(true);
                 setMarketRevision((revision) => revision + 1);
               }}
-              onChangeRadius={updateSearchRadius}
+              onSaveFilters={updateDiscoveryFilters}
               onSelectMatch={openIntroduction}
               openingMatch={openingMatch}
               openError={openError}
@@ -1851,8 +1854,6 @@ function AntidoteApp() {
               onBack={() => setScreen("noOne")}
               onSettings={goSettings}
               onUpdateUser={setProfile}
-              pendingRadius={pendingRadius}
-              onChangeRadius={updateSearchRadius}
             />
           </div>
         )}

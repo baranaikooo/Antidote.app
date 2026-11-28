@@ -1,4 +1,3 @@
-import { Slider } from "@/components/ui/slider";
 import {
   Drawer,
   DrawerClose,
@@ -18,10 +17,8 @@ import {
   ExternalLink,
   Eye,
   Film,
-  Globe,
   Heart,
   Loader2,
-  MapPin,
   Music2,
   Pause,
   Pencil,
@@ -57,17 +54,9 @@ interface AssetDossierProps {
   onUpdateUser: React.Dispatch<React.SetStateAction<UserProfile | null>>;
   onBack: () => void;
   onSettings: () => void;
-  pendingRadius: number | null;
-  onChangeRadius: (radius: number) => Promise<void>;
 }
 
-type ProfileSheet = "reflection" | "preview" | "music" | "moments" | "filters" | "personality" | null;
-
-const TARGET_LABELS: Record<"male" | "female" | "all", string> = {
-  male: "Mužov",
-  female: "Ženy",
-  all: "Všetkých",
-};
+type ProfileSheet = "reflection" | "preview" | "music" | "moments" | "personality" | null;
 
 const ATTACHMENT_LABELS: Record<string, string> = {
   Secure: "Bezpečný",
@@ -81,8 +70,6 @@ export function AssetDossier({
   onUpdateUser,
   onBack: _onBack,
   onSettings,
-  pendingRadius,
-  onChangeRadius,
 }: AssetDossierProps) {
   const haptic = useHaptic();
   const profileHeader = useRef<HTMLElement>(null);
@@ -103,20 +90,6 @@ export function AssetDossier({
   const [activeUploadIndex, setActiveUploadIndex] = useState<number | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [confirmDeleteIndex, setConfirmDeleteIndex] = useState<number | null>(null);
-
-  const [distance, setDistance] = useState(
-    user.radiusKm && user.radiusKm < 500 ? user.radiusKm : 200,
-  );
-  const savedRadius = Math.min(user.radiusKm ?? 500, 500);
-  const effectiveRadius = pendingRadius ?? savedRadius;
-  const isGlobalMode = effectiveRadius >= 500;
-  const savingRadius = pendingRadius !== null;
-  const [radiusFailed, setRadiusFailed] = useState(false);
-
-  const [orientation, setOrientation] = useState(user.orientation || "hetero");
-  useEffect(() => {
-    setOrientation(user.orientation || "hetero");
-  }, [user.orientation]);
 
   // Spotify favorite song state + live search + audio preview player
   const [musicQuery, setMusicQuery] = useState("");
@@ -251,49 +224,6 @@ export function AssetDossier({
       toast.error("Skladbu sa nepodarilo uložiť. Skús to znova.");
     } finally {
       setSavingMusic(false);
-    }
-  }
-
-  async function saveRadius(radius: number) {
-    if (savingRadius || radius === savedRadius) return;
-    setRadiusFailed(false);
-    try {
-      await onChangeRadius(radius);
-    } catch {
-      if (savedRadius < 500) setDistance(savedRadius);
-      setRadiusFailed(true);
-    }
-  }
-
-  function getTargetMarket(gender: string, orient: string): "male" | "female" | "all" {
-    if (orient === "bi") return "all";
-    if (orient === "homo") {
-      return gender === "female" ? "female" : "male";
-    }
-    return gender === "female" ? "male" : "female";
-  }
-
-  async function handleTargetMarketChange(newTarget: "male" | "female" | "all") {
-    let calculatedOrientation: "hetero" | "homo" | "bi" = "bi";
-    if (newTarget === "all" || user.gender === "other") {
-      calculatedOrientation = "bi";
-    } else if (user.gender === newTarget) {
-      calculatedOrientation = "homo";
-    } else {
-      calculatedOrientation = "hetero";
-    }
-    setOrientation(calculatedOrientation);
-    onUpdateUser((prev) => (prev ? { ...prev, orientation: calculatedOrientation } : null));
-
-    const userId = user.id;
-    if (userId && userId !== "00000000-0000-0000-0000-000000000001") {
-      const { error } = await supabase
-        .from("profiles")
-        .update({ orientation: calculatedOrientation })
-        .eq("id", userId);
-      if (error) {
-        console.error("[AssetDossier] Failed to update orientation in DB:", error);
-      }
     }
   }
 
@@ -594,7 +524,6 @@ export function AssetDossier({
   const conscientiousnessPct = Math.round((user.conscientiousness ?? 0.5) * 100);
   const extraversionPct = Math.round((user.extraversion ?? 0.5) * 100);
   const filledVideos = snippets.filter(Boolean).length;
-  const targetMarket = getTargetMarket(user.gender, orientation);
   const song = user.favoriteSong ?? null;
 
   return (
@@ -712,50 +641,6 @@ export function AssetDossier({
                   {snippets[idx] ? `Video ${idx + 1}` : `+ Slot ${idx + 1}`}
                 </span>
               ))}
-            </div>
-          </button>
-
-
-          <button
-            type="button"
-            onClick={() => {
-              haptic("tap");
-              setActiveSheet("filters");
-            }}
-            className="profile-bento-tile profile-menu-row text-left"
-          >
-            <span className="profile-bento-icon-box">
-              {isGlobalMode ? (
-                <Globe className="size-5" aria-hidden="true" />
-              ) : (
-                <MapPin className="size-5" aria-hidden="true" />
-              )}
-            </span>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Okruh hľadania</p>
-              <p className="font-display text-lg font-bold text-foreground">
-                {isGlobalMode ? "Celý svet" : `Do ${effectiveRadius} km`}
-              </p>
-            </div>
-          </button>
-
-
-          <button
-            type="button"
-            onClick={() => {
-              haptic("tap");
-              setActiveSheet("filters");
-            }}
-            className="profile-bento-tile profile-menu-row text-left"
-          >
-            <span className="profile-bento-icon-box" data-tone="coral">
-              <Heart className="size-5" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Koho hľadáš</p>
-              <p className="font-display text-lg font-bold text-foreground">
-                {TARGET_LABELS[targetMarket]}
-              </p>
             </div>
           </button>
 
@@ -1196,130 +1081,6 @@ export function AssetDossier({
               onUpload={triggerFileUpload}
               onRemove={requestDeleteSnippet}
             />
-          </div>
-          <DrawerFooter>
-            <DrawerClose asChild>
-              <button type="button" className="personal-action w-full justify-center">
-                Hotovo
-              </button>
-            </DrawerClose>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
-
-      {/* Bottom Sheet: Discovery Filters */}
-      <Drawer
-        open={activeSheet === "filters"}
-        onOpenChange={(open) => {
-          if (!open) setActiveSheet(null);
-        }}
-      >
-        <DrawerContent className="mx-auto max-w-lg rounded-t-[1.75rem] border-border bg-card text-foreground">
-          <DrawerHeader>
-            <DrawerTitle className="font-display text-xl">Koho chceš spoznať?</DrawerTitle>
-            <DrawerDescription>Nastav si vzdialenosť a koho v aplikácii hľadáš.</DrawerDescription>
-          </DrawerHeader>
-          <div className="space-y-4 px-4 pb-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-foreground/10 pb-3">
-              <span className="font-medium">Rozsah vyhľadávania</span>
-              <div
-                className="personal-segments w-full sm:w-52"
-                role="group"
-                aria-label="Rozsah vyhľadávania"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptic("tap");
-                    void saveRadius(distance);
-                  }}
-                  disabled={savingRadius}
-                  aria-pressed={!isGlobalMode}
-                  className="personal-segment"
-                >
-                  V okolí
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptic("tap");
-                    void saveRadius(500);
-                  }}
-                  disabled={savingRadius}
-                  aria-pressed={isGlobalMode}
-                  className="personal-segment"
-                >
-                  Celý svet
-                </button>
-              </div>
-            </div>
-
-            <div
-              className={
-                isGlobalMode ? "pointer-events-none opacity-30 transition-opacity" : "transition-opacity"
-              }
-            >
-              <div className="mb-1 flex justify-between">
-                <span className="text-sm font-medium text-foreground/75">
-                  Maximálna vzdialenosť
-                </span>
-                <span className="font-bold text-accent">{distance} km</span>
-              </div>
-              <Slider
-                min={5}
-                max={250}
-                step={5}
-                value={[distance]}
-                disabled={isGlobalMode || savingRadius}
-                onValueChange={([value]) => setDistance(value)}
-                onValueCommit={([value]) => void saveRadius(value)}
-                aria-label="Maximálna vzdialenosť"
-                aria-valuetext={`${distance} km`}
-              />
-              {!isGlobalMode && (
-                <p className="personal-status mt-2">
-                  V Spojeniach uvidíš iba ľudí v nastavenej vzdialenosti.
-                </p>
-              )}
-            </div>
-
-            {savingRadius && (
-              <p role="status" className="personal-status">
-                Ukladám dosah…
-              </p>
-            )}
-            {radiusFailed && (
-              <p role="alert" className="text-destructive">
-                Dosah sa nepodarilo uložiť. Skús to znova.
-              </p>
-            )}
-
-            <fieldset>
-              <legend className="mb-2 font-medium">Koho hľadáš</legend>
-              <div className="personal-segments profile-target-choices">
-                {(
-                  [
-                    ["male", "Mužov"],
-                    ["female", "Ženy"],
-                    ["all", "Všetkých"],
-                  ] as const
-                ).map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className="personal-segment"
-                    aria-pressed={targetMarket === value}
-                    onClick={() => {
-                      if (targetMarket === value) return;
-                      haptic("tap");
-                      void handleTargetMarketChange(value);
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
           </div>
           <DrawerFooter>
             <DrawerClose asChild>

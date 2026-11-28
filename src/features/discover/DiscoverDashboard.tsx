@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Check,
   ChevronLeft,
   ChevronRight,
   Compass,
-  MapPin,
   MessageCircle,
   Radar,
   RefreshCw,
+  SlidersHorizontal,
 } from "lucide-react";
 
 import { AntidoteLogo } from "@/components/AntidoteLogo";
@@ -16,10 +15,12 @@ import {
   Drawer,
   DrawerClose,
   DrawerContent,
+  DrawerDescription,
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
+import { Slider } from "@/components/ui/slider";
 import { useHaptic } from "@/hooks/use-haptics";
 import { PRIORITY_CATEGORIES } from "@/lib/priority-categories";
 import { recommendationReason } from "@/lib/recommendation-reason";
@@ -131,14 +132,25 @@ export function MatchCard({
   );
 }
 
+const WORLDWIDE_RADIUS = 500;
+const SEARCH_TARGETS = [
+  { value: "male", label: "Mužov" },
+  { value: "female", label: "Ženy" },
+  { value: "all", label: "Všetkých" },
+] as const;
+
+function formatSearchRange(radius: number) {
+  return radius >= WORLDWIDE_RADIUS ? "Celý svet" : `Do ${radius} km`;
+}
+
 export function Dashboard({
   profile,
   matches,
-  pendingRadius,
+  savingFilters,
   loading,
   failed,
   onRefresh,
-  onChangeRadius,
+  onSaveFilters,
   onSelectMatch,
   openingMatch,
   openError,
@@ -146,11 +158,11 @@ export function Dashboard({
 }: {
   profile: UserProfile;
   matches: RankedMatch[];
-  pendingRadius: number | null;
+  savingFilters: boolean;
   loading: boolean;
   failed: boolean;
   onRefresh: () => void;
-  onChangeRadius: (radius: number) => Promise<void>;
+  onSaveFilters: (filters: Partial<Pick<UserProfile, "radiusKm" | "orientation">>) => Promise<void>;
   onSelectMatch: (match: RankedMatch) => void;
   openingMatch: boolean;
   openError: boolean;
@@ -159,53 +171,51 @@ export function Dashboard({
   const haptic = useHaptic();
 
   const [matchIndex, setMatchIndex] = useState(0);
-  const [editingRadius, setEditingRadius] = useState(false);
-  const savedRadius = Math.min(profile.radiusKm ?? 500, 500);
+  const [editingFilters, setEditingFilters] = useState(false);
+  const savedRadius = Math.min(profile.radiusKm ?? WORLDWIDE_RADIUS, WORLDWIDE_RADIUS);
   const [radiusChoice, setRadiusChoice] = useState(savedRadius);
-  const savingRadius = pendingRadius !== null;
-  const [radiusFailed, setRadiusFailed] = useState(false);
-  const displayedRadius = pendingRadius ?? savedRadius;
-  const nearby = displayedRadius < 500;
-  const searchRange = nearby ? `Do ${displayedRadius} km` : "Celý svet";
-  const radiusTrigger = useRef<HTMLButtonElement | null>(null);
+  const [orientationChoice, setOrientationChoice] = useState(profile.orientation);
+  const hasChanges = radiusChoice !== savedRadius || orientationChoice !== profile.orientation;
+  const [filtersFailed, setFiltersFailed] = useState(false);
+  const nearby = savedRadius < WORLDWIDE_RADIUS;
+  const searchRange = formatSearchRange(savedRadius);
+  const draftRange = formatSearchRange(radiusChoice);
+  const filtersTrigger = useRef<HTMLButtonElement | null>(null);
   const swipeStart = useRef<{ x: number; y: number; axis: "x" | "y" | null } | null>(null);
   const swipeTicked = useRef(false);
   const [swipeOffset, setSwipeOffset] = useState(0);
 
-  function closeRadiusEditor() {
-    setEditingRadius(false);
-    requestAnimationFrame(() => radiusTrigger.current?.focus({ preventScroll: true }));
+  function closeFilters() {
+    setEditingFilters(false);
+    requestAnimationFrame(() => filtersTrigger.current?.focus({ preventScroll: true }));
   }
 
-  function openRadiusEditor(trigger: HTMLButtonElement) {
-    if (savingRadius) return;
-    radiusTrigger.current = trigger;
+  function openFilters() {
+    if (savingFilters) return;
     setRadiusChoice(savedRadius);
-    setRadiusFailed(false);
-    setEditingRadius(true);
+    setOrientationChoice(profile.orientation);
+    setFiltersFailed(false);
+    setEditingFilters(true);
   }
 
-  async function saveSearchRadius() {
-    if (savingRadius || radiusChoice === savedRadius) return;
+  async function saveDiscoveryFilters() {
+    if (savingFilters || !hasChanges) return;
     haptic("tap");
-    setRadiusFailed(false);
-    closeRadiusEditor();
+    setFiltersFailed(false);
     try {
-      await onChangeRadius(radiusChoice);
+      await onSaveFilters({
+        ...(radiusChoice !== savedRadius && { radiusKm: radiusChoice }),
+        ...(orientationChoice !== profile.orientation && { orientation: orientationChoice }),
+      });
       setMatchIndex(0);
+      closeFilters();
     } catch {
-      setRadiusFailed(true);
-      setEditingRadius(true);
+      setFiltersFailed(true);
     }
   }
   const availableMatches = matches;
   const activeIndex = Math.max(0, Math.min(matchIndex, availableMatches.length - 1));
   const activeMatch = availableMatches[activeIndex];
-  const radiusOptions = [...new Set([25, 50, 100, 200, savedRadius])]
-    .filter((radius) => radius < 500)
-    .sort((a, b) => a - b)
-    .map((radius) => ({ value: radius, label: `Do ${radius} km` }))
-    .concat({ value: 500, label: "Celý svet" });
 
   function selectProfile(index: number) {
     if (index === activeIndex || index < 0 || index >= availableMatches.length) return;
@@ -222,84 +232,113 @@ export function Dashboard({
         <div className="discover-title-row">
           <h1 className="personal-title">Spojenia</h1>
           <button
+            ref={filtersTrigger}
             type="button"
-            className="discover-radius-chip"
-            aria-expanded={editingRadius}
-            aria-controls="discover-radius-editor"
-            aria-disabled={savingRadius}
-            aria-label={`Upraviť dosah odporúčaní, aktuálne ${searchRange}`}
-            onClick={(event) => openRadiusEditor(event.currentTarget)}
+            className="discover-filters-button"
+            aria-expanded={editingFilters}
+            aria-controls="discover-filters"
+            aria-disabled={savingFilters}
+            aria-label={`Filtre odporúčaní, aktuálne ${searchRange}`}
+            onClick={openFilters}
           >
-            <MapPin className="size-4 shrink-0" aria-hidden="true" />
-            <span>{savingRadius ? "Ukladám…" : searchRange}</span>
+            <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
+            <span>Filtre</span>
+            <span className="font-normal text-muted-foreground">{searchRange}</span>
           </button>
         </div>
         <Drawer
-          open={editingRadius}
+          open={editingFilters}
+          dismissible={!savingFilters}
           onOpenChange={(open) => {
-            if (!open && !savingRadius) closeRadiusEditor();
+            if (!open && !savingFilters) closeFilters();
           }}
         >
           <DrawerContent
-            id="discover-radius-editor"
-            className="mx-auto max-w-md border-border bg-card text-foreground"
+            id="discover-filters"
+            className="mx-auto max-h-[85dvh] max-w-md border-border bg-card text-foreground"
           >
-            <DrawerHeader>
-              <DrawerTitle className="font-display text-xl">Nový dosah odporúčaní</DrawerTitle>
-            </DrawerHeader>
-            <form
-              className="grid gap-2 px-4 pb-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void saveSearchRadius();
-              }}
-            >
-              <div className="grid gap-1.5" role="radiogroup" aria-label="Nový dosah odporúčaní">
-                {radiusOptions.map((opt) => (
+            <div className="min-h-0 overflow-y-auto">
+              <DrawerHeader className="text-left">
+                <DrawerTitle className="font-display text-xl">Filtre odporúčaní</DrawerTitle>
+                <DrawerDescription>
+                  V Spojeniach uvidíš iba ľudí v nastavenej vzdialenosti.
+                </DrawerDescription>
+              </DrawerHeader>
+              <form
+                className="grid gap-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void saveDiscoveryFilters();
+                }}
+              >
+                <div className="rounded-xl bg-background px-4 py-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <span className="text-sm text-muted-foreground">
+                      Maximálna vzdialenosť
+                    </span>
+                    <span className="font-semibold text-accent tabular-nums">{draftRange}</span>
+                  </div>
+                  <Slider
+                    data-vaul-no-drag
+                    min={5}
+                    max={WORLDWIDE_RADIUS}
+                    step={5}
+                    value={[radiusChoice]}
+                    disabled={savingFilters}
+                    onValueChange={([value]) => setRadiusChoice(value)}
+                    aria-label="Maximálna vzdialenosť"
+                    aria-valuetext={draftRange}
+                  />
+                  <div className="flex justify-between gap-3 text-sm text-muted-foreground" aria-hidden="true">
+                    <span>5 km</span>
+                    <span>Celý svet</span>
+                  </div>
+                </div>
+                <fieldset className="min-w-0">
+                  <legend className="mb-2 font-medium">Koho hľadáš</legend>
+                  <div className="personal-segments discover-target-choices flex-wrap">
+                    {SEARCH_TARGETS.filter(({ value }) => profile.gender !== "other" || value === "all").map(({ value, label }) => {
+                      const orientation = value === "all" ? "bi" : profile.gender === value ? "homo" : "hetero";
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          className="personal-segment"
+                          disabled={savingFilters}
+                          aria-pressed={orientationChoice === orientation}
+                          onClick={() => setOrientationChoice(orientation)}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+                {filtersFailed && (
+                  <p role="alert" className="text-sm text-destructive">
+                    Filtre sa nepodarilo uložiť. Skús to znova.
+                  </p>
+                )}
+                <DrawerFooter className="px-0 pt-2 sm:flex-row">
                   <button
-                    key={opt.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={radiusChoice === opt.value}
-                    disabled={savingRadius}
-                    onClick={() => {
-                      haptic("tap");
-                      setRadiusChoice(opt.value);
-                    }}
-                    className="drawer-option"
+                    type="submit"
+                    className="match-card-action sm:flex-1"
+                    disabled={savingFilters || !hasChanges}
                   >
-                    <span>{opt.label}</span>
-                    {radiusChoice === opt.value && (
-                      <Check className="size-4 shrink-0" aria-hidden="true" />
-                    )}
+                    {savingFilters ? "Ukladám…" : "Použiť filtre"}
                   </button>
-                ))}
-              </div>
-              {radiusFailed && (
-                <p role="alert" className="text-sm text-destructive">
-                  Dosah sa nepodarilo uložiť. Skús to znova.
-                </p>
-              )}
-              <DrawerFooter className="px-0 pt-3">
-                <button
-                  type="submit"
-                  className="match-card-action"
-                  disabled={savingRadius || radiusChoice === savedRadius}
-                >
-                  {savingRadius ? "Ukladám…" : "Uložiť dosah"}
-                </button>
-                <DrawerClose asChild>
-                  <button
-                    type="button"
-                    className="personal-action w-full justify-center"
-                    disabled={savingRadius}
-                    onClick={closeRadiusEditor}
-                  >
-                    Zrušiť
-                  </button>
-                </DrawerClose>
-              </DrawerFooter>
-            </form>
+                  <DrawerClose asChild>
+                    <button
+                      type="button"
+                      className="personal-action w-full justify-center sm:flex-1"
+                      disabled={savingFilters}
+                    >
+                      Zrušiť
+                    </button>
+                  </DrawerClose>
+                </DrawerFooter>
+              </form>
+            </div>
           </DrawerContent>
         </Drawer>
       </header>
@@ -416,14 +455,14 @@ export function Dashboard({
           )}
         </section>
       ) : (
-        <section className="discover-search" aria-busy={loading || savingRadius}>
-          <div className="discover-search-icon" data-busy={loading || savingRadius}>
+        <section className="discover-search" aria-busy={loading || savingFilters}>
+          <div className="discover-search-icon" data-busy={loading || savingFilters}>
             <Radar className="size-6" aria-hidden="true" />
           </div>
           <div>
             <h2 className="personal-heading">
-              {savingRadius
-                ? "Ukladám nový dosah…"
+              {savingFilters
+                ? "Ukladám filtre…"
                 : loading
                   ? "Hľadám nové spojenia…"
                   : failed
@@ -439,7 +478,7 @@ export function Dashboard({
             </p>
           </div>
 
-          {!loading && !savingRadius && failed && (
+          {!loading && !savingFilters && failed && (
             <button
               type="button"
               className="discover-refresh"
@@ -450,18 +489,6 @@ export function Dashboard({
             >
               <RefreshCw className="size-4 shrink-0" aria-hidden="true" />
               Skúsiť znova
-            </button>
-          )}
-          {!loading && !savingRadius && !failed && nearby && (
-            <button
-              type="button"
-              className="discover-refresh"
-              aria-expanded={editingRadius}
-              aria-controls="discover-radius-editor"
-              onClick={(event) => openRadiusEditor(event.currentTarget)}
-            >
-              <MapPin className="size-4 shrink-0" aria-hidden="true" />
-              Upraviť dosah
             </button>
           )}
         </section>
