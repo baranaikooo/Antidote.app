@@ -156,7 +156,7 @@ function Shell({
   const onboardingStep = onboardingScreen && ONBOARDING_STEP_LABELS[onboardingScreen];
   return (
     <div
-      className={`relative h-[100dvh] w-full overflow-hidden ${primer ? "bg-background" : main ? "app-main" : onboarding ? "app-onboarding" : ""}`}
+      className={`app-shell relative h-[100dvh] w-full overflow-hidden ${primer ? "bg-background" : main ? "app-main" : onboarding ? "app-onboarding" : ""}`}
     >
       <div
         className={`mx-auto h-full max-w-2xl overflow-y-auto overscroll-contain px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${primer ? "permission-primer-viewport" : landing ? "welcome-viewport" : main ? "app-main-viewport" : thread ? "thread-viewport" : onboarding ? "onboarding-viewport" : "pb-28 pt-5"}`}

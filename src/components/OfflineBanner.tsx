@@ -23,7 +23,7 @@ export function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-4 top-[max(0.75rem,env(safe-area-inset-top))] z-[55] mx-auto flex w-fit max-w-sm items-center gap-2 rounded-full border border-destructive/30 bg-card/95 px-4 py-2 text-sm font-semibold text-foreground shadow-lg backdrop-blur-md animate-fade-up"
+      className="fixed inset-x-4 top-[calc(var(--app-safe-top)+0.75rem)] z-[55] mx-auto flex w-fit max-w-sm items-center gap-2 rounded-full border border-destructive/30 bg-card/95 px-4 py-2 text-sm font-semibold text-foreground shadow-lg backdrop-blur-md animate-fade-up"
     >
       <WifiOff className="size-4 shrink-0 text-destructive" aria-hidden="true" />
       <span>Nie si pripojený k internetu</span>
