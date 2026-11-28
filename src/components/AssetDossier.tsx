@@ -39,6 +39,9 @@ import { MatchCardIdentity } from "@/components/MatchCardIdentity";
 import { ConsentedVideos } from "@/components/ProfileVisibilityPreview";
 import { ReflectionEditor } from "@/components/ReflectionEditor";
 import {
+  FEATURED_SONGS,
+  isSpotifyTrackUrl,
+  matchFeaturedSongs,
   saveFavoriteSong,
   searchFavoriteSongs,
   type FavoriteSong,
@@ -115,7 +118,7 @@ export function AssetDossier({
     setOrientation(user.orientation || "hetero");
   }, [user.orientation]);
 
-  // Spotify favorite song state + audio preview player
+  // Spotify favorite song state + live search + audio preview player
   const [musicQuery, setMusicQuery] = useState("");
   const [musicResults, setMusicResults] = useState<MusicSearchResult[]>([]);
   const [searchingMusic, setSearchingMusic] = useState(false);
@@ -123,6 +126,7 @@ export function AssetDossier({
   const [savingMusic, setSavingMusic] = useState(false);
   const [playingPreviewUrl, setPlayingPreviewUrl] = useState<string | null>(null);
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const musicRequestRef = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -162,24 +166,72 @@ export function AssetDossier({
     });
   }
 
-  async function handleMusicSearch(event: React.FormEvent) {
-    event.preventDefault();
-    const trimmed = musicQuery.trim();
-    if (trimmed.length < 2 || searchingMusic) return;
-    haptic("tap");
+  async function runMusicSearch(rawQuery: string) {
+    const trimmed = rawQuery.trim();
+    const reqId = ++musicRequestRef.current;
+    if (trimmed.length < 2) {
+      setMusicResults([]);
+      setMusicSearchError("");
+      setSearchingMusic(false);
+      return;
+    }
+
     setSearchingMusic(true);
     setMusicSearchError("");
+    const localMatches = matchFeaturedSongs(trimmed);
+
     try {
       const tracks = await searchFavoriteSongs(trimmed);
-      setMusicResults(tracks);
-      if (tracks.length === 0) {
+      if (reqId !== musicRequestRef.current) return;
+      if (tracks.length > 0) {
+        setMusicResults(tracks);
+        setMusicSearchError("");
+      } else if (localMatches.length > 0) {
+        setMusicResults(localMatches);
+        setMusicSearchError("");
+      } else {
+        setMusicResults([]);
         setMusicSearchError("Nenašla sa žiadna skladba. Skús iný názov alebo vlož odkaz zo Spotify.");
       }
     } catch {
-      setMusicSearchError("Vyhľadávanie skladieb teraz zlyhalo. Skús to znova.");
+      if (reqId !== musicRequestRef.current) return;
+      if (localMatches.length > 0) {
+        setMusicResults(localMatches);
+        setMusicSearchError("");
+      } else {
+        setMusicResults([]);
+        setMusicSearchError("Vyhľadávanie skladieb teraz zlyhalo. Skús to znova.");
+      }
     } finally {
-      setSearchingMusic(false);
+      if (reqId === musicRequestRef.current) {
+        setSearchingMusic(false);
+      }
     }
+  }
+
+  useEffect(() => {
+    if (activeSheet !== "music") return;
+    const trimmed = musicQuery.trim();
+    if (trimmed.length < 2) {
+      musicRequestRef.current += 1;
+      setMusicResults([]);
+      setMusicSearchError("");
+      setSearchingMusic(false);
+      return;
+    }
+    const delayMs = isSpotifyTrackUrl(trimmed) ? 50 : 300;
+    const timer = window.setTimeout(() => {
+      void runMusicSearch(trimmed);
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [activeSheet, musicQuery]);
+
+  async function handleMusicSearch(event: React.FormEvent) {
+    event.preventDefault();
+    const trimmed = musicQuery.trim();
+    if (trimmed.length < 2) return;
+    haptic("tap");
+    await runMusicSearch(trimmed);
   }
 
   async function handleSelectSong(song: FavoriteSong | null) {
@@ -629,102 +681,6 @@ export function AssetDossier({
 
         {/* Bento Tiles */}
         <section className="profile-bento-grid" aria-label="Menu karty profilu">
-          {/* Full-width Spotify Favorite Track Bento Card */}
-          <div className="profile-bento-tile profile-bento-spotify">
-            <div className="flex items-center justify-between gap-2">
-              <span className="profile-bento-spotify-badge">
-                <span className="profile-bento-spotify-dot" aria-hidden="true" />
-                Spotify · Obľúbená skladba
-              </span>
-              {song && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptic("tap");
-                    setActiveSheet("music");
-                  }}
-                  className="profile-bento-edit-link"
-                >
-                  Zmeniť
-                </button>
-              )}
-            </div>
-
-            {song ? (
-              <div className="profile-bento-song-row">
-                <div className="profile-bento-song-cover">
-                  {song.artworkUrl ? (
-                    <img
-                      src={song.artworkUrl}
-                      alt={`${song.title} – ${song.artist}`}
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    <Disc3 className="size-6 text-muted-foreground" aria-hidden="true" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-display text-base font-bold text-foreground">
-                    {song.title}
-                  </p>
-                  <p className="truncate text-sm text-muted-foreground">{song.artist}</p>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {song.previewUrl && (
-                    <button
-                      type="button"
-                      onClick={() => togglePreviewAudio(song.previewUrl)}
-                      aria-label={
-                        playingPreviewUrl === song.previewUrl
-                          ? `Pozastaviť ukážku ${song.title}`
-                          : `Prehrať ukážku ${song.title}`
-                      }
-                      className="profile-bento-play-btn"
-                      data-playing={playingPreviewUrl === song.previewUrl}
-                    >
-                      {playingPreviewUrl === song.previewUrl ? (
-                        <Pause className="size-4" aria-hidden="true" />
-                      ) : (
-                        <Play className="size-4" aria-hidden="true" />
-                      )}
-                    </button>
-                  )}
-                  <a
-                    href={song.spotifyUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Otvoriť ${song.title} v Spotify`}
-                    className="profile-bento-open-spotify"
-                  >
-                    <ExternalLink className="size-4" aria-hidden="true" />
-                  </a>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="min-w-0 flex-1">
-                  <p className="font-display text-base font-bold text-foreground">
-                    Pridaj svoju hymnu zo Spotify
-                  </p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    Vyhľadaj skladbu alebo vlož odkaz zo Spotify.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptic("tap");
-                    setActiveSheet("music");
-                  }}
-                  className="personal-action shrink-0 inline-flex items-center gap-2"
-                >
-                  <Music2 className="size-4" aria-hidden="true" />
-                  Vybrať skladbu
-                </button>
-              </div>
-            )}
-          </div>
-
           {/* Full-width Video Moments Bento Card */}
           <button
             type="button"
@@ -845,6 +801,102 @@ export function AssetDossier({
               <p className="text-xs text-muted-foreground">Vzhľad a súkromie</p>
             </div>
           </button>
+
+          {/* Full-width Spotify Favorite Track Bento Card (placed below core Bento grid) */}
+          <div className="profile-bento-tile profile-bento-spotify">
+            <div className="flex items-center justify-between gap-2">
+              <span className="profile-bento-spotify-badge">
+                <span className="profile-bento-spotify-dot" aria-hidden="true" />
+                Spotify · Obľúbená skladba
+              </span>
+              {song && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic("tap");
+                    setActiveSheet("music");
+                  }}
+                  className="profile-bento-edit-link"
+                >
+                  Zmeniť
+                </button>
+              )}
+            </div>
+
+            {song ? (
+              <div className="profile-bento-song-row">
+                <div className="profile-bento-song-cover">
+                  {song.artworkUrl ? (
+                    <img
+                      src={song.artworkUrl}
+                      alt={`${song.title} – ${song.artist}`}
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <Disc3 className="size-6 text-muted-foreground" aria-hidden="true" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-base font-bold text-foreground">
+                    {song.title}
+                  </p>
+                  <p className="truncate text-sm text-muted-foreground">{song.artist}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {song.previewUrl && (
+                    <button
+                      type="button"
+                      onClick={() => togglePreviewAudio(song.previewUrl)}
+                      aria-label={
+                        playingPreviewUrl === song.previewUrl
+                          ? `Pozastaviť ukážku ${song.title}`
+                          : `Prehrať ukážku ${song.title}`
+                      }
+                      className="profile-bento-play-btn"
+                      data-playing={playingPreviewUrl === song.previewUrl}
+                    >
+                      {playingPreviewUrl === song.previewUrl ? (
+                        <Pause className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Play className="size-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+                  <a
+                    href={song.spotifyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Otvoriť ${song.title} v Spotify`}
+                    className="profile-bento-open-spotify"
+                  >
+                    <ExternalLink className="size-4" aria-hidden="true" />
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-base font-bold text-foreground">
+                    Pridaj svoju hymnu zo Spotify
+                  </p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    Vyhľadaj skladbu alebo vlož odkaz zo Spotify.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic("tap");
+                    setActiveSheet("music");
+                  }}
+                  className="personal-action shrink-0 inline-flex items-center gap-2"
+                >
+                  <Music2 className="size-4" aria-hidden="true" />
+                  Vybrať skladbu
+                </button>
+              </div>
+            )}
+          </div>
         </section>
       </div>
 
@@ -896,14 +948,17 @@ export function AssetDossier({
           if (!open) setActiveSheet(null);
         }}
       >
-        <DrawerContent className="mx-auto max-w-lg rounded-t-[1.75rem] border-border bg-card text-foreground">
+        <DrawerContent className="mx-auto flex max-h-[88dvh] max-w-lg flex-col rounded-t-[1.75rem] border-border bg-card text-foreground">
           <DrawerHeader>
             <DrawerTitle className="font-display text-xl">Po vzájomnom súhlase</DrawerTitle>
             <DrawerDescription>
               Tieto profilové videá sa sprístupnia v rozhovore, keď so zdieľaním súhlasíte obaja.
             </DrawerDescription>
           </DrawerHeader>
-          <div className="max-h-[55dvh] overflow-y-auto px-4 pb-2">
+          <div
+            data-vaul-no-drag=""
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y px-4 pb-2"
+          >
             {user.id ? (
               <ConsentedVideos key={user.id} ownerId={user.id} savedVideos={user.videoUrls} />
             ) : (
@@ -930,104 +985,160 @@ export function AssetDossier({
           }
         }}
       >
-        <DrawerContent className="mx-auto max-w-lg rounded-t-[1.75rem] border-border bg-card text-foreground">
-          <DrawerHeader>
+        <DrawerContent className="mx-auto flex max-h-[88dvh] max-w-lg flex-col rounded-t-[1.75rem] border-border bg-card text-foreground">
+          <DrawerHeader className="shrink-0 pb-2">
             <DrawerTitle className="font-display text-xl">Obľúbená skladba zo Spotify</DrawerTitle>
             <DrawerDescription>
-              Vyhľadaj interpreta alebo názov skladby, prípadne vlož priamy odkaz zo Spotify.
+              Vyber z návrhov nižšie, napíš meno interpreta alebo vlož odkaz zo Spotify.
             </DrawerDescription>
           </DrawerHeader>
 
-          <div className="space-y-3 px-4 pb-2">
-            <form onSubmit={(e) => void handleMusicSearch(e)} className="flex gap-2">
-              <div className="relative flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={musicQuery}
-                  onChange={(e) => setMusicQuery(e.target.value)}
-                  placeholder="Názov skladby alebo link zo Spotify…"
-                  aria-label="Vyhľadať skladbu alebo vložiť odkaz zo Spotify"
-                  className="min-h-12 w-full rounded-full border-0 bg-muted py-2.5 pr-4 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-accent"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={searchingMusic || musicQuery.trim().length < 2}
-                className="personal-action shrink-0"
-              >
-                {searchingMusic ? "Hľadám…" : "Hľadať"}
-              </button>
-            </form>
+          <form
+            onSubmit={(e) => void handleMusicSearch(e)}
+            className="flex shrink-0 gap-2 px-4 pb-2"
+          >
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={musicQuery}
+                onChange={(e) => setMusicQuery(e.target.value)}
+                placeholder="Názov skladby alebo link zo Spotify…"
+                aria-label="Vyhľadať skladbu alebo vložiť odkaz zo Spotify"
+                className="profile-bento-music-input"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={searchingMusic || musicQuery.trim().length < 2}
+              className="profile-bento-search-btn shrink-0"
+            >
+              {searchingMusic ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                "Hľadať"
+              )}
+            </button>
+          </form>
 
+          <div
+            data-vaul-no-drag=""
+            className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain touch-pan-y px-4 pb-2"
+          >
             {musicSearchError && (
               <p role="alert" className="text-sm text-destructive">
                 {musicSearchError}
               </p>
             )}
 
-            {musicResults.length > 0 && (
-              <ul className="max-h-[38dvh] space-y-2 overflow-y-auto pr-0.5">
-                {musicResults.map((track) => {
-                  const isCurrent =
-                    song?.title === track.title && song?.artist === track.artist;
-                  const isPlaying = Boolean(track.previewUrl && playingPreviewUrl === track.previewUrl);
-                  return (
-                    <li
-                      key={track.id}
-                      className="flex items-center gap-3 rounded-2xl bg-muted/70 p-2.5"
-                    >
-                      <div className="size-12 shrink-0 overflow-hidden rounded-xl bg-background">
-                        {track.artworkUrl ? (
-                          <img
-                            src={track.artworkUrl}
-                            alt=""
-                            className="size-full object-cover"
-                          />
-                        ) : (
-                          <div className="grid size-full place-items-center text-muted-foreground">
-                            <Disc3 className="size-5" aria-hidden="true" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-foreground">{track.title}</p>
-                        <p className="truncate text-xs text-muted-foreground">{track.artist}</p>
-                      </div>
-                      {track.previewUrl && (
-                        <button
-                          type="button"
-                          onClick={() => togglePreviewAudio(track.previewUrl)}
-                          aria-label={
-                            isPlaying
-                              ? `Pozastaviť ukážku ${track.title}`
-                              : `Prehrať ukážku ${track.title}`
-                          }
-                          className="personal-icon-button shrink-0 bg-card"
-                        >
-                          {isPlaying ? (
-                            <Pause className="size-4" aria-hidden="true" />
-                          ) : (
-                            <Play className="size-4" aria-hidden="true" />
-                          )}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={savingMusic}
-                        onClick={() => void handleSelectSong(track)}
-                        className="personal-action shrink-0 bg-accent text-accent-foreground"
-                      >
-                        {isCurrent ? <Check className="size-4" aria-hidden="true" /> : "Vybrať"}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+            {(() => {
+              const trimmed = musicQuery.trim();
+              const isDefaultView = trimmed.length < 2;
+              const instantLocal = isDefaultView ? FEATURED_SONGS : matchFeaturedSongs(trimmed);
+              const displayedTracks = isDefaultView
+                ? FEATURED_SONGS
+                : musicResults.length > 0
+                  ? musicResults
+                  : searchingMusic
+                    ? instantLocal
+                    : [];
+
+              const headingLabel = isDefaultView
+                ? "Odporúčané skladby"
+                : searchingMusic
+                  ? "Hľadám skladby…"
+                  : displayedTracks.length > 0
+                    ? "Návrhy pre tvoj profil"
+                    : "";
+
+              return (
+                <>
+                  {headingLabel && (
+                    <p className="text-xs font-semibold text-muted-foreground" role="status">
+                      {headingLabel}
+                    </p>
+                  )}
+
+                  {displayedTracks.length > 0 && (
+                    <ul className="space-y-2">
+                      {displayedTracks.map((track) => {
+                        const isCurrent =
+                          song?.title === track.title && song?.artist === track.artist;
+                        const isPlaying = Boolean(
+                          track.previewUrl && playingPreviewUrl === track.previewUrl,
+                        );
+                        return (
+                          <li
+                            key={track.id}
+                            className="flex items-center gap-2 rounded-2xl bg-muted/75 p-2.5"
+                          >
+                            <div className="size-12 shrink-0 overflow-hidden rounded-xl bg-background">
+                              {track.artworkUrl ? (
+                                <img
+                                  src={track.artworkUrl}
+                                  alt=""
+                                  className="size-full object-cover"
+                                />
+                              ) : (
+                                <div className="grid size-full place-items-center text-muted-foreground">
+                                  <Disc3 className="size-5" aria-hidden="true" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-bold text-foreground">
+                                {track.title}
+                              </p>
+                              <p className="truncate text-xs text-muted-foreground">
+                                {track.artist}
+                              </p>
+                            </div>
+                            {track.previewUrl && (
+                              <button
+                                type="button"
+                                onClick={() => togglePreviewAudio(track.previewUrl)}
+                                aria-label={
+                                  isPlaying
+                                    ? `Pozastaviť ukážku ${track.title}`
+                                    : `Prehrať ukážku ${track.title}`
+                                }
+                                className="profile-bento-play-btn shrink-0"
+                                data-playing={isPlaying}
+                              >
+                                {isPlaying ? (
+                                  <Pause className="size-4" aria-hidden="true" />
+                                ) : (
+                                  <Play className="size-4" aria-hidden="true" />
+                                )}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={savingMusic}
+                              onClick={() => void handleSelectSong(track)}
+                              data-selected={isCurrent}
+                              className="profile-bento-select-btn shrink-0"
+                            >
+                              {isCurrent ? (
+                                <>
+                                  <Check className="size-4" aria-hidden="true" />
+                                  <span>Vybraná</span>
+                                </>
+                              ) : (
+                                "Vybrať"
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </>
+              );
+            })()}
 
             {song && (
               <button
@@ -1042,7 +1153,7 @@ export function AssetDossier({
             )}
           </div>
 
-          <DrawerFooter>
+          <DrawerFooter className="shrink-0">
             <DrawerClose asChild>
               <button type="button" className="personal-action w-full justify-center">
                 Zavrieť
@@ -1059,14 +1170,17 @@ export function AssetDossier({
           if (!open) setActiveSheet(null);
         }}
       >
-        <DrawerContent className="mx-auto max-w-lg rounded-t-[1.75rem] border-border bg-card text-foreground">
+        <DrawerContent className="mx-auto flex max-h-[88dvh] max-w-lg flex-col rounded-t-[1.75rem] border-border bg-card text-foreground">
           <DrawerHeader>
             <DrawerTitle className="font-display text-xl">Tvoje momenty</DrawerTitle>
             <DrawerDescription>
               Vo vašom rozhovore sa videá sprístupnia až po súhlase vás oboch.
             </DrawerDescription>
           </DrawerHeader>
-          <div className="max-h-[58dvh] overflow-y-auto px-4 pb-2">
+          <div
+            data-vaul-no-drag=""
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y px-4 pb-2"
+          >
             <div
               className="moment-progress"
               aria-label={`Pridané videá: ${filledVideos} zo 4`}

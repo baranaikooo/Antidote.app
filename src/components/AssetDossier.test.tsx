@@ -10,10 +10,14 @@ const mocks = vi.hoisted(() => ({
   fetchSharedProfileVideos: vi.fn(),
 }));
 
-vi.mock("@/lib/favorite-song", () => ({
-  searchFavoriteSongs: mocks.searchFavoriteSongs,
-  saveFavoriteSong: mocks.saveFavoriteSong,
-}));
+vi.mock("@/lib/favorite-song", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/favorite-song")>();
+  return {
+    ...actual,
+    searchFavoriteSongs: mocks.searchFavoriteSongs,
+    saveFavoriteSong: mocks.saveFavoriteSong,
+  };
+});
 vi.mock("@/lib/conversations", () => ({
   updateSharedReflection: mocks.updateSharedReflection,
   fetchSharedProfileVideos: mocks.fetchSharedProfileVideos,
@@ -78,14 +82,14 @@ describe("AssetDossier Bento Profile", () => {
     expect(onSettings).toHaveBeenCalledOnce();
   });
 
-  it("lets the user search and attach a favorite Spotify track from the Bento card", async () => {
+  it("shows featured track suggestions immediately and lets the user live-search and select one", async () => {
     const chosen = {
-      id: "spotify:58ge6dfP91o9oXMzq3XkIS",
-      title: "505",
-      artist: "Arctic Monkeys",
+      id: "itunes:999",
+      title: "Blinding Lights",
+      artist: "The Weeknd",
       artworkUrl: "https://is1-ssl.mzstatic.com/image/300x300bb.jpg",
       previewUrl: "https://audio-ssl.itunes.apple.com/preview.m4a",
-      spotifyUrl: "https://open.spotify.com/track/58ge6dfP91o9oXMzq3XkIS",
+      spotifyUrl: "https://open.spotify.com/search/The%20Weeknd%20Blinding%20Lights",
     };
     mocks.searchFavoriteSongs.mockResolvedValue([chosen]);
     mocks.saveFavoriteSong.mockResolvedValue({
@@ -109,14 +113,23 @@ describe("AssetDossier Bento Profile", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Vybrať skladbu" }));
+    expect(await screen.findByText("Odporúčané skladby")).toBeVisible();
+    expect(screen.getByText("Origami (feat. Ben Cristovao)")).toBeVisible();
+
     fireEvent.change(
       screen.getByLabelText("Vyhľadať skladbu alebo vložiť odkaz zo Spotify"),
-      { target: { value: "Arctic Monkeys 505" } },
+      { target: { value: "Blinding Lights" } },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Hľadať" }));
 
-    expect(await screen.findByText("505")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Vybrať" }));
+    await waitFor(
+      () => expect(mocks.searchFavoriteSongs).toHaveBeenCalledWith("Blinding Lights"),
+      { timeout: 1500 },
+    );
+    expect(await screen.findByText("Blinding Lights")).toBeVisible();
+
+    const selectBtn = screen.getByRole("button", { name: "Vybrať" });
+    expect(selectBtn).toHaveClass("profile-bento-select-btn");
+    fireEvent.click(selectBtn);
 
     await waitFor(() => expect(mocks.saveFavoriteSong).toHaveBeenCalledTimes(1));
     expect(onUpdateUser).toHaveBeenCalled();
