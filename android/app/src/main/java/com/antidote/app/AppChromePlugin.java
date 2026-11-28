@@ -91,8 +91,8 @@ public class AppChromePlugin extends Plugin {
     }
 
     private void applyTheme(boolean dark) {
-        // Match Antidote's warm light and deep indigo-plum page backgrounds.
-        int color = dark ? 0xff131624 : 0xfff7f2ea;
+        // Match the application's light and dark page backgrounds.
+        int color = dark ? Color.BLACK : 0xfff6f4f0;
         Window window = getActivity().getWindow();
         window.getDecorView().setBackgroundColor(color);
         View webView = getBridge().getWebView();

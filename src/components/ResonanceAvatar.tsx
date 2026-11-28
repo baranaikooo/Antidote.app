@@ -1,10 +1,4 @@
-const ORB_PALETTES = [
-  ["#82A2FF", "#3159D6", "#172131"],
-  ["#9BB5FF", "#4E6EE6", "#1D2A44"],
-  ["#7AD6C4", "#2E7D8C", "#132934"],
-  ["#C6B4FF", "#6951C8", "#201B3B"],
-  ["#F0B98C", "#B85C43", "#2E1C1A"],
-] as const;
+const AVATAR_COLORS = ["#465a68", "#654c57", "#3c6156", "#5b5270", "#774e3d"] as const;
 
 function hashSeed(input: string): number {
   let h = 2166136261;
@@ -27,22 +21,18 @@ export function ResonanceAvatar({
   className?: string;
 }) {
   const hash = hashSeed(seed || name);
-  const [inner, mid, edge] = ORB_PALETTES[hash % ORB_PALETTES.length]!;
-  const posX = 28 + (hash % 45);
-  const posY = 24 + ((hash >> 4) % 44);
+  const background = AVATAR_COLORS[hash % AVATAR_COLORS.length];
   const initial = Array.from(name.trim())[0]?.toLocaleUpperCase("sk") ?? "?";
 
   return (
     <span
-      className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full font-display font-bold text-[#F4EFE5] shadow-sm ${
-        unread ? "ring-2 ring-accent ring-offset-2 ring-offset-background" : "border border-white/15"
+      className={`grid shrink-0 place-items-center rounded-full font-display font-semibold text-[#F4EFE5] ${
+        unread ? "ring-2 ring-accent ring-offset-2 ring-offset-background" : ""
       } ${className}`}
-      style={{
-        background: `radial-gradient(circle at ${posX}% ${posY}%, ${inner} 0%, ${mid} 52%, ${edge} 100%)`,
-      }}
+      style={{ background }}
       aria-hidden="true"
     >
-      <span className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">{initial}</span>
+      {initial}
     </span>
   );
 }

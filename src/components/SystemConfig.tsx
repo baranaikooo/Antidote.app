@@ -313,7 +313,12 @@ export function SystemConfig({
               ["dark", "Tmavý", Moon],
             ] as const).map(([mode, label, Icon]) => (
               <button key={mode} type="button" aria-pressed={theme === mode} onClick={() => { haptic("tap"); onTheme(mode); }} className="theme-choice">
-                <span className={`theme-preview theme-preview-${mode}`} aria-hidden="true"><span /><span /><span /></span>
+                <span className="theme-preview" data-mode={mode} aria-hidden="true">
+                  <span className="theme-preview-header"><span /></span>
+                  <span className="theme-preview-message" />
+                  <span className="theme-preview-message" />
+                  <span className="theme-preview-composer"><span /></span>
+                </span>
                 <span className="theme-choice-label"><Icon className="size-4" aria-hidden="true" />{label}</span>
               </button>
             ))}

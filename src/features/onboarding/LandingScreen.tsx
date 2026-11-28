@@ -8,10 +8,8 @@ import { useHaptic } from "@/hooks/use-haptics";
 const sampleQuestion = "Čo by si radšej stratil/a na jeden rok?";
 
 export function Landing({
-  mobile = false,
   onGoogle,
 }: {
-  mobile?: boolean;
   onGoogle: (profile: GoogleProfile) => void;
 }) {
   const haptic = useHaptic();
@@ -36,7 +34,6 @@ export function Landing({
           type="button"
           onClick={() => choose(value)}
           aria-pressed={choice === value}
-          data-option={value}
           className="landing-option"
         >
           <span className="landing-option-icon" aria-hidden="true">
@@ -63,79 +60,35 @@ export function Landing({
     </button>
   );
 
-  if (mobile) {
-    return (
-      <main className="mobile-welcome">
-        <header className="mobile-welcome-brand">
-          <div aria-hidden="true">
-            <AntidoteLogo markClassName="mobile-welcome-logo" showWordmark={false} />
-          </div>
-          <span>Antidote</span>
-        </header>
-        <div className="mobile-welcome-intro">
-          <h1>{sampleQuestion}</h1>
-        </div>
-        <div className="mobile-welcome-actions">
-          {questionOptions}
-          <div role="status" className="sr-only">
-            {choice && "Odpoveď vybraná. Môžeš pokračovať cez Google."}
-          </div>
-          {choice || showReturningLogin ? (
-            <div
-              className="mobile-welcome-sign-in"
-              ref={(element) => {
-                element?.scrollIntoView?.({ block: "nearest" });
-                if (showReturningLogin)
-                  element?.querySelector("button")?.focus({ preventScroll: true });
-              }}
-            >
-              <GoogleSignInButton onSuccess={onGoogle} />
-            </div>
-          ) : (
-            returningLoginButton
-          )}
-        </div>
-      </main>
-    );
-  }
-
   return (
-    <main className="landing-main">
-      <div className="landing-hero">
-        <header className="landing-intro">
-          <div className="landing-brand">
-            <AntidoteLogo markClassName="h-8" />
-          </div>
-          <p>Zoznamka, ktorá začína otázkou</p>
-        </header>
-        <h1 className="landing-title">{sampleQuestion}</h1>
-        <p className="landing-subcopy">Najprv sa spoznáte hlasom, až potom odhalíte tvár.</p>
+    <main className="welcome-screen">
+      <header className="welcome-brand">
+        <div aria-hidden="true">
+          <AntidoteLogo markClassName="welcome-logo" showWordmark={false} />
+        </div>
+        <span>Antidote</span>
+      </header>
+      <div className="welcome-intro">
+        <h1>{sampleQuestion}</h1>
       </div>
-      <div className="landing-interaction" data-answered={choice !== null || showReturningLogin}>
+      <div className="welcome-actions">
         {questionOptions}
         <div role="status" className="sr-only">
           {choice && "Odpoveď vybraná. Môžeš pokračovať cez Google."}
         </div>
-        {choice ? (
-          <div className="landing-result">
-            <p>Podľa odpovedí v dotazníku ti odporučíme ľudí.</p>
-            <div className="landing-sign-in">
-              <GoogleSignInButton onSuccess={onGoogle} />
-            </div>
+        {choice || showReturningLogin ? (
+          <div
+            className="welcome-sign-in"
+            ref={(element) => {
+              element?.scrollIntoView?.({ block: "nearest" });
+              if (showReturningLogin)
+                element?.querySelector("button")?.focus({ preventScroll: true });
+            }}
+          >
+            <GoogleSignInButton onSuccess={onGoogle} />
           </div>
         ) : (
-          <div className="landing-returning">
-            {showReturningLogin ? (
-              <div className="landing-result">
-                <p>Prihlás sa k svojmu profilu.</p>
-                <div className="landing-sign-in">
-                  <GoogleSignInButton onSuccess={onGoogle} />
-                </div>
-              </div>
-            ) : (
-              returningLoginButton
-            )}
-          </div>
+          returningLoginButton
         )}
       </div>
     </main>

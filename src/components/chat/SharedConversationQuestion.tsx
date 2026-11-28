@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pause, Play, Reply } from "lucide-react";
+import { AudioLines, Pause, Play, Reply } from "lucide-react";
 import {
   respondToSharedQuestion,
   signQuestionVoice,
@@ -43,7 +43,10 @@ export function SharedVoiceQuestion({
       className="conversation-intro shared-voice-question"
       aria-labelledby="shared-question-heading"
     >
-      <p className="shared-voice-label">Spoločná otázka</p>
+      <div className="shared-voice-heading">
+        <p className="shared-voice-label">Spoločná otázka</p>
+        <AudioLines className="shared-voice-mark" aria-hidden="true" />
+      </div>
       <h2 id="shared-question-heading">{question.question}</h2>
       {own ? (
         <>

@@ -681,7 +681,7 @@ export function AssetDossier({
 
         {/* Bento Tiles */}
         <section className="profile-bento-grid" aria-label="Menu karty profilu">
-          {/* Full-width Video Moments Bento Card */}
+
           <button
             type="button"
             onClick={() => {
@@ -715,14 +715,14 @@ export function AssetDossier({
             </div>
           </button>
 
-          {/* Left Tile: Search Radius */}
+
           <button
             type="button"
             onClick={() => {
               haptic("tap");
               setActiveSheet("filters");
             }}
-            className="profile-bento-tile text-left"
+            className="profile-bento-tile profile-menu-row text-left"
           >
             <span className="profile-bento-icon-box">
               {isGlobalMode ? (
@@ -731,7 +731,7 @@ export function AssetDossier({
                 <MapPin className="size-5" aria-hidden="true" />
               )}
             </span>
-            <div className="mt-1">
+            <div>
               <p className="text-xs font-medium text-muted-foreground">Okruh hľadania</p>
               <p className="font-display text-lg font-bold text-foreground">
                 {isGlobalMode ? "Celý svet" : `Do ${effectiveRadius} km`}
@@ -739,19 +739,19 @@ export function AssetDossier({
             </div>
           </button>
 
-          {/* Right Tile: Looking For */}
+
           <button
             type="button"
             onClick={() => {
               haptic("tap");
               setActiveSheet("filters");
             }}
-            className="profile-bento-tile text-left"
+            className="profile-bento-tile profile-menu-row text-left"
           >
             <span className="profile-bento-icon-box" data-tone="coral">
               <Heart className="size-5" aria-hidden="true" />
             </span>
-            <div className="mt-1">
+            <div>
               <p className="text-xs font-medium text-muted-foreground">Koho hľadáš</p>
               <p className="font-display text-lg font-bold text-foreground">
                 {TARGET_LABELS[targetMarket]}
@@ -759,19 +759,19 @@ export function AssetDossier({
             </div>
           </button>
 
-          {/* Bottom Left Tile: Personality */}
+
           <button
             type="button"
             onClick={() => {
               haptic("tap");
               setActiveSheet("personality");
             }}
-            className="profile-bento-tile text-left"
+            className="profile-bento-tile profile-menu-row text-left"
           >
             <span className="profile-bento-icon-box">
               <Brain className="size-5" aria-hidden="true" />
             </span>
-            <div className="mt-1">
+            <div>
               <p className="text-xs font-medium text-muted-foreground">Osobnosť</p>
               <p className="font-display text-base font-bold text-foreground">
                 {attachmentStyleSlovak}
@@ -780,29 +780,27 @@ export function AssetDossier({
             </div>
           </button>
 
-          {/* Bottom Right Tile: App Settings */}
+
           <button
             type="button"
             onClick={() => {
               haptic("tap");
               onSettings();
             }}
-            className="profile-bento-tile text-left"
+            className="profile-bento-tile profile-menu-row text-left"
           >
-            <div className="flex w-full items-center justify-between">
-              <span className="profile-bento-icon-box">
-                <SlidersHorizontal className="size-5" aria-hidden="true" />
-              </span>
-              <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
-            </div>
-            <div className="mt-1">
+            <span className="profile-bento-icon-box">
+              <SlidersHorizontal className="size-5" aria-hidden="true" />
+            </span>
+            <div>
               <p className="text-xs font-medium text-muted-foreground">Aplikácia</p>
               <p className="font-display text-base font-bold text-foreground">Nastavenia</p>
               <p className="text-xs text-muted-foreground">Vzhľad a súkromie</p>
             </div>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
 
-          {/* Full-width Spotify Favorite Track Bento Card (placed below core Bento grid) */}
+
           <div className="profile-bento-tile profile-bento-spotify">
             <div className="flex items-center justify-between gap-2">
               <span className="profile-bento-spotify-badge">
