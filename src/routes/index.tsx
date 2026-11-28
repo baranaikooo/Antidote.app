@@ -174,8 +174,6 @@ function Shell({
           />
         </picture>
       )}
-      {/* Subtle ambient top cerebral hairline */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-cerebral/40 to-transparent z-50" />
       <div
         className={`mx-auto h-full max-w-2xl overflow-y-auto overscroll-contain px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${primer ? "permission-primer-viewport" : mobileLanding ? "mobile-welcome-viewport" : landing ? "landing-viewport" : main ? "app-main-viewport" : thread ? "thread-viewport" : onboarding ? "onboarding-viewport" : "pb-28 pt-5"}`}
       >
