@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Compass, Heart, Mic } from "lucide-react";
+import { Check, Compass, Heart } from "lucide-react";
 
 import { AntidoteLogo } from "@/components/AntidoteLogo";
 import { GoogleSignInButton, type GoogleProfile } from "@/components/GoogleSignInButton";
@@ -19,18 +19,12 @@ export function Landing({
 }) {
   const haptic = useHaptic();
   const [choice, setChoice] = useState<"travel" | "love" | null>(null);
-  const [showReturningLogin, setShowReturningLogin] = useState(false);
   const signIn = useRef<HTMLDivElement>(null);
-  const showSignIn = Boolean(choice || showReturningLogin);
+  const showSignIn = choice !== null;
 
   useEffect(() => {
-    if (!showSignIn) return;
-    const element = signIn.current;
-    element?.scrollIntoView?.({ block: "nearest" });
-    if (showReturningLogin) {
-      (element?.querySelector("button") ?? element)?.focus({ preventScroll: true });
-    }
-  }, [showSignIn, showReturningLogin]);
+    if (showSignIn) signIn.current?.scrollIntoView?.({ block: "nearest" });
+  }, [showSignIn]);
 
   const options = [
     { value: "travel", label: "Možnosť cestovať", icon: Compass },
@@ -40,7 +34,6 @@ export function Landing({
   const choose = (nextChoice: "travel" | "love") => {
     haptic("medium");
     setChoice(nextChoice);
-    setShowReturningLogin(false);
   };
 
   const questionOptions = (
@@ -65,18 +58,6 @@ export function Landing({
       ))}
     </div>
   );
-  const returningLoginButton = (
-    <button
-      type="button"
-      className="landing-returning-toggle"
-      onClick={() => {
-        haptic("tap");
-        setShowReturningLogin(true);
-      }}
-    >
-      Už mám účet · Prihlásiť sa
-    </button>
-  );
 
   return (
     <main className="welcome-screen">
@@ -96,23 +77,17 @@ export function Landing({
         )}
       </header>
       <div className="welcome-intro">
-        <span className="welcome-kicker">
-          <Mic className="size-3.5" aria-hidden="true" />
-          Otázka na rozbeh
-        </span>
         <h1>{sampleQuestion}</h1>
       </div>
       <div className="welcome-actions">
         {questionOptions}
         <div role="status" className="sr-only">
-          {choice && "Odpoveď vybraná. Môžeš pokračovať cez Google."}
+          {showSignIn && "Môžeš pokračovať cez Google."}
         </div>
-        {showSignIn ? (
-          <div className="welcome-sign-in" ref={signIn} tabIndex={-1}>
+        {showSignIn && (
+          <div className="welcome-sign-in" ref={signIn}>
             <GoogleSignInButton onSuccess={onGoogle} />
           </div>
-        ) : (
-          returningLoginButton
         )}
       </div>
     </main>

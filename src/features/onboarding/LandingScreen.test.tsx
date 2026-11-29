@@ -8,7 +8,7 @@ vi.mock("@/components/GoogleSignInButton", () => ({
 }));
 
 describe("Landing", () => {
-  it("shows the question first and reveals sign-in after selecting an answer", () => {
+  it("reveals Google sign-in after selecting an answer", () => {
     render(<Landing onGoogle={vi.fn()} />);
 
     expect(
@@ -28,10 +28,10 @@ describe("Landing", () => {
     expect(screen.getByRole("button", { name: "Pokračovať cez Google" })).toBeVisible();
   });
 
-  it("lets returning users sign in directly without choosing an answer", () => {
+  it("omits the question label and separate returning-user button", () => {
     render(<Landing onGoogle={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Už mám účet · Prihlásiť sa" }));
-    expect(screen.getByRole("button", { name: "Pokračovať cez Google" })).toHaveFocus();
+    expect(screen.queryByText("Otázka na rozbeh")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Už mám účet/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Možnosť cestovať" })).toHaveAttribute(
       "aria-pressed",
       "false",

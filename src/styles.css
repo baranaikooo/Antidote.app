@@ -1697,19 +1697,6 @@ html.dark {
   background: var(--card);
   box-shadow: var(--tactile-shadow);
 }
-.welcome-kicker {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.25rem 0.6875rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--muted);
-  color: var(--foreground);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
 .welcome-intro h1 {
   max-width: 16ch;
   font-family: var(--font-display);
@@ -1796,23 +1783,13 @@ html.dark {
   border-radius: 50%;
   content: "";
 }
-.landing-returning-toggle {
-  min-height: 3rem;
-  justify-self: stretch;
-  padding-inline: 1rem;
-  border: 1.5px solid var(--border);
-  border-radius: 1.125rem;
-  background: var(--muted);
-  color: var(--foreground);
-  font-size: 0.875rem;
-  font-weight: 650;
-}
-.welcome-sign-in { scroll-margin-block-end: 0.5rem; }
 .welcome-sign-in > button { min-height: 3.5rem; border-radius: var(--control-radius); }
-.welcome-actions :is(button, .welcome-sign-in):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.welcome-actions button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-sign-in { animation: fade-up 220ms var(--app-ease) both; }
+}
 @media (hover: hover) and (pointer: fine) {
   .landing-option[aria-pressed="false"]:hover { background-color: var(--muted); }
-  .landing-returning-toggle:hover { color: var(--foreground); }
 }
 @media (min-width: 840px) {
   .welcome-screen {
@@ -2713,9 +2690,7 @@ html.dark {
 }
 
 .app-nav-item[aria-current="page"],
-.landing-returning-toggle,
 .google-sign-in-surface,
-.welcome-kicker,
 .discover-reply,
 .discover-refresh,
 .match-card-action,
@@ -2757,6 +2732,11 @@ html.dark {
 .welcome-intro,
 .match-card {
   box-shadow: var(--glass-specular-top), var(--glass-specular-bottom), var(--glass-shadow);
+}
+
+.welcome-intro,
+.landing-option {
+  background-image: var(--glass-reflection);
 }
 
 .app-nav-item[aria-current="page"] {
