@@ -28,7 +28,7 @@ describe("Landing", () => {
   it("lets returning users sign in directly without choosing an answer", () => {
     render(<Landing onGoogle={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Už mám účet · Prihlásiť sa" }));
-    expect(screen.getByRole("button", { name: "Pokračovať cez Google" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Pokračovať cez Google" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "Možnosť cestovať" })).toHaveAttribute(
       "aria-pressed",
       "false",

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Compass, Heart } from "lucide-react";
 
 import { AntidoteLogo } from "@/components/AntidoteLogo";
@@ -15,6 +15,18 @@ export function Landing({
   const haptic = useHaptic();
   const [choice, setChoice] = useState<"travel" | "love" | null>(null);
   const [showReturningLogin, setShowReturningLogin] = useState(false);
+  const signIn = useRef<HTMLDivElement>(null);
+  const showSignIn = Boolean(choice || showReturningLogin);
+
+  useEffect(() => {
+    if (!showSignIn) return;
+    const element = signIn.current;
+    element?.scrollIntoView?.({ block: "nearest" });
+    if (showReturningLogin) {
+      (element?.querySelector("button") ?? element)?.focus({ preventScroll: true });
+    }
+  }, [showSignIn, showReturningLogin]);
+
   const options = [
     { value: "travel", label: "Možnosť cestovať", icon: Compass },
     { value: "love", label: "Možnosť zamilovať sa", icon: Heart },
@@ -76,15 +88,8 @@ export function Landing({
         <div role="status" className="sr-only">
           {choice && "Odpoveď vybraná. Môžeš pokračovať cez Google."}
         </div>
-        {choice || showReturningLogin ? (
-          <div
-            className="welcome-sign-in"
-            ref={(element) => {
-              element?.scrollIntoView?.({ block: "nearest" });
-              if (showReturningLogin)
-                element?.querySelector("button")?.focus({ preventScroll: true });
-            }}
-          >
+        {showSignIn ? (
+          <div className="welcome-sign-in" ref={signIn} tabIndex={-1}>
             <GoogleSignInButton onSuccess={onGoogle} />
           </div>
         ) : (
