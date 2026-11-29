@@ -93,7 +93,7 @@ returns table (
   featured_prompt text,
   interests text[],
   favorite_song jsonb,
-  priority_distribution jsonb,
+  priority_distribution smallint[],
   voice_intro_path text,
   voice_intro_duration smallint
 )
@@ -134,7 +134,7 @@ returns table (
   featured_prompt text,
   interests text[],
   favorite_song jsonb,
-  priority_distribution jsonb,
+  priority_distribution smallint[],
   voice_intro_path text,
   voice_intro_duration smallint
 )
