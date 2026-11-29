@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { MatchCardIdentity } from "@/components/MatchCardIdentity";
 import { ProfileCardDetails } from "@/components/ProfileCardDetails";
 import { ProfileVideoGrid } from "@/components/ProfileVisibilityPreview";
@@ -6,6 +6,7 @@ import { SnippetRows } from "@/components/SnippetRows";
 import {
   featuredProfileAnswer,
   MAX_PROFILE_INTERESTS,
+  orderProfileVideoSlots,
   PROFILE_INTERESTS,
   PROFILE_PROMPTS,
   readProfileCustomization,
@@ -15,10 +16,14 @@ import {
 } from "@/lib/profile-customization";
 import type { UserProfile } from "@/lib/resonance";
 
+export type ProfileEditorSection = "questions" | "interests" | "moments";
+
 export function ProfileEditor({
   user,
   snippets,
   initialMode,
+  initialSection,
+  initialCustomization,
   saving,
   onSave,
   onRecord,
@@ -28,6 +33,8 @@ export function ProfileEditor({
   user: UserProfile;
   snippets: string[];
   initialMode: "edit" | "preview";
+  initialSection?: ProfileEditorSection;
+  initialCustomization: ProfileCustomization;
   saving: boolean;
   onSave: (customization: ProfileCustomization) => Promise<void>;
   onRecord: (slot: number) => void;
@@ -37,13 +44,25 @@ export function ProfileEditor({
   const group = useId();
   const [mode, setMode] = useState(initialMode);
   const [consented, setConsented] = useState(false);
-  const [draft, setDraft] = useState(
-    () =>
-      user.customization ?? readProfileCustomization(null, null, null, null, user.sharedReflection),
-  );
+  const [draft, setDraft] = useState(initialCustomization);
+  const pendingSection = useRef(initialSection);
   const [message, setMessage] = useState<"saved" | "failed">();
-  const filledSlots = draft.videoOrder.filter((slot) => snippets[slot]);
-  const orderedSlots = [...filledSlots, ...draft.videoOrder.filter((slot) => !snippets[slot])];
+  const { filled: filledSlots, all: orderedSlots } = orderProfileVideoSlots(
+    draft.videoOrder,
+    snippets,
+  );
+
+  useEffect(() => {
+    if (mode !== "edit" || !pendingSection.current) return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(`${group}-${pendingSection.current}`);
+      if (!target) return;
+      pendingSection.current = undefined;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView?.({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [group, mode]);
 
   function editAnswer(id: ProfilePrompt, value: string) {
     setMessage(undefined);
@@ -114,7 +133,9 @@ export function ProfileEditor({
           }}
         >
           <fieldset className="grid gap-3" disabled={saving}>
-            <legend className="personal-heading mb-2">Profilové otázky</legend>
+            <legend id={`${group}-questions`} className="personal-heading mb-2" tabIndex={-1}>
+              Profilové otázky
+            </legend>
             <p className="text-sm text-muted-foreground">
               Odpovede sú voliteľné. Ostatní na karte v Spojeniach uvidia iba odpoveď, ktorú
               vyberieš.
@@ -164,7 +185,9 @@ export function ProfileEditor({
             </label>
           </fieldset>
           <fieldset className="grid gap-2" disabled={saving}>
-            <legend className="personal-heading mb-2">Záujmy</legend>
+            <legend id={`${group}-interests`} className="personal-heading mb-2" tabIndex={-1}>
+              Záujmy
+            </legend>
             <p className="text-sm text-muted-foreground">
               Na karte v Spojeniach môžeš ukázať najviac {MAX_PROFILE_INTERESTS} záujmov.
             </p>
@@ -195,7 +218,7 @@ export function ProfileEditor({
             </div>
           </fieldset>
           <section className="grid gap-2" aria-labelledby={`${group}-moments`}>
-            <h3 className="personal-heading" id={`${group}-moments`}>
+            <h3 className="personal-heading" id={`${group}-moments`} tabIndex={-1}>
               Videomomenty
             </h3>
             <p className="text-sm text-muted-foreground">

@@ -1820,22 +1820,21 @@ html.dark {
   }
 }
 
-/* Profile Bento (Návrh C - Material 3 Expressive) */
-.profile-bento-page {
-  gap: 0.875rem;
-  padding-top: 0.875rem;
+/* Profile overview */
+.profile-page {
+  padding-top: 0.375rem;
   padding-bottom: 1.5rem;
 }
 
-.profile-bento-topbar {
+.profile-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
 }
 
-.profile-bento-heading {
+.profile-heading {
   font-family: var(--font-display);
   font-size: clamp(1.5rem, 6vw, 1.875rem);
   font-weight: 800;
@@ -1845,7 +1844,7 @@ html.dark {
   outline: none;
 }
 
-.profile-bento-heading:focus {
+.profile-heading:focus {
   outline: none;
 }
 
@@ -1895,9 +1894,86 @@ html.dark {
 .video-slot-order { display: flex; gap: 0.5rem; }
 .video-slot-order button:disabled { opacity: 0.4; }
 
-.profile-bento-hero {
+.profile-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  padding: 0.25rem 0 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+.profile-identity > :first-child { flex: 1 1 12rem; }
+.profile-identity .match-card-name { font-size: clamp(1.625rem, 6vw, 2.5rem); }
+.profile-overview { display: grid; gap: 0.75rem; }
+.profile-panel {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--border);
   border-radius: var(--app-radius);
-  padding: 1.25rem;
+  background: var(--card);
+}
+.profile-panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+}
+.profile-panel-heading h3 {
+  font: 650 1.125rem/1.2 var(--font-display);
+}
+.profile-section-action {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.375rem;
+  border-radius: 0.5rem;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.profile-section-action:hover { background: var(--muted); }
+.profile-featured-answer {
+  display: grid;
+  gap: 0.375rem;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--accent);
+}
+.profile-featured-answer blockquote { line-height: 1.45; overflow-wrap: anywhere; }
+.profile-answer-visibility { color: var(--muted-foreground); font-size: 0.875rem; }
+.profile-answer-visibility[data-public="true"] { color: var(--accent); }
+.profile-more-answers { padding-block-start: 0.25rem; border-top: 1px solid var(--border); }
+.profile-more-answers summary { min-height: 2.75rem; font-size: 0.875rem; }
+.profile-moment-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.profile-moment-slots li {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--control-radius);
+  color: var(--muted-foreground);
+}
+.profile-moment-slots li[data-filled="true"] { border-style: solid; background: var(--muted); color: var(--foreground); }
+.profile-editor :is(legend, h3)[tabindex] { scroll-margin-block: 1rem; }
+
+@media (min-width: 900px) {
+  .profile-overview {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    grid-template-areas: "questions interests" "questions moments" "music personality";
+    align-items: start;
+  }
+  .profile-questions { grid-area: questions; }
+  .profile-interests { grid-area: interests; }
+  .profile-moments-overview { grid-area: moments; }
+  .profile-music { grid-area: music; }
+  .profile-personality { grid-area: personality; }
 }
 
 .profile-bento-edit-link {
@@ -1927,64 +2003,10 @@ html.dark {
 }
 
 .profile-bento-edit-link:focus-visible,
-.profile-bento-tile:focus-visible,
 .profile-bento-play-btn:focus-visible,
 .profile-bento-open-spotify:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-.profile-bento-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-  margin-top: 1.25rem;
-  border-top: 1px solid var(--app-line);
-}
-
-.profile-bento-tile {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.375rem;
-  min-height: 4.75rem;
-  width: 100%;
-  padding: 0.75rem 0.25rem;
-  border-radius: 0;
-  border: 0;
-  background: transparent;
-  color: var(--card-foreground);
-  transition:
-    background-color 160ms var(--m3-ease-effects),
-    border-color 160ms var(--m3-ease-effects),
-    border-radius 200ms var(--m3-ease-spatial),
-    transform 200ms var(--m3-ease-spatial);
-  border-bottom: 1px solid var(--app-line);
-}
-
-.profile-menu-row {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 0.75rem;
-}
-
-.profile-menu-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-
-button.profile-bento-tile:hover {
-  background: color-mix(in srgb, var(--foreground) 3%, var(--card));
-}
-
-button.profile-bento-tile:active {
-  border-radius: 0;
-  transform: none;
-}
-
-.profile-bento-spotify {
-  grid-column: 1 / -1;
-  min-height: auto;
-  background: transparent;
-  border-color: var(--app-line);
 }
 
 .profile-bento-spotify-badge {
@@ -2072,22 +2094,6 @@ button.profile-bento-tile:active {
   transform: scale(0.95);
 }
 
-.profile-bento-icon-box {
-  display: inline-grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  flex: none;
-  border-radius: 0.5rem;
-  background: var(--muted);
-  color: var(--foreground);
-}
-
-.profile-bento-icon-box[data-tone="coral"] {
-  background: var(--muted);
-  color: var(--foreground);
-}
-
 .profile-bento-music-input {
   min-height: 3rem;
   width: 100%;
@@ -2169,7 +2175,6 @@ button.profile-bento-tile:active {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .profile-bento-tile,
 
   .profile-bento-edit-link,
   .profile-bento-play-btn,

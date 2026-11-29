@@ -29,8 +29,8 @@ import {
 import { toast } from "sonner";
 import { VideoRecorderModal } from "@/components/VideoRecorderModal";
 import { MatchCardIdentity } from "@/components/MatchCardIdentity";
-import { ProfileCardDetails } from "@/components/ProfileCardDetails";
-import { ProfileEditor } from "@/components/ProfileEditor";
+import { ProfileEditor, type ProfileEditorSection } from "@/components/ProfileEditor";
+import { ProfileOverview } from "@/components/ProfileOverview";
 import {
   FEATURED_SONGS,
   isSpotifyTrackUrl,
@@ -43,7 +43,11 @@ import {
 import { type UserProfile } from "@/lib/resonance";
 import { useHaptic } from "@/hooks/use-haptics";
 import { saveProfileCustomization, supabase } from "@/lib/supabase";
-import { featuredProfileAnswer, type ProfileCustomization } from "@/lib/profile-customization";
+import {
+  featuredProfileAnswer,
+  readProfileCustomization,
+  type ProfileCustomization,
+} from "@/lib/profile-customization";
 
 interface AssetDossierProps {
   user: UserProfile;
@@ -76,7 +80,10 @@ export function AssetDossier({
   }, []);
 
   const [activeSheet, setActiveSheet] = useState<ProfileSheet>(null);
-  const [editorMode, setEditorMode] = useState<"edit" | "preview">("edit");
+  const [editor, setEditor] = useState<{
+    mode: "edit" | "preview";
+    section?: ProfileEditorSection;
+  }>({ mode: "edit" });
   const [savingProfile, setSavingProfile] = useState(false);
   const profileSaveLock = useRef(false);
   const [snippets, setSnippets] = useState<string[]>(user.videoUrls ?? []);
@@ -226,9 +233,9 @@ export function AssetDossier({
     }
   }
 
-  function openProfileEditor(mode: "edit" | "preview") {
+  function openProfileEditor(mode: "edit" | "preview", section?: ProfileEditorSection) {
     haptic("tap");
-    setEditorMode(mode);
+    setEditor({ mode, section });
     setActiveSheet("editor");
   }
 
@@ -549,15 +556,16 @@ export function AssetDossier({
   const cognitiveDepthPct = Math.round((user.cognitiveDepth ?? 0.55) * 100);
   const conscientiousnessPct = Math.round((user.conscientiousness ?? 0.5) * 100);
   const extraversionPct = Math.round((user.extraversion ?? 0.5) * 100);
-  const filledVideos = snippets.filter(Boolean).length;
+  const customization =
+    user.customization ?? readProfileCustomization(null, null, null, null, user.sharedReflection);
   const song = user.favoriteSong ?? null;
 
   return (
     <>
-      <div className="personal-screen profile-bento-page">
-        <header ref={profileHeader} className="profile-bento-topbar">
+      <div className="personal-screen profile-page">
+        <header ref={profileHeader} className="profile-header">
           <div className="flex min-w-0 items-center gap-2.5">
-            <h1 tabIndex={-1} className="profile-bento-heading">
+            <h1 tabIndex={-1} className="profile-heading">
               Môj profil
             </h1>
             <span className="settings-status-pill" data-ok="true">
@@ -577,11 +585,10 @@ export function AssetDossier({
           </button>
         </header>
 
-        {/* Hero: Live card as seen by others in Discover */}
         <article
-          className="match-card profile-bento-hero"
+          className="profile-identity"
           data-tone={user.topPriority}
-          aria-label="Náhľad tvojej karty v Spojeniach"
+          aria-label="Základné údaje profilu"
         >
           <MatchCardIdentity
             name={user.name}
@@ -591,11 +598,6 @@ export function AssetDossier({
             heading="h2"
           />
 
-          <ProfileCardDetails
-            answer={user.sharedReflection}
-            prompt={user.customization?.featuredPrompt}
-            interests={user.customization?.interests}
-          />
           <div className="profile-card-actions">
             <button type="button" className="profile-edit-action" onClick={() => openProfileEditor("edit")}>
               <Pencil className="size-4" aria-hidden="true" /> Upraviť profil
@@ -604,39 +606,21 @@ export function AssetDossier({
               <Eye className="size-4" aria-hidden="true" /> Náhľad
             </button>
           </div>
-          <p className="text-sm text-muted-foreground">{filledVideos} zo 4 videomomentov</p>
         </article>
 
-        {/* Bento Tiles */}
-        <section className="profile-bento-grid" aria-label="Menu karty profilu">
+        <section className="profile-overview" aria-label="Obsah profilu">
+          <ProfileOverview
+            customization={customization}
+            snippets={snippets}
+            onEdit={(section) => openProfileEditor("edit", section)}
+          />
 
-          <button
-            type="button"
-            onClick={() => {
-              haptic("tap");
-              setActiveSheet("personality");
-            }}
-            className="profile-bento-tile profile-menu-row text-left"
-          >
-            <span className="profile-bento-icon-box">
-              <Brain className="size-5" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Osobnosť</p>
-              <p className="font-display text-base font-bold text-foreground">
-                {attachmentStyleSlovak}
-              </p>
-              <p className="text-xs text-muted-foreground">Hĺbka {cognitiveDepthPct} %</p>
-            </div>
-          </button>
-
-
-          <div className="profile-bento-tile profile-bento-spotify">
+          <section className="profile-panel profile-music" aria-labelledby="profile-music-heading">
             <div className="flex items-center justify-between gap-2">
-              <span className="profile-bento-spotify-badge">
+              <h3 className="profile-bento-spotify-badge" id="profile-music-heading">
                 <span className="profile-bento-spotify-dot" aria-hidden="true" />
                 Spotify · Obľúbená skladba
-              </span>
+              </h3>
               {song && (
                 <button
                   type="button"
@@ -724,7 +708,24 @@ export function AssetDossier({
                 </button>
               </div>
             )}
-          </div>
+          </section>
+          <section className="profile-panel profile-personality" aria-labelledby="profile-personality-heading">
+            <div className="profile-panel-heading">
+              <h3 id="profile-personality-heading">Osobnosť</h3>
+              <button
+                type="button"
+                className="profile-section-action"
+                onClick={() => {
+                  haptic("tap");
+                  setActiveSheet("personality");
+                }}
+              >
+                <Brain size={16} aria-hidden="true" /> Podrobnosti
+              </button>
+            </div>
+            <p className="font-semibold text-foreground">{attachmentStyleSlovak}</p>
+            <p className="text-sm text-muted-foreground">Hĺbka {cognitiveDepthPct} %</p>
+          </section>
         </section>
       </div>
 
@@ -753,7 +754,9 @@ export function AssetDossier({
             <ProfileEditor
               user={user}
               snippets={snippets}
-              initialMode={editorMode}
+              initialMode={editor.mode}
+              initialSection={editor.section}
+              initialCustomization={customization}
               saving={savingProfile}
               onSave={saveCustomization}
               onRecord={startRecording}
