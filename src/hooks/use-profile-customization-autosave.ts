@@ -1,4 +1,4 @@
-import { onlineManager, useMutation } from "@tanstack/react-query";
+import { onlineManager, useMutation, type MutationStatus } from "@tanstack/react-query";
 import {
   useCallback,
   useEffect,
@@ -74,7 +74,7 @@ export function useProfileCustomizationAutosave(
     }
   }
 
-  const status =
+  const status: MutationStatus | "waiting" =
     queued && queued.userId === userId
       ? "pending"
       : mutation.variables?.userId !== userId
