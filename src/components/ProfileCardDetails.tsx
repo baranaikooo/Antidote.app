@@ -42,7 +42,10 @@ export function ProfileCardDetails({
       {tags.length > 0 && (
         <ul className="match-card-interests flex flex-wrap gap-2" aria-label="Záujmy">
           {tags.map((tag) => (
-            <li key={tag} className="rounded-lg bg-muted px-2.5 py-1 text-sm text-foreground">
+            <li
+              key={tag}
+              className="rounded-full border border-border bg-secondary/75 px-3 py-1 text-sm font-medium text-foreground"
+            >
               {tag}
             </li>
           ))}

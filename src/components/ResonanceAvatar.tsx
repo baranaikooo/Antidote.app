@@ -1,10 +1,10 @@
 const STICKER_PALETTES = [
-  { bg: "#F6C445", fg: "#1B1714", shape: "#E5492C" },
-  { bg: "#E5492C", fg: "#FFFDF9", shape: "#F6C445" },
-  { bg: "#2752E7", fg: "#FFFDF9", shape: "#7AD6C4" },
-  { bg: "#157A52", fg: "#FFFDF9", shape: "#F6C445" },
-  { bg: "#FF8C42", fg: "#1B1714", shape: "#2752E7" },
-  { bg: "#C84B78", fg: "#FFFDF9", shape: "#F6C445" },
+  { bg: "#D8423F", fg: "#FBF7F4", shape: "#F7D7A6" },
+  { bg: "#C95D42", fg: "#FBF7F4", shape: "#F7D7A6" },
+  { bg: "#E6B672", fg: "#1E1817", shape: "#D8423F" },
+  { bg: "#B84A62", fg: "#FBF7F4", shape: "#F7D7A6" },
+  { bg: "#2A7B62", fg: "#FBF7F4", shape: "#F7D7A6" },
+  { bg: "#63485E", fg: "#FBF7F4", shape: "#F7D7A6" },
 ] as const;
 
 function hashSeed(input: string): number {
@@ -37,7 +37,7 @@ export function ResonanceAvatar({
     <span
       className={`relative grid shrink-0 place-items-center overflow-hidden rounded-[1.125rem] border-[1.5px] font-display font-bold ${
         unread
-          ? "border-coral ring-2 ring-coral ring-offset-2 ring-offset-background"
+          ? "border-accent ring-2 ring-accent ring-offset-2 ring-offset-background"
           : "border-foreground/20"
       } ${className}`}
       style={{

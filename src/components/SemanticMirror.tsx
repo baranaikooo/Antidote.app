@@ -122,7 +122,7 @@ export function SemanticMirror({ onDone }: SemanticMirrorProps) {
               aria-pressed={isSelected}
               className={`flex min-h-16 w-full items-center justify-between gap-4 rounded-2xl border-[1.5px] p-4 text-left transition-[transform,background-color,border-color,box-shadow] duration-150 active:translate-y-[2px] active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer ${
                 isSelected
-                  ? "border-foreground bg-butter/30 text-foreground shadow-[0_3px_0_color-mix(in_srgb,var(--foreground)_18%,transparent)]"
+                  ? "border-accent bg-accent/10 text-foreground shadow-[0_3px_0_color-mix(in_srgb,var(--accent)_22%,transparent)]"
                   : "border-foreground/15 bg-card text-foreground shadow-[0_2px_0_color-mix(in_srgb,var(--foreground)_10%,transparent)] hover:bg-muted/60"
               }`}
             >
@@ -130,7 +130,7 @@ export function SemanticMirror({ onDone }: SemanticMirrorProps) {
               <span
                 className={`grid size-8 shrink-0 place-items-center rounded-full border text-sm font-bold ${
                   isSelected
-                    ? "border-foreground/20 bg-coral text-coral-foreground"
+                    ? "border-accent/25 bg-accent text-accent-foreground"
                     : "border-foreground/15 bg-muted text-foreground"
                 }`}
                 aria-hidden="true"
