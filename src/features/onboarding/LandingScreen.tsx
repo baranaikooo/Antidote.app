@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Compass, Heart } from "lucide-react";
+import { Check, Compass, Heart, Mic } from "lucide-react";
 
 import { AntidoteLogo } from "@/components/AntidoteLogo";
 import { GoogleSignInButton, type GoogleProfile } from "@/components/GoogleSignInButton";
@@ -46,6 +46,7 @@ export function Landing({
           type="button"
           onClick={() => choose(value)}
           aria-pressed={choice === value}
+          data-option={value}
           className="landing-option"
         >
           <span className="landing-option-icon" aria-hidden="true">
@@ -80,8 +81,17 @@ export function Landing({
         </div>
         <span>Antidote</span>
       </header>
-      <div className="welcome-intro">
-        <h1>{sampleQuestion}</h1>
+      <div className="welcome-card-wrap">
+        <div className="welcome-intro">
+          <span className="welcome-kicker">
+            <Mic className="size-3.5 text-coral" aria-hidden="true" />
+            Otázka na rozbeh
+          </span>
+          <h1>{sampleQuestion}</h1>
+          <p className="welcome-tagline">
+            Zoznamka, kde sa najprv počujete hlasom a až potom odhalíte tvár.
+          </p>
+        </div>
       </div>
       <div className="welcome-actions">
         {questionOptions}

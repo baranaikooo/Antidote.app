@@ -11,15 +11,17 @@ const LazyNebulaOrb = lazy(() =>
 export function Briefing({ onBegin }: { onBegin: () => void }) {
   return (
     <main className="onboarding-panel mx-auto max-w-md animate-fade-up">
-      <h1 className="mb-2 max-w-sm font-display text-[clamp(2.35rem,10vw,3.5rem)] font-extrabold leading-none tracking-[-0.04em]">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-foreground/15 bg-butter/35 px-3 py-1 text-xs font-bold text-foreground">
+        Približne 2 minúty · bez fotiek
+      </span>
+      <h1 className="mb-2 mt-4 max-w-sm font-display text-[clamp(2.1rem,9vw,3rem)] font-bold leading-[1.04] tracking-[-0.025em]">
         Poďme sa trochu spoznať.
       </h1>
-      <p className="text-sm font-medium text-coral">Približne 2 minúty</p>
-      <div className="mt-6 pt-4 text-muted-foreground">
+      <div className="mt-5 text-muted-foreground">
         <p className="max-w-sm text-base leading-relaxed">
           Prvé otázky sa týkajú toho, ako sa rozhoduješ vo vzťahoch.
         </p>
-        <p className="mt-3 text-sm leading-relaxed">
+        <p className="mt-2.5 text-sm leading-relaxed">
           Žiadne správne odpovede — iba to, čo je ti blízke.
         </p>
       </div>
@@ -56,18 +58,18 @@ export function Processing({
         {archetype.label}
       </h2>
       <div className="my-6 grid place-items-center">
-        <Suspense fallback={<Skeleton className="size-[168px] rounded-full" />}>
-          <LazyNebulaOrb seed={seed} size={168} />
-        </Suspense>
+        <div className="rounded-full border-2 border-foreground/15 bg-butter/20 p-3">
+          <Suspense fallback={<Skeleton className="size-[168px] rounded-full" />}>
+            <LazyNebulaOrb seed={seed} size={168} />
+          </Suspense>
+        </div>
       </div>
-      <div className="mx-auto flex max-w-44 gap-1.5" aria-label="Pripravujem tvoje spojenia">
-        {[0, 1, 2, 3, 4].map((step) => (
-          <span
-            key={step}
-            className="h-1.5 flex-1 animate-pulse rounded-full bg-accent"
-            style={{ animationDelay: `${step * 140}ms` }}
-          />
-        ))}
+      <div
+        className="mx-auto h-2 max-w-48 overflow-hidden rounded-full border border-foreground/15 bg-muted"
+        role="progressbar"
+        aria-label="Pripravujem tvoje spojenia"
+      >
+        <div className="h-full w-full origin-left bg-coral animate-[camera-progress_4.2s_linear_both]" />
       </div>
       <p className="mt-4 text-sm text-muted-foreground">
         Hľadáme spojenia podľa tvojich odpovedí.

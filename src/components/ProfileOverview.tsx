@@ -85,7 +85,10 @@ export function ProfileOverview({
         {interests.length ? (
           <ul className="flex flex-wrap gap-2" aria-label="Tvoje záujmy">
             {interests.map((interest) => (
-              <li key={interest} className="rounded-lg bg-muted px-2.5 py-1 text-sm">
+              <li
+                key={interest}
+                className="rounded-full border border-foreground/15 bg-butter/25 px-3 py-1 text-sm font-medium text-foreground"
+              >
                 {interest}
               </li>
             ))}

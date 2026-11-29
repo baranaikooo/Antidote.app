@@ -119,7 +119,7 @@ export function MessagesList({
                       {c.unread && (
                         <>
                           <span
-                            className="size-2 shrink-0 rounded-full bg-accent"
+                            className="size-2.5 shrink-0 rounded-full bg-coral"
                             aria-hidden="true"
                           />
                           <span className="sr-only">Neprečítané</span>

@@ -105,7 +105,7 @@ export function SemanticMirror({ onDone }: SemanticMirrorProps) {
       </div>
 
       <div className="onboarding-panel mb-5">
-        <h1 className="font-display text-[clamp(1.75rem,7vw,2.5rem)] font-bold leading-[1.04] tracking-[-0.04em] text-foreground">
+        <h1 className="font-display text-[clamp(1.625rem,6.8vw,2.25rem)] font-bold leading-[1.08] tracking-[-0.025em] text-foreground">
           {current.text}
         </h1>
       </div>
@@ -120,16 +120,18 @@ export function SemanticMirror({ onDone }: SemanticMirrorProps) {
               type="button"
               onClick={() => handleSelect(idx)}
               aria-pressed={isSelected}
-              className={`flex min-h-16 w-full items-center justify-between gap-4 rounded-2xl p-4 text-left transition-all active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer ${
+              className={`flex min-h-16 w-full items-center justify-between gap-4 rounded-2xl border-[1.5px] p-4 text-left transition-[transform,background-color,border-color,box-shadow] duration-150 active:translate-y-[2px] active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer ${
                 isSelected
-                  ? "bg-accent text-accent-foreground"
-                  : "bg-card text-foreground hover:bg-muted/70"
+                  ? "border-foreground bg-butter/30 text-foreground shadow-[0_3px_0_color-mix(in_srgb,var(--foreground)_18%,transparent)]"
+                  : "border-foreground/15 bg-card text-foreground shadow-[0_2px_0_color-mix(in_srgb,var(--foreground)_10%,transparent)] hover:bg-muted/60"
               }`}
             >
-              <span className="font-display text-lg font-bold leading-tight">{opt.text}</span>
+              <span className="font-display text-base font-bold leading-snug">{opt.text}</span>
               <span
-                className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold ${
-                  isSelected ? "bg-accent-foreground/20 text-accent-foreground" : "bg-muted text-muted-foreground"
+                className={`grid size-8 shrink-0 place-items-center rounded-full border text-sm font-bold ${
+                  isSelected
+                    ? "border-foreground/20 bg-coral text-coral-foreground"
+                    : "border-foreground/15 bg-muted text-foreground"
                 }`}
                 aria-hidden="true"
               >
@@ -144,9 +146,9 @@ export function SemanticMirror({ onDone }: SemanticMirrorProps) {
         type="button"
         disabled={selectedIdx === null}
         onClick={handleNext}
-        className="mt-6 flex min-h-13 w-full items-center justify-between rounded-2xl bg-coral px-5 py-4 text-coral-foreground transition-all active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground cursor-pointer"
+        className="match-card-action mt-6 disabled:pointer-events-none disabled:border-transparent disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none cursor-pointer"
       >
-        <span className="font-display text-base font-bold">
+        <span>
           {step === prompts.length - 1 ? "Pokračovať k prioritám" : "Ďalšia situácia"}
         </span>
         <ArrowRight className="size-5" />
