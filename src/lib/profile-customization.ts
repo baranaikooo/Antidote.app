@@ -79,3 +79,8 @@ export function featuredProfileAnswer(customization: ProfileCustomization) {
     ? customization.answers[customization.featuredPrompt]?.trim() || null
     : null;
 }
+
+export function orderProfileVideoSlots(videoOrder: number[], snippets: string[]) {
+  const filled = videoOrder.filter((slot) => snippets[slot]);
+  return { filled, all: [...filled, ...videoOrder.filter((slot) => !snippets[slot])] };
+}

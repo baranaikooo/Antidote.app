@@ -67,7 +67,10 @@ describe("AssetDossier Bento Profile", () => {
     expect(screen.getByRole("heading", { name: "Môj profil" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Marek" })).toBeVisible();
     expect(screen.getByText(/Ráno behám pri Dunaji/)).toBeVisible();
-    expect(screen.getByText("1 zo 4 videomomentov")).toBeVisible();
+    expect(screen.getByText(/1 zo 4 videomomentov/)).toBeVisible();
+    expect(screen.getByRole("region", { name: "Profilové otázky" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Záujmy" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Videomomenty" })).toBeVisible();
     expect(screen.queryByText("Okruh hľadania")).not.toBeInTheDocument();
     expect(screen.queryByText("Koho hľadáš")).not.toBeInTheDocument();
     expect(screen.getByText("Bezpečný")).toBeVisible();
@@ -75,6 +78,23 @@ describe("AssetDossier Bento Profile", () => {
     expect(screen.getAllByRole("button", { name: "Nastavenia" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Nastavenia" }));
     expect(onSettings).toHaveBeenCalledOnce();
+  });
+
+  it("shows saved interests and opens their editor section directly", async () => {
+    const user: UserProfile = {
+      ...baseUser,
+      customization: {
+        answers: { values: "Čas pri Dunaji." },
+        featuredPrompt: "values",
+        interests: ["Káva", "Knihy"],
+        videoOrder: [0, 1, 2, 3],
+      },
+    };
+    render(<AssetDossier user={user} onUpdateUser={vi.fn()} onBack={vi.fn()} onSettings={vi.fn()} />);
+    expect(screen.getByRole("list", { name: "Tvoje záujmy" })).toHaveTextContent("Knihy");
+    fireEvent.click(screen.getByRole("button", { name: "Upraviť záujmy" }));
+    const dialog = await screen.findByRole("dialog", { name: "Tvoj profil" });
+    await waitFor(() => expect(dialog.querySelector("legend[id$='-interests']")).toHaveFocus());
   });
 
   it("previews one selected answer and saves interests and the reordered video slots together", async () => {
