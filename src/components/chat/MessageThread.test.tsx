@@ -493,7 +493,11 @@ it("requires a voice answer only for the first question and opens chat after bot
   mocks.uploadVoice.mockResolvedValue({ error: null });
   render(<Thread />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Nahrať odpoveď" }));
+  const start = await screen.findByRole("button", { name: "Nahrať odpoveď" });
+  expect(screen.getAllByRole("heading", { name: pending.question })).toHaveLength(1);
+  expect(screen.queryByText("Spoločná otázka")).not.toBeInTheDocument();
+  expect(screen.queryByText("Bratislava")).not.toBeInTheDocument();
+  fireEvent.click(start);
   expect(screen.getByRole("heading", { name: "Hlasová odpoveď" })).toBeVisible();
   expect(screen.getByText(/Máš najviac 20 sekúnd/)).toBeVisible();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
@@ -529,7 +533,13 @@ it("requires a voice answer only for the first question and opens chat after bot
     return { data: { ...pending, own_voice_path: ownPath }, error: null };
   });
   fireEvent.click(screen.getByRole("button", { name: "Odoslať" }));
-  await screen.findByText(/Chat sa otvorí/);
+  expect(await screen.findByRole("heading", { name: "Čakáš na odpoveď" })).toBeVisible();
+  expect(screen.getByText("Tvoja nahrávka je uložená.")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: pending.question })).not.toBeInTheDocument();
+  expect(screen.getByText("Vziať odpoveď späť")).not.toBeVisible();
+  const ownRecording = screen.getByText("Tvoja nahrávka", { selector: "summary" });
+  fireEvent.click(ownRecording);
+  expect(await screen.findByRole("button", { name: "Vziať odpoveď späť" })).toBeVisible();
   expect(await readVoiceDraft(["me", "match", "answer"])).toBeUndefined();
   expect(ownPath).toMatch(/^me\/match_[0-9a-f-]{36}$/);
   expect(mocks.uploadVoice).toHaveBeenCalledExactlyOnceWith(ownPath, expect.any(Blob), {
@@ -552,6 +562,10 @@ it("requires a voice answer only for the first question and opens chat after bot
   expect(await screen.findByRole("button", { name: "Vypočuť odpoveď" })).toBeEnabled();
   const partnerVoice = await screen.findByLabelText("Jana");
   expect(partnerVoice).toHaveAttribute("src", "https://storage.example.test/partner");
+  const questionDetails = screen.getByText("Spoločná otázka", { selector: "summary" });
+  expect(questionDetails.closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(questionDetails);
+  expect(screen.getByText(pending.question)).toBeVisible();
   expect(
     partnerVoice.compareDocumentPosition(screen.getByLabelText("Tvoja odpoveď")) &
       Node.DOCUMENT_POSITION_FOLLOWING,
