@@ -1,9 +1,9 @@
 // All Antidote domain logic + content in one place.
 // Simple Slovak, no jargon.
 
-import type { PriorityDistribution } from "./priority-distribution";
+import { readPriorityDistribution, type PriorityDistribution } from "./priority-distribution";
 import type { SituationScores } from "./situation-scores";
-import type { FavoriteSong } from "./favorite-song";
+import { parseFavoriteSong, type FavoriteSong } from "./favorite-song";
 import type { ProfileCustomization } from "./profile-customization";
 
 export type Answer = "A" | "B";
@@ -863,6 +863,9 @@ export type UserProfile = {
   sharedReflection?: string | null;
   customization?: ProfileCustomization;
   favoriteSong?: FavoriteSong | null;
+  voiceIntroPath?: string | null;
+  voiceIntroUrl?: string | null;
+  voiceIntroDuration?: number | null;
   livenessVerified?: boolean; // Biometric verified tier
   verifiedAt?: string; // ISO timestamp of verification
   status?: "ACTIVE" | "FROZEN" | "BANNED";
@@ -921,19 +924,45 @@ export type RecommendationRow = {
   top_priority: string | null;
   shared_reflection: string | null;
   featured_prompt?: string | null;
-  interests?: string[];
+  favorite_song?: unknown;
+  priority_distribution?: unknown;
+  voice_intro_path?: string | null;
+  voice_intro_duration?: number | null;
   distance_km: number | null;
   score: number;
 };
 
-export type RankedMatch = Omit<RecommendationRow, "city" | "distance_km"> & {
+export type RankedMatch = Omit<
+  RecommendationRow,
+  | "city"
+  | "distance_km"
+  | "favorite_song"
+  | "priority_distribution"
+  | "voice_intro_path"
+  | "voice_intro_duration"
+> & {
   city: string;
   distanceKm?: number;
+  favoriteSong?: FavoriteSong | null;
+  priorityDistribution?: PriorityDistribution;
+  voiceIntroPath?: string | null;
+  voiceIntroDuration?: number | null;
 };
 
 export const MAX_MATCH_PHOTOS = 6;
 
 export function toRankedMatch(row: RecommendationRow): RankedMatch {
+  const voiceIntroPath =
+    typeof row.voice_intro_path === "string" && row.voice_intro_path.trim()
+      ? row.voice_intro_path.trim()
+      : null;
+  const voiceIntroDuration =
+    typeof row.voice_intro_duration === "number" &&
+    Number.isFinite(row.voice_intro_duration) &&
+    row.voice_intro_duration > 0
+      ? Math.round(row.voice_intro_duration)
+      : null;
+
   return {
     id: row.id,
     name: row.name,
@@ -942,7 +971,10 @@ export function toRankedMatch(row: RecommendationRow): RankedMatch {
     top_priority: row.top_priority,
     shared_reflection: row.shared_reflection,
     featured_prompt: row.featured_prompt,
-    interests: row.interests,
+    favoriteSong: parseFavoriteSong(row.favorite_song),
+    priorityDistribution: readPriorityDistribution(row.priority_distribution),
+    voiceIntroPath,
+    voiceIntroDuration,
     distanceKm: row.distance_km ?? undefined,
     score: row.score,
   };

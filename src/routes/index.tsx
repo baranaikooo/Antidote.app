@@ -1452,6 +1452,16 @@ function AntidoteApp() {
         <Suspense fallback={<AppSplash />}>
         {screen === "landing" && (
           <Landing
+            isDark={theme === "dark" || (theme === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches)}
+            onToggleTheme={() => {
+              haptic("tap");
+              const darkNow =
+                theme === "dark" ||
+                (theme === "system" &&
+                  typeof window !== "undefined" &&
+                  window.matchMedia("(prefers-color-scheme: dark)").matches);
+              setTheme(darkNow ? "light" : "dark");
+            }}
             onGoogle={(profile) => {
               haptic("success");
               setGoogleProfile(profile);
@@ -1852,6 +1862,16 @@ function AntidoteApp() {
           <div className="animate-kinetic-fade">
             <AssetDossier
               user={profile}
+              isDark={theme === "dark" || (theme === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches)}
+              onToggleTheme={() => {
+                haptic("tap");
+                const darkNow =
+                  theme === "dark" ||
+                  (theme === "system" &&
+                    typeof window !== "undefined" &&
+                    window.matchMedia("(prefers-color-scheme: dark)").matches);
+                setTheme(darkNow ? "light" : "dark");
+              }}
               onBack={() => setScreen("noOne")}
               onSettings={goSettings}
               onUpdateUser={setProfile}

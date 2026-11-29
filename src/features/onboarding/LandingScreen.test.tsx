@@ -14,6 +14,9 @@ describe("Landing", () => {
     expect(
       screen.getByRole("heading", { name: "Čo by si radšej stratil/a na jeden rok?" }),
     ).toBeVisible();
+    expect(
+      screen.queryByText("Zoznamka, kde sa najprv počujete hlasom a až potom odhalíte tvár."),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pokračovať cez Google" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Možnosť cestovať" }));
 
@@ -33,5 +36,12 @@ describe("Landing", () => {
       "aria-pressed",
       "false",
     );
+  });
+
+  it("exposes a quick theme switcher on the welcome header", () => {
+    const onToggleTheme = vi.fn();
+    render(<Landing onGoogle={vi.fn()} isDark={false} onToggleTheme={onToggleTheme} />);
+    fireEvent.click(screen.getByRole("button", { name: "Prepnúť na tmavý režim" }));
+    expect(onToggleTheme).toHaveBeenCalledOnce();
   });
 });

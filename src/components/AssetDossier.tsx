@@ -17,6 +17,7 @@ import {
   Eye,
   Heart,
   Loader2,
+  Mic,
   Music2,
   Pause,
   Pencil,
@@ -31,6 +32,9 @@ import { VideoRecorderModal } from "@/components/VideoRecorderModal";
 import { MatchCardIdentity } from "@/components/MatchCardIdentity";
 import { ProfileEditor, type ProfileEditorSection } from "@/components/ProfileEditor";
 import { ProfileOverview } from "@/components/ProfileOverview";
+import { ThemeToggleButton } from "@/components/ThemeToggleButton";
+import { VoiceIntroDrawer } from "@/components/VoiceIntroDrawer";
+import { VoiceIntroPlayer } from "@/components/VoiceIntroPlayer";
 import {
   FEATURED_SONGS,
   isSpotifyTrackUrl,
@@ -42,7 +46,12 @@ import {
 } from "@/lib/favorite-song";
 import { type UserProfile } from "@/lib/resonance";
 import { useHaptic } from "@/hooks/use-haptics";
-import { saveProfileCustomization, supabase } from "@/lib/supabase";
+import {
+  removeProfileVoiceIntro,
+  saveProfileCustomization,
+  saveProfileVoiceIntro,
+  supabase,
+} from "@/lib/supabase";
 import {
   featuredProfileAnswer,
   readProfileCustomization,
@@ -54,9 +63,11 @@ interface AssetDossierProps {
   onUpdateUser: React.Dispatch<React.SetStateAction<UserProfile | null>>;
   onBack: () => void;
   onSettings: () => void;
+  isDark?: boolean;
+  onToggleTheme?: () => void;
 }
 
-type ProfileSheet = "editor" | "music" | "personality" | null;
+type ProfileSheet = "editor" | "music" | "personality" | "voice-intro" | null;
 
 const ATTACHMENT_LABELS: Record<string, string> = {
   Secure: "Bezpečný",
@@ -70,6 +81,8 @@ export function AssetDossier({
   onUpdateUser,
   onBack: _onBack,
   onSettings,
+  isDark = false,
+  onToggleTheme,
 }: AssetDossierProps) {
   const haptic = useHaptic();
   const profileHeader = useRef<HTMLElement>(null);
@@ -547,6 +560,40 @@ export function AssetDossier({
     });
   }
 
+  async function handleSaveVoiceIntro(blob: Blob, duration: number) {
+    const userId = user.id || "00000000-0000-0000-0000-000000000001";
+    const saved = await saveProfileVoiceIntro(userId, blob, duration, user.voiceIntroPath);
+    onUpdateUser((current) =>
+      current
+        ? {
+            ...current,
+            voiceIntroPath: saved.path,
+            voiceIntroUrl: saved.url,
+            voiceIntroDuration: saved.duration,
+          }
+        : current,
+    );
+    haptic("success");
+    toast.success("Hlasová vizitka bola uložená.");
+  }
+
+  async function handleRemoveVoiceIntro() {
+    const userId = user.id || "00000000-0000-0000-0000-000000000001";
+    await removeProfileVoiceIntro(userId, user.voiceIntroPath);
+    onUpdateUser((current) =>
+      current
+        ? {
+            ...current,
+            voiceIntroPath: null,
+            voiceIntroUrl: null,
+            voiceIntroDuration: null,
+          }
+        : current,
+    );
+    haptic("tap");
+    toast.success("Hlasová vizitka bola odstránená.");
+  }
+
   const minBracketAge = Math.max(18, Math.floor(user.age / 2 + 7));
   const maxBracketAge = Math.floor((user.age - 7) * 2);
   const calculatedBracket = `${minBracketAge} – ${maxBracketAge < minBracketAge ? minBracketAge : maxBracketAge} rokov`;
@@ -557,7 +604,7 @@ export function AssetDossier({
   const conscientiousnessPct = Math.round((user.conscientiousness ?? 0.5) * 100);
   const extraversionPct = Math.round((user.extraversion ?? 0.5) * 100);
   const customization =
-    user.customization ?? readProfileCustomization(null, null, null, null, user.sharedReflection);
+    user.customization ?? readProfileCustomization(null, null, null, user.sharedReflection);
   const song = user.favoriteSong ?? null;
 
   return (
@@ -572,17 +619,22 @@ export function AssetDossier({
               Aktívny
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              haptic("tap");
-              onSettings();
-            }}
-            aria-label="Nastavenia"
-            className="profile-settings-button"
-          >
-            <Settings className="size-5" aria-hidden="true" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {onToggleTheme && (
+              <ThemeToggleButton isDark={Boolean(isDark)} onToggle={onToggleTheme} />
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                haptic("tap");
+                onSettings();
+              }}
+              aria-label="Nastavenia"
+              className="profile-settings-button"
+            >
+              <Settings className="size-5" aria-hidden="true" />
+            </button>
+          </div>
         </header>
 
         <article
@@ -609,6 +661,35 @@ export function AssetDossier({
         </article>
 
         <section className="profile-overview" aria-label="Obsah profilu">
+          <section className="profile-panel profile-voice-intro" aria-labelledby="profile-voice-intro-heading">
+            <div className="profile-panel-heading">
+              <h3 id="profile-voice-intro-heading">Hlasová vizitka</h3>
+              <button
+                type="button"
+                className="profile-section-action"
+                aria-label={user.voiceIntroUrl ? "Zmeniť hlasovú vizitku" : "Nahrať hlasovú vizitku"}
+                onClick={() => {
+                  haptic("tap");
+                  setActiveSheet("voice-intro");
+                }}
+              >
+                <Mic size={16} aria-hidden="true" />
+                {user.voiceIntroUrl ? "Zmeniť" : "Nahrať (10 s)"}
+              </button>
+            </div>
+            {user.voiceIntroUrl ? (
+              <VoiceIntroPlayer
+                url={user.voiceIntroUrl}
+                duration={user.voiceIntroDuration}
+                title="Tvoj hlas na karte"
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Nahraj krátky 10-sekundový pozdrav, ktorý si ostatní vypočujú priamo na tvojej karte v Spojeniach.
+              </p>
+            )}
+          </section>
+
           <ProfileOverview
             customization={customization}
             snippets={snippets}
@@ -741,7 +822,7 @@ export function AssetDossier({
             <div>
               <DrawerTitle className="font-display text-xl">Tvoj profil</DrawerTitle>
               <DrawerDescription className="sr-only">
-                Uprav otázky, záujmy a videomomenty alebo si otvor náhľad profilu.
+                Uprav otázky a videomomenty alebo si otvor náhľad profilu.
               </DrawerDescription>
             </div>
             <DrawerClose asChild>
@@ -1084,6 +1165,16 @@ export function AssetDossier({
         title="Nahrať moment"
         onCapture={saveCapturedSnippet}
         onClose={() => setRecordingIndex(null)}
+      />
+
+      <VoiceIntroDrawer
+        open={activeSheet === "voice-intro"}
+        onOpenChange={(open) => {
+          if (!open) setActiveSheet(null);
+        }}
+        hasExisting={Boolean(user.voiceIntroUrl)}
+        onSave={handleSaveVoiceIntro}
+        onRemove={handleRemoveVoiceIntro}
       />
 
       {isUploading &&
