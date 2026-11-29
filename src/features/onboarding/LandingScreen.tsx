@@ -86,6 +86,7 @@ export function Landing({
         </div>
         {showSignIn && (
           <div className="welcome-sign-in" ref={signIn}>
+            <p>Podľa odpovedí ti odporučíme ľudí.</p>
             <GoogleSignInButton onSuccess={onGoogle} />
           </div>
         )}
