@@ -1,8 +1,6 @@
 import { supabase } from "./supabase";
 
-export const REFLECTION_QUESTION =
-  "Ktorú hodnotu si kedysi považoval/a za svoju a časom si zistil/a, že si ju len prevzal/a?";
-export const REFLECTION_MAX_LENGTH = 400;
+export { REFLECTION_MAX_LENGTH, REFLECTION_QUESTION } from "./profile-customization";
 export const REPORT_REASONS = {
   harassment: "Obťažovanie alebo nevhodné správanie",
   spam: "Spam alebo falošný profil",
@@ -32,16 +30,6 @@ export async function fetchConversationPartners(ids: string[]): Promise<Conversa
   const { data, error } = await supabase.rpc("get_conversation_partners", { partner_ids: ids });
   if (error) throw error;
   return data ?? [];
-}
-
-export async function updateSharedReflection(userId: string, value: string | null) {
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({ shared_reflection: value })
-    .eq("id", userId)
-    .select("id")
-    .single();
-  if (error || !data) throw error ?? new Error("Profile unavailable");
 }
 
 export async function readConversationStatus(

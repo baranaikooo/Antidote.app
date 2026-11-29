@@ -1,4 +1,4 @@
-import { Camera, Film, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Film, Upload, X } from "lucide-react";
 
 export const PROFILE_SLOTS = [0, 1, 2, 3];
 
@@ -7,6 +7,7 @@ export function SnippetRows({
   onRecord,
   onUpload,
   onRemove,
+  onMove,
   blurred = false,
   slotIndices = PROFILE_SLOTS,
 }: {
@@ -14,13 +15,14 @@ export function SnippetRows({
   onRecord: (index: number) => void;
   onUpload: (index: number) => void;
   onRemove: (index: number) => void;
+  onMove?: (index: number, direction: -1 | 1) => void;
   blurred?: boolean;
   slotIndices?: readonly number[];
 }) {
   const isGrid = slotIndices.length > 1;
   return (
     <ul className={isGrid ? "video-slot-grid" : "mt-3 grid"}>
-      {slotIndices.map((idx) => {
+      {slotIndices.map((idx, position) => {
         const url = snippets[idx];
         return (
           <li key={idx} className="video-slot-card" data-filled={Boolean(url)}>
@@ -48,6 +50,28 @@ export function SnippetRows({
                 {url ? `Video ${idx + 1}` : `Moment ${idx + 1}`}
               </span>
             </div>
+            {url && onMove && (
+              <div className="video-slot-order">
+                <button
+                  type="button"
+                  className="video-slot-btn video-slot-btn-icon"
+                  aria-label={`Posunúť video ${idx + 1} vyššie`}
+                  disabled={!snippets[slotIndices[position - 1]]}
+                  onClick={() => onMove(idx, -1)}
+                >
+                  <ArrowUp className="size-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="video-slot-btn video-slot-btn-icon"
+                  aria-label={`Posunúť video ${idx + 1} nižšie`}
+                  disabled={!snippets[slotIndices[position + 1]]}
+                  onClick={() => onMove(idx, 1)}
+                >
+                  <ArrowDown className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
             <div className="video-slot-actions">
               {url ? (
                 <button

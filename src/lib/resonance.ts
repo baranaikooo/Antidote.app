@@ -4,6 +4,7 @@
 import type { PriorityDistribution } from "./priority-distribution";
 import type { SituationScores } from "./situation-scores";
 import type { FavoriteSong } from "./favorite-song";
+import type { ProfileCustomization } from "./profile-customization";
 
 export type Answer = "A" | "B";
 export type Answers = Partial<Record<`q${1 | 2 | 3 | 4 | 5 | 6}`, Answer>>;
@@ -860,6 +861,7 @@ export type UserProfile = {
   nonNegotiable?: string; // user directive: non-negotiable
   currentThesis?: string; // user directive: current thesis
   sharedReflection?: string | null;
+  customization?: ProfileCustomization;
   favoriteSong?: FavoriteSong | null;
   livenessVerified?: boolean; // Biometric verified tier
   verifiedAt?: string; // ISO timestamp of verification
@@ -918,6 +920,8 @@ export type RecommendationRow = {
   city: string | null;
   top_priority: string | null;
   shared_reflection: string | null;
+  featured_prompt?: string | null;
+  interests?: string[];
   distance_km: number | null;
   score: number;
 };
@@ -937,6 +941,8 @@ export function toRankedMatch(row: RecommendationRow): RankedMatch {
     city: row.city ?? "",
     top_priority: row.top_priority,
     shared_reflection: row.shared_reflection,
+    featured_prompt: row.featured_prompt,
+    interests: row.interests,
     distanceKm: row.distance_km ?? undefined,
     score: row.score,
   };
