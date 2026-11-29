@@ -209,7 +209,7 @@ function PriorityAllocation({
                 aria-atomic="true"
               >
                 Žetóny na rozdelenie
-                <strong ref={reserve} className="priority-remaining tabular-nums text-accent">
+                <strong ref={reserve} className="priority-remaining tabular-nums text-accent-ink">
                   {remainingTokens} z {TOTAL_TOKENS}
                 </strong>
               </p>

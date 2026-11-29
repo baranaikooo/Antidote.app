@@ -32,7 +32,7 @@ export function LegalPage({
                       <a
                         key={idx}
                         href={`mailto:${part}`}
-                        className="font-medium text-accent underline underline-offset-4 hover:opacity-80"
+                        className="font-medium text-accent-ink underline underline-offset-4 hover:opacity-80"
                       >
                         {part}
                       </a>
