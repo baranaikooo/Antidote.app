@@ -18,7 +18,10 @@ describe("Landing", () => {
       screen.queryByText("Zoznamka, kde sa najprv počujete hlasom a až potom odhalíte tvár."),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pokračovať cez Google" })).not.toBeInTheDocument();
+    const signInCopy = "Podľa odpovedí ti odporučíme ľudí.";
+    expect(screen.queryByText(signInCopy)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Možnosť cestovať" }));
+    expect(screen.getByText(signInCopy)).toBeVisible();
 
     expect(screen.getByText("Antidote")).toBeVisible();
     expect(screen.getByRole("button", { name: "Možnosť cestovať" })).toHaveAttribute(
