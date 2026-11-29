@@ -6,7 +6,7 @@ import { AssetDossier } from "./AssetDossier";
 const mocks = vi.hoisted(() => ({
   searchFavoriteSongs: vi.fn(),
   saveFavoriteSong: vi.fn(),
-  updateSharedReflection: vi.fn(),
+  saveProfileCustomization: vi.fn(),
   fetchSharedProfileVideos: vi.fn(),
 }));
 
@@ -18,12 +18,8 @@ vi.mock("@/lib/favorite-song", async (importOriginal) => {
     saveFavoriteSong: mocks.saveFavoriteSong,
   };
 });
-vi.mock("@/lib/conversations", () => ({
-  updateSharedReflection: mocks.updateSharedReflection,
-  fetchSharedProfileVideos: mocks.fetchSharedProfileVideos,
-  REFLECTION_MAX_LENGTH: 280,
-  REFLECTION_QUESTION: "Čo si ochotný/á urobiť pre ľudí, na ktorých ti záleží?",
-}));
+vi.mock("@/lib/supabase", () => ({ supabase: {}, saveProfileCustomization: mocks.saveProfileCustomization }));
+vi.mock("@/lib/conversations", () => ({ fetchSharedProfileVideos: mocks.fetchSharedProfileVideos }));
 vi.mock("@/hooks/use-haptics", () => ({ useHaptic: () => () => {} }));
 vi.mock("@/components/VideoRecorderModal", () => ({
   VideoRecorderModal: () => null,
@@ -71,13 +67,49 @@ describe("AssetDossier Bento Profile", () => {
     expect(screen.getByRole("heading", { name: "Môj profil" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Marek" })).toBeVisible();
     expect(screen.getByText(/Ráno behám pri Dunaji/)).toBeVisible();
-    expect(screen.getByText("1 / 4")).toBeVisible();
+    expect(screen.getByText("1 zo 4 videomomentov")).toBeVisible();
     expect(screen.queryByText("Okruh hľadania")).not.toBeInTheDocument();
     expect(screen.queryByText("Koho hľadáš")).not.toBeInTheDocument();
     expect(screen.getByText("Bezpečný")).toBeVisible();
 
+    expect(screen.getAllByRole("button", { name: "Nastavenia" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Nastavenia" }));
     expect(onSettings).toHaveBeenCalledOnce();
+  });
+
+  it("previews one selected answer and saves interests and the reordered video slots together", async () => {
+    const onUpdateUser = vi.fn();
+    const user = { ...baseUser, videoUrls: ["https://example.com/first.mp4", "https://example.com/second.mp4"] };
+    mocks.saveProfileCustomization.mockResolvedValue(undefined);
+    render(<AssetDossier user={user} onUpdateUser={onUpdateUser} onBack={vi.fn()} onSettings={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Upraviť profil" }));
+    await screen.findByRole("dialog", { name: "Tvoj profil" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Ako vyzerá tvoj ideálny voľný deň?" }), {
+      target: { value: "Prechádzka a dobrá káva." },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: /Ukázať v Spojeniach: Ako vyzerá/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Káva" }));
+    fireEvent.click(screen.getByRole("button", { name: "Posunúť video 2 vyššie" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Náhľad" }));
+    const preview = screen.getByRole("article", { name: "Náhľad karty v Spojeniach" });
+    expect(preview).toHaveTextContent("Prechádzka a dobrá káva.");
+    expect(preview).toHaveTextContent("Káva");
+    expect(preview).not.toHaveTextContent("Ráno behám pri Dunaji.");
+    expect(screen.queryByLabelText("Profilové video 1")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Po súhlase" }));
+    expect(screen.getByLabelText("Profilové video 1")).toHaveAttribute("src", user.videoUrls[1]);
+    fireEvent.click(screen.getByRole("button", { name: "Upraviť" }));
+    fireEvent.click(screen.getByRole("button", { name: "Uložiť profil" }));
+    expect(await screen.findByText("Profil je uložený.")).toBeVisible();
+    expect(mocks.saveProfileCustomization).toHaveBeenCalledWith("user-1", {
+      answers: { values: "Ráno behám pri Dunaji.", free_day: "Prechádzka a dobrá káva." },
+      featuredPrompt: "free_day",
+      interests: ["Káva"],
+      videoOrder: [1, 0, 2, 3],
+    });
   });
 
   it("shows featured track suggestions immediately and lets the user live-search and select one", async () => {

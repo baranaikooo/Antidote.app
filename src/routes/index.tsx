@@ -10,9 +10,10 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import {
   ChevronRight,
   Camera,
-  MessageCircle,
+  AudioLines,
+  MessagesSquare,
   Home,
-  User as ProfileIcon,
+  CircleUserRound,
 } from "lucide-react";
 import {
   orbSeedFor,
@@ -968,7 +969,7 @@ function AntidoteApp() {
       setIsLoadingMarket(true);
       setMarketFailed(false);
       try {
-        const { data, error } = await supabase.rpc("get_recommended_matches", {
+        const { data, error } = await supabase.rpc("get_recommended_profiles", {
           max_limit: 100,
         });
 
@@ -1954,9 +1955,9 @@ function BottomNav({
 }) {
   const isInputActive = useIsKeyboardOrInputActive();
   const items = [
-    { id: "home", icon: Home, label: testDone ? "Spojenia" : "Domov", onClick: onHome },
-    { id: "messages", icon: MessageCircle, label: "Správy", onClick: onMessages, badge: unread },
-    { id: "profile", icon: ProfileIcon, label: "Profil", onClick: onProfile },
+    { id: "home", icon: testDone ? AudioLines : Home, label: testDone ? "Spojenia" : "Domov", onClick: onHome },
+    { id: "messages", icon: MessagesSquare, label: "Správy", onClick: onMessages, badge: unread },
+    { id: "profile", icon: CircleUserRound, label: "Profil", onClick: onProfile },
   ];
 
   return (
@@ -1966,7 +1967,7 @@ function BottomNav({
       data-hidden={isInputActive}
       inert={isInputActive}
     >
-      <div className="app-nav" data-active={active}>
+      <div className="app-nav">
         {items.map(({ id, icon: Icon, label, onClick, badge }) => (
           <button
             key={id}

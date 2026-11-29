@@ -7,6 +7,11 @@ import { readPriorityDistribution } from "./priority-distribution";
 import { readSituationScores } from "./situation-scores";
 import { readChatGif } from "./chat-reactions";
 import { parseFavoriteSong } from "./favorite-song";
+import {
+  featuredProfileAnswer,
+  readProfileCustomization,
+  type ProfileCustomization,
+} from "./profile-customization";
 
 const sanitize = (val: string) => {
   return (val || "").trim().replace(/[^\x20-\x7E]/g, "");
@@ -277,6 +282,22 @@ export async function submitPsychometricsToLedger(
   }
 }
 
+export async function saveProfileCustomization(userId: string, customization: ProfileCustomization) {
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      profile_answers: customization.answers,
+      featured_prompt: customization.featuredPrompt,
+      shared_reflection: featuredProfileAnswer(customization),
+      profile_interests: customization.interests,
+      video_slot_order: customization.videoOrder,
+    })
+    .eq("id", userId)
+    .select("id")
+    .single();
+  if (error) throw error;
+}
+
 export async function saveUserProfile(
   userId: string,
   profileData: any,
@@ -430,6 +451,10 @@ export async function fetchUserProfile(userId: string): Promise<any | null> {
     nonNegotiable: data.non_negotiable || "",
     currentThesis: data.current_thesis || "",
     sharedReflection: data.shared_reflection ?? null,
+    customization: readProfileCustomization(
+      data.profile_answers, data.featured_prompt, data.profile_interests, data.video_slot_order,
+      data.shared_reflection,
+    ),
     favoriteSong: parseFavoriteSong(data.favorite_song),
     cognitiveDepth: data.cognitive_depth,
     conscientiousness: data.conscientiousness,

@@ -61,7 +61,7 @@ public class AntidoteMessagingService extends MessagingService {
     private NotificationCompat.Builder notification(String channel, PendingIntent open) {
         return new NotificationCompat.Builder(this, channel)
             .setSmallIcon(R.drawable.ic_antidote_notification)
-            .setColor(ContextCompat.getColor(this, R.color.ic_launcher_background))
+            .setColor(ContextCompat.getColor(this, R.color.ic_antidote_accent))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)

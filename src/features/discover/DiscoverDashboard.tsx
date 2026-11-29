@@ -11,6 +11,7 @@ import {
 
 import { AntidoteLogo } from "@/components/AntidoteLogo";
 import { MatchCardIdentity } from "@/components/MatchCardIdentity";
+import { ProfileCardDetails } from "@/components/ProfileCardDetails";
 import {
   Drawer,
   DrawerClose,
@@ -54,11 +55,7 @@ export function MatchCard({
   const priorityLabel = match.top_priority
     ? PRIORITY_CATEGORIES.find((category) => category.id === match.top_priority)?.label
     : undefined;
-  const reflection = match.shared_reflection?.trim();
-  const compactReflection = reflection && Array.from(reflection).slice(0, 112).join("");
-  const hasLongReflection = Boolean(reflection && compactReflection !== reflection);
   const hideIdentityDistance = Boolean(reason && !sharedPriorityReason);
-  const [showReflection, setShowReflection] = useState(false);
   const card = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -101,23 +98,11 @@ export function MatchCard({
         distanceKm={hideIdentityDistance ? undefined : match.distanceKm}
         orbSeed={match.id}
       />
-      {reflection && (
-        <div className="match-card-reflection">
-          <blockquote>
-            „{showReflection || !hasLongReflection ? reflection : `${compactReflection}…`}“
-          </blockquote>
-          {hasLongReflection && (
-            <button
-              type="button"
-              className="match-card-more"
-              aria-expanded={showReflection}
-              onClick={() => setShowReflection((open) => !open)}
-            >
-              {showReflection ? "Zobraziť menej" : "Čítať ďalej"}
-            </button>
-          )}
-        </div>
-      )}
+      <ProfileCardDetails
+        answer={match.shared_reflection}
+        prompt={match.featured_prompt}
+        interests={match.interests}
+      />
       {(reason || priorityLabel) && (
         <p className="match-card-reason">
           <Compass className="size-4" aria-hidden="true" />

@@ -85,8 +85,11 @@ export function ConsentedVideos({ ownerId, savedVideos }: { ownerId: string; sav
       </div>
     );
   if (videos === "error") return <p role="alert">Náhľad videí sa nepodarilo načítať.</p>;
-  if (!videos.length) return <p>Na profile zatiaľ nemáš žiadne videá.</p>;
+  return <ProfileVideoGrid videos={videos} />;
+}
 
+export function ProfileVideoGrid({ videos }: { videos: string[] }) {
+  if (!videos.length) return <p>Na profile zatiaľ nemáš žiadne videá.</p>;
   return (
     <div className="grid grid-cols-2 gap-2">
       {videos.map((url, index) => (

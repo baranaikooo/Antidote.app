@@ -12,11 +12,9 @@ import { createPortal } from "react-dom";
 import {
   Brain,
   Check,
-  ChevronRight,
   Disc3,
   ExternalLink,
   Eye,
-  Film,
   Heart,
   Loader2,
   Music2,
@@ -25,16 +23,14 @@ import {
   Play,
   Search,
   Settings,
-  SlidersHorizontal,
-  Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { PROFILE_SLOTS, SnippetRows } from "@/components/SnippetRows";
 import { VideoRecorderModal } from "@/components/VideoRecorderModal";
 import { MatchCardIdentity } from "@/components/MatchCardIdentity";
-import { ConsentedVideos } from "@/components/ProfileVisibilityPreview";
-import { ReflectionEditor } from "@/components/ReflectionEditor";
+import { ProfileCardDetails } from "@/components/ProfileCardDetails";
+import { ProfileEditor } from "@/components/ProfileEditor";
 import {
   FEATURED_SONGS,
   isSpotifyTrackUrl,
@@ -46,8 +42,8 @@ import {
 } from "@/lib/favorite-song";
 import { type UserProfile } from "@/lib/resonance";
 import { useHaptic } from "@/hooks/use-haptics";
-import { supabase } from "@/lib/supabase";
-import { updateSharedReflection } from "@/lib/conversations";
+import { saveProfileCustomization, supabase } from "@/lib/supabase";
+import { featuredProfileAnswer, type ProfileCustomization } from "@/lib/profile-customization";
 
 interface AssetDossierProps {
   user: UserProfile;
@@ -56,7 +52,7 @@ interface AssetDossierProps {
   onSettings: () => void;
 }
 
-type ProfileSheet = "reflection" | "preview" | "music" | "moments" | "personality" | null;
+type ProfileSheet = "editor" | "music" | "personality" | null;
 
 const ATTACHMENT_LABELS: Record<string, string> = {
   Secure: "Bezpečný",
@@ -80,6 +76,9 @@ export function AssetDossier({
   }, []);
 
   const [activeSheet, setActiveSheet] = useState<ProfileSheet>(null);
+  const [editorMode, setEditorMode] = useState<"edit" | "preview">("edit");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const profileSaveLock = useRef(false);
   const [snippets, setSnippets] = useState<string[]>(user.videoUrls ?? []);
   useEffect(() => {
     setSnippets(user.videoUrls ?? []);
@@ -224,6 +223,33 @@ export function AssetDossier({
       toast.error("Skladbu sa nepodarilo uložiť. Skús to znova.");
     } finally {
       setSavingMusic(false);
+    }
+  }
+
+  function openProfileEditor(mode: "edit" | "preview") {
+    haptic("tap");
+    setEditorMode(mode);
+    setActiveSheet("editor");
+  }
+
+  async function saveCustomization(customization: ProfileCustomization) {
+    if (profileSaveLock.current) return;
+    profileSaveLock.current = true;
+    setSavingProfile(true);
+    try {
+      const id = user.id;
+      if (id && id !== "00000000-0000-0000-0000-000000000001") {
+        await saveProfileCustomization(id, customization);
+      }
+      onUpdateUser((current) =>
+        current && current.id === id
+          ? { ...current, customization, sharedReflection: featuredProfileAnswer(customization) }
+          : current,
+      );
+      haptic("success");
+    } finally {
+      profileSaveLock.current = false;
+      setSavingProfile(false);
     }
   }
 
@@ -545,7 +571,7 @@ export function AssetDossier({
               onSettings();
             }}
             aria-label="Nastavenia"
-            className="personal-icon-button profile-bento-settings-btn"
+            className="profile-settings-button"
           >
             <Settings className="size-5" aria-hidden="true" />
           </button>
@@ -565,85 +591,24 @@ export function AssetDossier({
             heading="h2"
           />
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-              <Sparkles className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
-              Takto ťa vidia v Spojeniach
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                haptic("tap");
-                setActiveSheet("preview");
-              }}
-              className="profile-bento-inline-pill shrink-0"
-            >
-              <Eye className="size-3.5" aria-hidden="true" />
-              Po súhlase
+          <ProfileCardDetails
+            answer={user.sharedReflection}
+            prompt={user.customization?.featuredPrompt}
+            interests={user.customization?.interests}
+          />
+          <div className="profile-card-actions">
+            <button type="button" className="profile-edit-action" onClick={() => openProfileEditor("edit")}>
+              <Pencil className="size-4" aria-hidden="true" /> Upraviť profil
+            </button>
+            <button type="button" className="profile-preview-action" onClick={() => openProfileEditor("preview")}>
+              <Eye className="size-4" aria-hidden="true" /> Náhľad
             </button>
           </div>
-
-          <div className="match-card-reflection">
-            <div className="flex items-center justify-between gap-2">
-              <span className="match-card-reflection-label">Tvoja zdieľaná odpoveď</span>
-              <button
-                type="button"
-                onClick={() => {
-                  haptic("tap");
-                  setActiveSheet("reflection");
-                }}
-                className="profile-bento-edit-link"
-              >
-                <Pencil className="size-3.5" aria-hidden="true" />
-                {user.sharedReflection ? "Upraviť" : "Pridať"}
-              </button>
-            </div>
-            {user.sharedReflection ? (
-              <blockquote>„{user.sharedReflection}“</blockquote>
-            ) : (
-              <p className="mt-1 text-sm text-muted-foreground">
-                Pridaj odpoveď k hodnote, ktorú ostatní uvidia priamo na tvojej karte.
-              </p>
-            )}
-          </div>
+          <p className="text-sm text-muted-foreground">{filledVideos} zo 4 videomomentov</p>
         </article>
 
         {/* Bento Tiles */}
         <section className="profile-bento-grid" aria-label="Menu karty profilu">
-
-          <button
-            type="button"
-            onClick={() => {
-              haptic("tap");
-              setActiveSheet("moments");
-            }}
-            className="profile-bento-tile profile-bento-span-2 text-left"
-          >
-            <div className="flex w-full items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="profile-bento-icon-box">
-                  <Film className="size-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="font-display text-base font-bold text-foreground">Videomomenty</p>
-                  <p className="text-xs text-muted-foreground">
-                    Odomknú sa až po vzájomnom súhlase
-                  </p>
-                </div>
-              </div>
-              <span className="settings-status-pill shrink-0 whitespace-nowrap" data-ok={filledVideos > 0}>
-                {filledVideos} / 4
-              </span>
-            </div>
-            <div className="profile-bento-slots-strip" aria-hidden="true">
-              {PROFILE_SLOTS.map((idx) => (
-                <span key={idx} data-filled={Boolean(snippets[idx])}>
-                  {snippets[idx] ? `Video ${idx + 1}` : `+ Slot ${idx + 1}`}
-                </span>
-              ))}
-            </div>
-          </button>
-
 
           <button
             type="button"
@@ -663,26 +628,6 @@ export function AssetDossier({
               </p>
               <p className="text-xs text-muted-foreground">Hĺbka {cognitiveDepthPct} %</p>
             </div>
-          </button>
-
-
-          <button
-            type="button"
-            onClick={() => {
-              haptic("tap");
-              onSettings();
-            }}
-            className="profile-bento-tile profile-menu-row text-left"
-          >
-            <span className="profile-bento-icon-box">
-              <SlidersHorizontal className="size-5" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Aplikácia</p>
-              <p className="font-display text-base font-bold text-foreground">Nastavenia</p>
-              <p className="text-xs text-muted-foreground">Vzhľad a súkromie</p>
-            </div>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
 
 
@@ -783,78 +728,39 @@ export function AssetDossier({
         </section>
       </div>
 
-      {/* Bottom Sheet: Shared Reflection Editor */}
       <Drawer
-        open={activeSheet === "reflection"}
+        open={activeSheet === "editor"}
+        dismissible={!savingProfile}
         onOpenChange={(open) => {
-          if (!open) setActiveSheet(null);
+          if (!open && !savingProfile) setActiveSheet(null);
         }}
       >
-        <DrawerContent className="mx-auto max-w-lg rounded-t-[1.75rem] border-border bg-card text-foreground">
-          <DrawerHeader>
-            <DrawerTitle className="font-display text-xl">Zdieľaná odpoveď</DrawerTitle>
-            <DrawerDescription>
-              Zobrazuje sa priamo na tvojej karte v Spojeniach.
-            </DrawerDescription>
-          </DrawerHeader>
-          <div className="px-4 pb-2">
-            {user.id && (
-              <ReflectionEditor
-                key={user.id}
-                initialValue={user.sharedReflection}
-                onSave={async (value) => {
-                  await updateSharedReflection(user.id!, value);
-                  onUpdateUser((previous) =>
-                    previous && previous.id === user.id
-                      ? { ...previous, sharedReflection: value }
-                      : previous,
-                  );
-                  setActiveSheet(null);
-                }}
-              />
-            )}
-          </div>
-          <DrawerFooter>
+        <DrawerContent className="mx-auto flex max-h-[88dvh] max-w-lg flex-col border-border bg-card text-foreground">
+          <DrawerHeader className="flex items-center justify-between gap-3 text-left">
+            <div>
+              <DrawerTitle className="font-display text-xl">Tvoj profil</DrawerTitle>
+              <DrawerDescription className="sr-only">
+                Uprav otázky, záujmy a videomomenty alebo si otvor náhľad profilu.
+              </DrawerDescription>
+            </div>
             <DrawerClose asChild>
-              <button type="button" className="personal-action w-full justify-center">
-                Zavrieť
+              <button type="button" disabled={savingProfile} className="personal-icon-button shrink-0" aria-label="Zavrieť editor profilu">
+                <X className="size-5" aria-hidden="true" />
               </button>
             </DrawerClose>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
-
-      {/* Bottom Sheet: Consented Videos Visibility Preview */}
-      <Drawer
-        open={activeSheet === "preview"}
-        onOpenChange={(open) => {
-          if (!open) setActiveSheet(null);
-        }}
-      >
-        <DrawerContent className="mx-auto flex max-h-[88dvh] max-w-lg flex-col rounded-t-[1.75rem] border-border bg-card text-foreground">
-          <DrawerHeader>
-            <DrawerTitle className="font-display text-xl">Po vzájomnom súhlase</DrawerTitle>
-            <DrawerDescription>
-              Tieto profilové videá sa sprístupnia v rozhovore, keď so zdieľaním súhlasíte obaja.
-            </DrawerDescription>
           </DrawerHeader>
-          <div
-            data-vaul-no-drag=""
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y px-4 pb-2"
-          >
-            {user.id ? (
-              <ConsentedVideos key={user.id} ownerId={user.id} savedVideos={user.videoUrls} />
-            ) : (
-              <p className="text-sm text-muted-foreground">Na profile zatiaľ nemáš žiadne videá.</p>
-            )}
+          <div data-vaul-no-drag className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">
+            <ProfileEditor
+              user={user}
+              snippets={snippets}
+              initialMode={editorMode}
+              saving={savingProfile}
+              onSave={saveCustomization}
+              onRecord={startRecording}
+              onUpload={triggerFileUpload}
+              onRemove={requestDeleteSnippet}
+            />
           </div>
-          <DrawerFooter>
-            <DrawerClose asChild>
-              <button type="button" className="personal-action w-full justify-center">
-                Hotovo
-              </button>
-            </DrawerClose>
-          </DrawerFooter>
         </DrawerContent>
       </Drawer>
 
@@ -1040,52 +946,6 @@ export function AssetDossier({
             <DrawerClose asChild>
               <button type="button" className="personal-action w-full justify-center">
                 Zavrieť
-              </button>
-            </DrawerClose>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
-
-      {/* Bottom Sheet: Video Moments Manager */}
-      <Drawer
-        open={activeSheet === "moments"}
-        onOpenChange={(open) => {
-          if (!open) setActiveSheet(null);
-        }}
-      >
-        <DrawerContent className="mx-auto flex max-h-[88dvh] max-w-lg flex-col rounded-t-[1.75rem] border-border bg-card text-foreground">
-          <DrawerHeader>
-            <DrawerTitle className="font-display text-xl">Tvoje momenty</DrawerTitle>
-            <DrawerDescription>
-              Vo vašom rozhovore sa videá sprístupnia až po súhlase vás oboch.
-            </DrawerDescription>
-          </DrawerHeader>
-          <div
-            data-vaul-no-drag=""
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y px-4 pb-2"
-          >
-            <div
-              className="moment-progress"
-              aria-label={`Pridané videá: ${filledVideos} zo 4`}
-            >
-              <span className="moment-progress-label">{filledVideos} / 4 videá</span>
-              <span className="moment-progress-track" aria-hidden="true">
-                {Array.from({ length: 4 }, (_, index) => (
-                  <span key={index} data-filled={!!snippets[index]} />
-                ))}
-              </span>
-            </div>
-            <SnippetRows
-              snippets={snippets}
-              onRecord={startRecording}
-              onUpload={triggerFileUpload}
-              onRemove={requestDeleteSnippet}
-            />
-          </div>
-          <DrawerFooter>
-            <DrawerClose asChild>
-              <button type="button" className="personal-action w-full justify-center">
-                Hotovo
               </button>
             </DrawerClose>
           </DrawerFooter>
