@@ -53,6 +53,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { BirthDateFields } from "@/components/BirthDateFields";
 import { readSituationScores } from "@/lib/situation-scores";
+import { useProfileCustomizationAutosave } from "@/hooks/use-profile-customization-autosave";
 import { fetchConversationPartners, type ConversationPartner } from "@/lib/conversations";
 import { fetchConversationInbox, type InboxConversation } from "@/lib/conversation-inbox";
 import {
@@ -387,6 +388,7 @@ function AntidoteApp() {
   );
   const profileRef = useRef(profile);
   const profileId = profile?.id;
+  const profileAutosave = useProfileCustomizationAutosave(profileId, setProfile);
   const geoDensity = profile?.geo_density;
   const hasProfile = profile !== null;
   useEffect(() => {
@@ -1862,6 +1864,7 @@ function AntidoteApp() {
           <div className="animate-kinetic-fade">
             <AssetDossier
               user={profile}
+              profileAutosave={profileAutosave}
               isDark={theme === "dark" || (theme === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches)}
               onToggleTheme={() => {
                 haptic("tap");

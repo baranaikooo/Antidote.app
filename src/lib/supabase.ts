@@ -289,7 +289,6 @@ export async function saveProfileCustomization(userId: string, customization: Pr
       profile_answers: customization.answers,
       featured_prompt: customization.featuredPrompt,
       shared_reflection: featuredProfileAnswer(customization),
-      profile_interests: [],
       video_slot_order: customization.videoOrder,
     })
     .eq("id", userId)

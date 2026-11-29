@@ -46,20 +46,17 @@ import {
 } from "@/lib/favorite-song";
 import { type UserProfile } from "@/lib/resonance";
 import { useHaptic } from "@/hooks/use-haptics";
+import type { ProfileCustomizationAutosave } from "@/hooks/use-profile-customization-autosave";
 import {
   removeProfileVoiceIntro,
-  saveProfileCustomization,
   saveProfileVoiceIntro,
   supabase,
 } from "@/lib/supabase";
-import {
-  featuredProfileAnswer,
-  readProfileCustomization,
-  type ProfileCustomization,
-} from "@/lib/profile-customization";
+import { readProfileCustomization } from "@/lib/profile-customization";
 
 interface AssetDossierProps {
   user: UserProfile;
+  profileAutosave: ProfileCustomizationAutosave;
   onUpdateUser: React.Dispatch<React.SetStateAction<UserProfile | null>>;
   onBack: () => void;
   onSettings: () => void;
@@ -68,6 +65,14 @@ interface AssetDossierProps {
 }
 
 type ProfileSheet = "editor" | "music" | "personality" | "voice-intro" | null;
+
+const PROFILE_SAVE_MESSAGES = {
+  idle: "",
+  pending: "Ukladám zmeny…",
+  success: "Zmeny sú uložené.",
+  waiting: "Čakám na pripojenie.",
+  error: "Zmeny sa nepodarilo uložiť.",
+};
 
 const ATTACHMENT_LABELS: Record<string, string> = {
   Secure: "Bezpečný",
@@ -78,6 +83,7 @@ const ATTACHMENT_LABELS: Record<string, string> = {
 
 export function AssetDossier({
   user,
+  profileAutosave,
   onUpdateUser,
   onBack: _onBack,
   onSettings,
@@ -97,8 +103,6 @@ export function AssetDossier({
     mode: "edit" | "preview";
     section?: ProfileEditorSection;
   }>({ mode: "edit" });
-  const [savingProfile, setSavingProfile] = useState(false);
-  const profileSaveLock = useRef(false);
   const [snippets, setSnippets] = useState<string[]>(user.videoUrls ?? []);
   useEffect(() => {
     setSnippets(user.videoUrls ?? []);
@@ -250,27 +254,6 @@ export function AssetDossier({
     haptic("tap");
     setEditor({ mode, section });
     setActiveSheet("editor");
-  }
-
-  async function saveCustomization(customization: ProfileCustomization) {
-    if (profileSaveLock.current) return;
-    profileSaveLock.current = true;
-    setSavingProfile(true);
-    try {
-      const id = user.id;
-      if (id && id !== "00000000-0000-0000-0000-000000000001") {
-        await saveProfileCustomization(id, customization);
-      }
-      onUpdateUser((current) =>
-        current && current.id === id
-          ? { ...current, customization, sharedReflection: featuredProfileAnswer(customization) }
-          : current,
-      );
-      haptic("success");
-    } finally {
-      profileSaveLock.current = false;
-      setSavingProfile(false);
-    }
   }
 
   function syncVideoUrls(urls: string[]) {
@@ -606,6 +589,22 @@ export function AssetDossier({
   const customization =
     user.customization ?? readProfileCustomization(null, null, null, user.sharedReflection);
   const song = user.favoriteSong ?? null;
+  const saveStatus = profileAutosave.status;
+  const saveFeedback = (
+    <>
+      <p
+        role="status"
+        className={saveStatus === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
+      >
+        {PROFILE_SAVE_MESSAGES[saveStatus]}
+      </p>
+      {saveStatus === "error" && (
+        <button type="button" className="profile-section-action" onClick={profileAutosave.retry}>
+          Skúsiť znova
+        </button>
+      )}
+    </>
+  );
 
   return (
     <>
@@ -695,6 +694,7 @@ export function AssetDossier({
             snippets={snippets}
             onEdit={(section) => openProfileEditor("edit", section)}
           />
+          {activeSheet !== "editor" && (saveStatus === "error" || saveStatus === "waiting") && saveFeedback}
 
           <section className="profile-panel profile-music" aria-labelledby="profile-music-heading">
             <div className="flex items-center justify-between gap-2">
@@ -812,21 +812,24 @@ export function AssetDossier({
 
       <Drawer
         open={activeSheet === "editor"}
-        dismissible={!savingProfile}
         onOpenChange={(open) => {
-          if (!open && !savingProfile) setActiveSheet(null);
+          if (!open) {
+            profileAutosave.flush();
+            setActiveSheet(null);
+          }
         }}
       >
         <DrawerContent className="mx-auto flex max-h-[88dvh] max-w-lg flex-col border-border bg-card text-foreground">
           <DrawerHeader className="flex items-center justify-between gap-3 text-left">
             <div>
               <DrawerTitle className="font-display text-xl">Tvoj profil</DrawerTitle>
+              {saveFeedback}
               <DrawerDescription className="sr-only">
                 Uprav otázky a videomomenty alebo si otvor náhľad profilu.
               </DrawerDescription>
             </div>
             <DrawerClose asChild>
-              <button type="button" disabled={savingProfile} className="personal-icon-button shrink-0" aria-label="Zavrieť editor profilu">
+              <button type="button" className="personal-icon-button shrink-0" aria-label="Zavrieť editor profilu">
                 <X className="size-5" aria-hidden="true" />
               </button>
             </DrawerClose>
@@ -838,8 +841,8 @@ export function AssetDossier({
               initialMode={editor.mode}
               initialSection={editor.section}
               initialCustomization={customization}
-              saving={savingProfile}
-              onSave={saveCustomization}
+              onChange={profileAutosave.schedule}
+              onBlur={profileAutosave.flush}
               onRecord={startRecording}
               onUpload={triggerFileUpload}
               onRemove={requestDeleteSnippet}
