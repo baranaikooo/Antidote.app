@@ -22,4 +22,5 @@ Antidote is a Slovak dating app built with React, TanStack Start, Supabase, and 
 - Maintain linear git history. Changes must be committed and pushed through Pull Requests to `main`.
 - Never commit private credentials, service role keys, or compiled binaries (`.apk`, `.aab`) into the git repository.
 - Keep the working tree clean and verify deployments on Vercel after merges.
+- Ship every app change to Android through the existing Publish Android APK workflow on main. After merging, verify that Vercel serves the merged commit, the GitHub release has a signed APK for that commit, and /api/android-update advertises its version.
 
