@@ -84,7 +84,7 @@ export function Landing({
       <div className="welcome-card-wrap">
         <div className="welcome-intro">
           <span className="welcome-kicker">
-            <Mic className="size-3.5 text-coral" aria-hidden="true" />
+            <Mic className="size-3.5 text-accent" aria-hidden="true" />
             Otázka na rozbeh
           </span>
           <h1>{sampleQuestion}</h1>

@@ -87,7 +87,7 @@ export function ProfileOverview({
             {interests.map((interest) => (
               <li
                 key={interest}
-                className="rounded-full border border-foreground/15 bg-butter/25 px-3 py-1 text-sm font-medium text-foreground"
+                className="rounded-full border border-border bg-secondary/75 px-3 py-1 text-sm font-medium text-foreground"
               >
                 {interest}
               </li>

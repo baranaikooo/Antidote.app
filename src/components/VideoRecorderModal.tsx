@@ -284,7 +284,7 @@ export function VideoRecorderModal({
       {/* Center framed 3:4 Antidote card viewfinder (object-contain avoids any zoom crop) */}
       <div className="mx-auto flex w-full max-w-[23rem] flex-1 items-center justify-center px-4 py-2 min-h-0">
         <div className="w-full rounded-[1.5rem] bg-card p-2.5 shadow-sm">
-          <div className="relative aspect-[3/4] max-h-[58dvh] w-full overflow-hidden rounded-[1.125rem] bg-[#0d101b]">
+          <div className="relative aspect-[3/4] max-h-[58dvh] w-full overflow-hidden rounded-[1.125rem] bg-[#151214]">
             {phase === "review" || phase === "saving" ? (
               clip && (
                 <video
