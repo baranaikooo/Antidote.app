@@ -2668,7 +2668,6 @@ html.dark {
   --glass-glint: linear-gradient(155deg, light-dark(rgb(255 255 255 / 38%), rgb(255 255 255 / 8%)), transparent 43%);
   --glass-control-glint: linear-gradient(155deg, rgb(255 255 255 / 13%), transparent 54%);
   --glass-filter: blur(16px) saturate(120%);
-  --glass-dock-filter: blur(18px) saturate(130%);
 }
 
 /* Content and controls catch light without needing their own backdrop layer. */
@@ -2799,7 +2798,7 @@ html.dark {
 }
 
 .app-nav {
-  --glass-filter: var(--glass-dock-filter);
+  --glass-filter: blur(18px) saturate(130%);
 }
 
 .app-nav::before {
@@ -2828,8 +2827,6 @@ html.dark {
   :root,
   html.light,
   html.dark {
-    --glass-filter: none;
-    --glass-dock-filter: none;
     --glass-glint: none;
     --glass-control-glint: none;
     --glass-reflection: none;
@@ -2856,6 +2853,8 @@ html.dark {
   .conversation-composer,
   .permission-primer-dock {
     --glass-fill: var(--card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .app-nav-item[aria-current="page"] {
