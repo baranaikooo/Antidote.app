@@ -322,7 +322,7 @@ export function Dashboard({
                     <span className="text-sm text-muted-foreground">
                       Maximálna vzdialenosť
                     </span>
-                    <span className="font-semibold text-accent tabular-nums">{draftRange}</span>
+                    <span className="font-semibold text-accent-ink tabular-nums">{draftRange}</span>
                   </div>
                   <Slider
                     data-vaul-no-drag
@@ -391,7 +391,7 @@ export function Dashboard({
 
       {recentReply && (
         <button type="button" className="discover-reply" onClick={recentReply.onOpen}>
-          <MessageCircle className="size-5 text-accent" aria-hidden="true" />
+          <MessageCircle className="size-5 text-accent-ink" aria-hidden="true" />
           <span className="min-w-0 truncate">Nová správa · {recentReply.name}</span>
           <ChevronRight className="size-5" aria-hidden="true" />
         </button>

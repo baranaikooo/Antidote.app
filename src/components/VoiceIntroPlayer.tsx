@@ -134,7 +134,7 @@ export function VoiceIntroPlayer({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-accent">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-accent-ink">
             <Mic className="size-3.5 shrink-0" aria-hidden="true" />
             {title}
           </span>

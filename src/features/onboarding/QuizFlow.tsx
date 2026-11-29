@@ -53,7 +53,7 @@ export function Processing({
 
   return (
     <div className="onboarding-panel mx-auto max-w-md text-center animate-fade-up">
-      <p className="editorial-kicker text-accent">Tvoj profil je hotový</p>
+      <p className="editorial-kicker text-accent-ink">Tvoj profil je hotový</p>
       <h2 className="mt-2 font-display text-[clamp(2rem,8vw,2.85rem)] font-extrabold leading-[1.02] tracking-[-0.04em]">
         {archetype.label}
       </h2>

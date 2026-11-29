@@ -193,7 +193,7 @@ export function VoiceBubble({
           <span>{mine ? "Tvoja odpoveď" : "Hlasová správa"}</span>
           <span className="inline-flex items-center gap-1.5 tabular-nums">
             {!mine && listened && (
-              <span className="inline-flex items-center gap-0.5 text-xs text-accent">
+              <span className="inline-flex items-center gap-0.5 text-xs text-accent-ink">
                 <Check className="size-3" />
                 vypočuté
               </span>

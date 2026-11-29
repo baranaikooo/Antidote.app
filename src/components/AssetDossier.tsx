@@ -1051,7 +1051,7 @@ export function AssetDossier({
           <div className="space-y-3.5 px-4 pb-2 text-sm">
             <div className="flex items-center justify-between border-b border-foreground/10 pb-2.5">
               <span className="text-muted-foreground">Štýl väzby</span>
-              <span className="rounded-full bg-accent/15 px-2.5 py-0.5 font-semibold text-accent">
+              <span className="rounded-full bg-accent/15 px-2.5 py-0.5 font-semibold text-accent-ink">
                 {attachmentStyleSlovak}
               </span>
             </div>
@@ -1181,7 +1181,7 @@ export function AssetDossier({
         createPortal(
           <div className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-background/90 p-4 backdrop-blur-sm">
             <div className="editorial-dock w-full max-w-xs space-y-3 p-6 text-center animate-fade-up">
-              <Loader2 className="mx-auto size-8 animate-spin text-accent" aria-hidden="true" />
+              <Loader2 className="mx-auto size-8 animate-spin text-accent-ink" aria-hidden="true" />
               <h3 className="font-display text-base font-bold text-foreground">
                 Spracúvam video…
               </h3>
