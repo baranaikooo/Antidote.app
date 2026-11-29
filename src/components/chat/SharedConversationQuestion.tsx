@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AudioLines, Pause, Play, Reply } from "lucide-react";
+import { Pause, Play, Reply } from "lucide-react";
+import { DisclosureSummary } from "@/components/ui/disclosure-summary";
 import {
   respondToSharedQuestion,
   signQuestionVoice,
@@ -38,39 +39,47 @@ export function SharedVoiceQuestion({
     }
   }
 
+  if (!own) {
+    return (
+      <section className="shared-voice-start" aria-label="Spoločná otázka">
+        <h2>{question.question}</h2>
+      </section>
+    );
+  }
+
   return (
-    <section
-      className="conversation-intro shared-voice-question"
-      aria-labelledby="shared-question-heading"
-    >
-      <div className="shared-voice-heading">
-        <p className="shared-voice-label">Spoločná otázka</p>
-        <AudioLines className="shared-voice-mark" aria-hidden="true" />
-      </div>
-      <h2 id="shared-question-heading">{question.question}</h2>
-      {own ? (
-        <>
-          <dl className="mt-3 grid gap-2">
-            {partner && <QuestionVoicePlayer key={partner} label={name} path={partner} primary />}
-            <QuestionVoicePlayer key={own} label="Tvoja odpoveď" path={own} />
-          </dl>
-          {!partner && (
-            <>
-              <p role="status" className="mt-3 text-sm text-muted-foreground">
-                Odpoveď je uložená. Chat sa otvorí, keď odpovie aj druhý človek.
-              </p>
-              <button
-                type="button"
-                className="personal-action mt-3"
-                disabled={withdrawing}
-                onClick={() => void withdraw()}
-              >
-                Vziať odpoveď späť
-              </button>
-            </>
-          )}
-        </>
-      ) : null}
+    <section className="grid gap-2" aria-label="Spoločná otázka">
+      {partner ? (
+        <dl>
+          <QuestionVoicePlayer key={partner} label={name} path={partner} primary />
+        </dl>
+      ) : (
+        <div className="shared-voice-start">
+          <h2>Čakáš na odpoveď</h2>
+          <p role="status" className="mt-2 text-muted-foreground">
+            Tvoja nahrávka je uložená.
+          </p>
+        </div>
+      )}
+      <details key={partner ? "revealed" : "waiting"}>
+        <DisclosureSummary>{partner ? "Spoločná otázka" : "Tvoja nahrávka"}</DisclosureSummary>
+        {partner && (
+          <p className="mb-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{question.question}</p>
+        )}
+        <dl>
+          <QuestionVoicePlayer key={own} label="Tvoja odpoveď" path={own} />
+        </dl>
+        {!partner && (
+          <button
+            type="button"
+            className="personal-action mt-2"
+            disabled={withdrawing}
+            onClick={() => void withdraw()}
+          >
+            Vziať odpoveď späť
+          </button>
+        )}
+      </details>
       {error && (
         <p role="alert" className="mt-2 text-sm text-destructive">
           Odpoveď sa nepodarilo stiahnuť. Skús to znova.
@@ -164,39 +173,28 @@ function QuestionVoicePlayer({
             Načítať nahrávku znova
           </button>
         ) : url ? (
-          <div
-            className={
-              primary
-                ? "grid grid-cols-[1fr_auto] items-center gap-2.5"
-                : "flex items-center gap-2.5"
-            }
-          >
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={togglePlayback}
               aria-label={
                 primary
-                  ? undefined
+                  ? playing
+                    ? "Pozastaviť odpoveď"
+                    : "Vypočuť odpoveď"
                   : playing
                     ? `Pozastaviť odpoveď: ${label}`
                     : `Prehrať odpoveď: ${label}`
               }
-              className={
-                primary
-                  ? "match-card-action col-span-2"
-                  : `grid size-10 shrink-0 place-items-center rounded-full transition-transform active:scale-95 cursor-pointer ${
-                      playing
-                        ? "bg-coral text-coral-foreground"
-                        : "bg-accent text-accent-foreground"
-                    }`
-              }
+              className={`grid size-11 shrink-0 place-items-center rounded-full transition-transform active:scale-95 cursor-pointer ${
+                playing ? "bg-coral text-coral-foreground" : "bg-accent text-accent-foreground"
+              }`}
             >
               {playing ? (
                 <Pause className="size-4" aria-hidden="true" />
               ) : (
                 <Play className="size-4 translate-x-[1px]" aria-hidden="true" />
               )}
-              {primary && (playing ? "Pozastaviť odpoveď" : "Vypočuť odpoveď")}
             </button>
             <VoiceWaveformScrubber
               peaks={peaks}

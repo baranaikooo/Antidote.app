@@ -445,8 +445,8 @@ export function MessageThread({
               ? sharedQuestion.own_voice_path && sharedQuestion.partner_voice_path
               : sharedQuestion.own_answer && sharedQuestion.partner_answer,
           ))));
-  const needsVoiceAnswer =
-    isOpen && !canSend && sharedQuestion?.voice_required && !sharedQuestion.own_voice_path;
+  const isStartingVoice = isOpen && !canSend && sharedQuestion?.voice_required;
+  const needsVoiceAnswer = isStartingVoice && !sharedQuestion?.own_voice_path;
   const canRecord = needsVoiceAnswer ? "answer" : canSend ? "message" : null;
 
   useEffect(() => {
@@ -524,7 +524,9 @@ export function MessageThread({
           </button>
           <div className="min-w-0">
             <h1 className="truncate text-lg font-bold">{match.name}</h1>
-            {match.city && <p className="truncate text-xs text-muted-foreground">{match.city}</p>}
+            {!isStartingVoice && match.city && (
+              <p className="truncate text-xs text-muted-foreground">{match.city}</p>
+            )}
           </div>
         </div>
         {isOpen && (
@@ -637,6 +639,7 @@ export function MessageThread({
         ref={viewport}
         role="region"
         aria-label="História správ"
+        data-voice-start={isStartingVoice || undefined}
         className="conversation-history min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain [overflow-anchor:none]"
         onScroll={trackScroll}
       >
@@ -882,9 +885,9 @@ export function MessageThread({
       )}
 
       {needsVoiceAnswer && (
-        <footer className="conversation-composer shared-voice-footer">
+        <footer className="shared-voice-footer">
           <p>
-            Max. {QUESTION_VOICE_MAX_SECONDS} sekúnd. Odpovede si vypočujete, keď odpoviete obaja.
+            Do {QUESTION_VOICE_MAX_SECONDS} sekúnd. Nahrávky si vypočujete, keď odpoviete obaja.
           </p>
           <button type="button" className="match-card-action" onClick={() => setRecorder("answer")}>
             Nahrať odpoveď
