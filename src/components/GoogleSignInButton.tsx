@@ -167,7 +167,7 @@ export function GoogleSignInButton({
           type="button"
           disabled={disabled || launching}
           onClick={handleSupabaseSignIn}
-          className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full border-0 bg-foreground text-background px-5 py-3.5 transition-[background-color,border-radius,transform] hover:bg-foreground/90 active:rounded-2xl active:scale-[0.98] disabled:opacity-40"
+          className="flex min-h-13 w-full items-center justify-center gap-3 rounded-2xl border-[1.5px] border-foreground/20 bg-foreground px-5 py-3.5 text-background shadow-[0_3px_0_color-mix(in_srgb,var(--foreground)_28%,transparent)] transition-[background-color,transform,box-shadow] duration-150 hover:bg-foreground/92 active:translate-y-[2px] active:shadow-none disabled:opacity-40"
         >
           <GoogleMark />
           <span className="text-sm font-semibold">Pokračovať cez Google</span>
@@ -201,7 +201,7 @@ export function GoogleSignInButton({
       type="button"
       disabled={disabled}
       onClick={() => onSuccess({ name: "Google Demo", email: "demo@gmail.com" })}
-      className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full border-0 bg-foreground text-background px-5 py-3.5 transition-[background-color,border-radius,transform] hover:bg-foreground/90 active:rounded-2xl active:scale-[0.98] disabled:opacity-40"
+      className="flex min-h-13 w-full items-center justify-center gap-3 rounded-2xl border-[1.5px] border-foreground/20 bg-foreground px-5 py-3.5 text-background shadow-[0_3px_0_color-mix(in_srgb,var(--foreground)_28%,transparent)] transition-[background-color,transform,box-shadow] duration-150 hover:bg-foreground/92 active:translate-y-[2px] active:shadow-none disabled:opacity-40"
     >
       <GoogleMark />
       <span className="text-sm font-semibold">Pokračovať cez Google</span>

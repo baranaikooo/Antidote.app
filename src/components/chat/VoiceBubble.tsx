@@ -147,8 +147,10 @@ export function VoiceBubble({
   return (
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
       <div
-        className={`w-full max-w-[85%] rounded-[1.5rem] px-4 py-3 transition-colors ${
-          mine ? "bg-accent/14 text-foreground" : "bg-card text-foreground"
+        className={`w-full max-w-[85%] border-[1.5px] px-4 py-3 transition-colors ${
+          mine
+            ? "rounded-[1.45rem] rounded-br-sm border-foreground/15 bg-accent/14 text-foreground shadow-[0_2px_0_color-mix(in_srgb,var(--foreground)_10%,transparent)]"
+            : "rounded-[1.45rem] rounded-bl-sm border-foreground/15 bg-card text-foreground shadow-[0_2px_0_color-mix(in_srgb,var(--foreground)_8%,transparent)]"
         }`}
       >
         <div className="flex items-center gap-3">

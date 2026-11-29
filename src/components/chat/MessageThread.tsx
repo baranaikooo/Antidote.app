@@ -835,10 +835,10 @@ export function MessageThread({
               <div className={"flex " + (message.from === "me" ? "justify-end" : "justify-start")}>
                 <div
                   className={
-                    "max-w-[85%] rounded-2xl px-4 py-2.5 text-sm " +
+                    "max-w-[85%] px-4 py-2.5 text-sm " +
                     (message.from === "me"
-                      ? "bg-accent text-accent-foreground"
-                      : "bg-card text-foreground")
+                      ? "rounded-[1.35rem] rounded-br-sm border-[1.5px] border-foreground/15 bg-accent text-accent-foreground shadow-[0_2px_0_color-mix(in_srgb,var(--foreground)_14%,transparent)]"
+                      : "rounded-[1.35rem] rounded-bl-sm border-[1.5px] border-foreground/15 bg-card text-foreground shadow-[0_2px_0_color-mix(in_srgb,var(--foreground)_8%,transparent)]")
                   }
                 >
                   {message.media && (

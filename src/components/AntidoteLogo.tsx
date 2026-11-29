@@ -17,7 +17,7 @@ export function AntidoteLogo({ className, markClassName, showWordmark = true }: 
       >
         <path d="M8 62 28.5 10H36L20.5 62Z" fill="currentColor" />
         <path d="M40 10h7.5L68 62H55.5Z" fill="currentColor" />
-        <circle cx="38" cy="48" r="4.5" className="fill-cerebral" />
+        <circle cx="38" cy="48" r="4.5" className="fill-coral" />
       </svg>
       {showWordmark && (
         <span className="font-brand text-xl font-extrabold tracking-[-0.065em]">ANTIDOTE</span>

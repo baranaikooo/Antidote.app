@@ -413,23 +413,25 @@ export function Dashboard({
               </button>
             </div>
           )}
-          <div
-            style={{
-              transform: swipeOffset
-                ? `translate3d(${swipeOffset}px, 0, 0) rotate(${(swipeOffset * 0.025).toFixed(2)}deg)`
-                : undefined,
-              transition: swipeOffset ? "none" : "transform 220ms var(--app-ease)",
-            }}
-          >
-            <MatchCard
-              key={activeMatch.id}
-              match={activeMatch}
-              myPriority={profile.topPriority}
-              radiusKm={profile.radiusKm}
-              position={loading || failed ? undefined : activeIndex + 1}
-              busy={openingMatch}
-              onSelect={() => onSelectMatch(activeMatch)}
-            />
+          <div className="match-deck-stack" data-stacked={availableMatches.length > 1}>
+            <div
+              style={{
+                transform: swipeOffset
+                  ? `translate3d(${swipeOffset}px, 0, 0) rotate(${(swipeOffset * 0.025).toFixed(2)}deg)`
+                  : undefined,
+                transition: swipeOffset ? "none" : "transform 220ms var(--app-ease)",
+              }}
+            >
+              <MatchCard
+                key={activeMatch.id}
+                match={activeMatch}
+                myPriority={profile.topPriority}
+                radiusKm={profile.radiusKm}
+                position={loading || failed ? undefined : activeIndex + 1}
+                busy={openingMatch}
+                onSelect={() => onSelectMatch(activeMatch)}
+              />
+            </div>
           </div>
           {openError && (
             <p role="alert" className="mt-2 text-destructive">

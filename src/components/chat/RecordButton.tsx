@@ -238,7 +238,7 @@ export function RecordButton({
                 onStart();
               }}
               aria-label="Nahrať hlasovú odpoveď"
-              className="grid size-16 place-items-center rounded-full bg-coral text-coral-foreground transition-transform hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral disabled:opacity-35 cursor-pointer"
+              className="grid size-16 place-items-center rounded-full border-[1.5px] border-foreground/20 bg-coral text-coral-foreground shadow-[0_4px_0_color-mix(in_srgb,var(--foreground)_22%,transparent)] transition-[transform,box-shadow] duration-150 hover:scale-[1.03] active:translate-y-[2px] active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral disabled:opacity-35 disabled:shadow-none cursor-pointer"
             >
               <Mic className="size-6" aria-hidden="true" />
             </button>
