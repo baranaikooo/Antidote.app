@@ -95,14 +95,12 @@ export function Landing({
           />
         )}
       </header>
-      <div className="welcome-card-wrap">
-        <div className="welcome-intro">
-          <span className="welcome-kicker">
-            <Mic className="size-3.5 text-accent" aria-hidden="true" />
-            Otázka na rozbeh
-          </span>
-          <h1>{sampleQuestion}</h1>
-        </div>
+      <div className="welcome-intro">
+        <span className="welcome-kicker">
+          <Mic className="size-3.5" aria-hidden="true" />
+          Otázka na rozbeh
+        </span>
+        <h1>{sampleQuestion}</h1>
       </div>
       <div className="welcome-actions">
         {questionOptions}
