@@ -289,13 +289,88 @@ export async function saveProfileCustomization(userId: string, customization: Pr
       profile_answers: customization.answers,
       featured_prompt: customization.featuredPrompt,
       shared_reflection: featuredProfileAnswer(customization),
-      profile_interests: customization.interests,
+      profile_interests: [],
       video_slot_order: customization.videoOrder,
     })
     .eq("id", userId)
     .select("id")
     .single();
   if (error) throw error;
+}
+
+export async function saveProfileVoiceIntro(
+  userId: string,
+  blob: Blob,
+  durationSeconds: number,
+  previousPath?: string | null,
+): Promise<{ path: string; url: string; duration: number }> {
+  const duration = Math.max(1, Math.min(10, Math.round(durationSeconds)));
+  if (!userId || userId === "00000000-0000-0000-0000-000000000001") {
+    return {
+      path: `${userId}/intro_${Date.now()}_demo.webm`,
+      url: URL.createObjectURL(blob),
+      duration,
+    };
+  }
+
+  const baseMime = (blob.type || "audio/webm").split(";")[0].trim().toLowerCase() || "audio/webm";
+  const ext = baseMime.includes("mp4")
+    ? "mp4"
+    : baseMime.includes("aac")
+      ? "aac"
+      : baseMime.includes("ogg")
+        ? "ogg"
+        : baseMime.includes("wav")
+          ? "wav"
+          : "webm";
+  const path = `${userId}/intro_${Date.now()}_${crypto.randomUUID().toLowerCase()}.${ext}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from("voice-intros")
+    .upload(path, blob, {
+      contentType: baseMime,
+      upsert: false,
+    });
+  if (uploadError) throw uploadError;
+
+  const { error: updateError } = await supabase
+    .from("profiles")
+    .update({
+      voice_intro_path: path,
+      voice_intro_duration: duration,
+    })
+    .eq("id", userId);
+  if (updateError) {
+    await supabase.storage.from("voice-intros").remove([path]).catch(() => {});
+    throw updateError;
+  }
+
+  if (previousPath && previousPath !== path) {
+    await supabase.storage.from("voice-intros").remove([previousPath]).catch(() => {});
+  }
+
+  const url = await getSignedMediaUrl("voice-intros", path);
+  return { path, url, duration };
+}
+
+export async function removeProfileVoiceIntro(
+  userId: string,
+  currentPath?: string | null,
+): Promise<void> {
+  if (!userId || userId === "00000000-0000-0000-0000-000000000001") return;
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      voice_intro_path: null,
+      voice_intro_duration: null,
+    })
+    .eq("id", userId);
+  if (error) throw error;
+
+  if (currentPath) {
+    await supabase.storage.from("voice-intros").remove([currentPath]).catch(() => {});
+  }
 }
 
 export async function saveUserProfile(
@@ -439,6 +514,18 @@ export async function fetchUserProfile(userId: string): Promise<any | null> {
     );
   }
 
+  const voiceIntroPath =
+    typeof data.voice_intro_path === "string" && data.voice_intro_path.trim()
+      ? data.voice_intro_path.trim()
+      : null;
+  const voiceIntroUrl = voiceIntroPath
+    ? await getSignedMediaUrl("voice-intros", voiceIntroPath)
+    : null;
+  const voiceIntroDuration =
+    typeof data.voice_intro_duration === "number" && data.voice_intro_duration > 0
+      ? data.voice_intro_duration
+      : null;
+
   return {
     id: data.id,
     name: data.name,
@@ -452,10 +539,13 @@ export async function fetchUserProfile(userId: string): Promise<any | null> {
     currentThesis: data.current_thesis || "",
     sharedReflection: data.shared_reflection ?? null,
     customization: readProfileCustomization(
-      data.profile_answers, data.featured_prompt, data.profile_interests, data.video_slot_order,
+      data.profile_answers, data.featured_prompt, data.video_slot_order,
       data.shared_reflection,
     ),
     favoriteSong: parseFavoriteSong(data.favorite_song),
+    voiceIntroPath,
+    voiceIntroUrl,
+    voiceIntroDuration,
     cognitiveDepth: data.cognitive_depth,
     conscientiousness: data.conscientiousness,
     extraversion: data.extraversion,

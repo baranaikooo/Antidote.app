@@ -3,14 +3,19 @@ import { Check, Compass, Heart, Mic } from "lucide-react";
 
 import { AntidoteLogo } from "@/components/AntidoteLogo";
 import { GoogleSignInButton, type GoogleProfile } from "@/components/GoogleSignInButton";
+import { ThemeToggleButton } from "@/components/ThemeToggleButton";
 import { useHaptic } from "@/hooks/use-haptics";
 
 const sampleQuestion = "Čo by si radšej stratil/a na jeden rok?";
 
 export function Landing({
   onGoogle,
+  isDark = false,
+  onToggleTheme,
 }: {
   onGoogle: (profile: GoogleProfile) => void;
+  isDark?: boolean;
+  onToggleTheme?: () => void;
 }) {
   const haptic = useHaptic();
   const [choice, setChoice] = useState<"travel" | "love" | null>(null);
@@ -76,10 +81,19 @@ export function Landing({
   return (
     <main className="welcome-screen">
       <header className="welcome-brand">
-        <div aria-hidden="true">
-          <AntidoteLogo markClassName="welcome-logo" showWordmark={false} />
+        <div className="welcome-brand-center">
+          <div aria-hidden="true">
+            <AntidoteLogo markClassName="welcome-logo" showWordmark={false} />
+          </div>
+          <span>Antidote</span>
         </div>
-        <span>Antidote</span>
+        {onToggleTheme && (
+          <ThemeToggleButton
+            isDark={isDark}
+            onToggle={onToggleTheme}
+            className="welcome-theme-toggle"
+          />
+        )}
       </header>
       <div className="welcome-card-wrap">
         <div className="welcome-intro">
@@ -88,9 +102,6 @@ export function Landing({
             Otázka na rozbeh
           </span>
           <h1>{sampleQuestion}</h1>
-          <p className="welcome-tagline">
-            Zoznamka, kde sa najprv počujete hlasom a až potom odhalíte tvár.
-          </p>
         </div>
       </div>
       <div className="welcome-actions">

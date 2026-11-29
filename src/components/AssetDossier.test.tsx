@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   searchFavoriteSongs: vi.fn(),
   saveFavoriteSong: vi.fn(),
   saveProfileCustomization: vi.fn(),
+  saveProfileVoiceIntro: vi.fn(),
+  removeProfileVoiceIntro: vi.fn(),
   fetchSharedProfileVideos: vi.fn(),
 }));
 
@@ -18,7 +20,12 @@ vi.mock("@/lib/favorite-song", async (importOriginal) => {
     saveFavoriteSong: mocks.saveFavoriteSong,
   };
 });
-vi.mock("@/lib/supabase", () => ({ supabase: {}, saveProfileCustomization: mocks.saveProfileCustomization }));
+vi.mock("@/lib/supabase", () => ({
+  supabase: {},
+  saveProfileCustomization: mocks.saveProfileCustomization,
+  saveProfileVoiceIntro: mocks.saveProfileVoiceIntro,
+  removeProfileVoiceIntro: mocks.removeProfileVoiceIntro,
+}));
 vi.mock("@/lib/conversations", () => ({ fetchSharedProfileVideos: mocks.fetchSharedProfileVideos }));
 vi.mock("@/hooks/use-haptics", () => ({ useHaptic: () => () => {} }));
 vi.mock("@/components/VideoRecorderModal", () => ({
@@ -69,7 +76,8 @@ describe("AssetDossier Bento Profile", () => {
     expect(screen.getByText(/Ráno behám pri Dunaji/)).toBeVisible();
     expect(screen.getByText(/1 zo 4 videomomentov/)).toBeVisible();
     expect(screen.getByRole("region", { name: "Profilové otázky" })).toBeVisible();
-    expect(screen.getByRole("region", { name: "Záujmy" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Hlasová vizitka" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Záujmy" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Videomomenty" })).toBeVisible();
     expect(screen.queryByText("Okruh hľadania")).not.toBeInTheDocument();
     expect(screen.queryByText("Koho hľadáš")).not.toBeInTheDocument();
@@ -80,24 +88,32 @@ describe("AssetDossier Bento Profile", () => {
     expect(onSettings).toHaveBeenCalledOnce();
   });
 
-  it("shows saved interests and opens their editor section directly", async () => {
+  it("shows a saved voice intro player and allows quick theme toggling from the profile header", () => {
+    const onToggleTheme = vi.fn();
     const user: UserProfile = {
       ...baseUser,
-      customization: {
-        answers: { values: "Čas pri Dunaji." },
-        featuredPrompt: "values",
-        interests: ["Káva", "Knihy"],
-        videoOrder: [0, 1, 2, 3],
-      },
+      voiceIntroPath: "user-1/intro_123_abc.webm",
+      voiceIntroUrl: "https://example.com/intro.webm",
+      voiceIntroDuration: 8,
     };
-    render(<AssetDossier user={user} onUpdateUser={vi.fn()} onBack={vi.fn()} onSettings={vi.fn()} />);
-    expect(screen.getByRole("list", { name: "Tvoje záujmy" })).toHaveTextContent("Knihy");
-    fireEvent.click(screen.getByRole("button", { name: "Upraviť záujmy" }));
-    const dialog = await screen.findByRole("dialog", { name: "Tvoj profil" });
-    await waitFor(() => expect(dialog.querySelector("legend[id$='-interests']")).toHaveFocus());
+    render(
+      <AssetDossier
+        user={user}
+        isDark={false}
+        onToggleTheme={onToggleTheme}
+        onUpdateUser={vi.fn()}
+        onBack={vi.fn()}
+        onSettings={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Prehrať: Tvoj hlas na karte" })).toBeVisible();
+    expect(screen.getByText("0:08")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Prepnúť na tmavý režim" }));
+    expect(onToggleTheme).toHaveBeenCalledOnce();
   });
 
-  it("previews one selected answer and saves interests and the reordered video slots together", async () => {
+  it("previews one selected answer without interests and saves customization cleanly", async () => {
     const onUpdateUser = vi.fn();
     const user = { ...baseUser, videoUrls: ["https://example.com/first.mp4", "https://example.com/second.mp4"] };
     mocks.saveProfileCustomization.mockResolvedValue(undefined);
@@ -109,13 +125,12 @@ describe("AssetDossier Bento Profile", () => {
       target: { value: "Prechádzka a dobrá káva." },
     });
     fireEvent.click(screen.getByRole("radio", { name: /Ukázať v Spojeniach: Ako vyzerá/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Káva" }));
+    expect(screen.queryByRole("group", { name: "Záujmy" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Posunúť video 2 vyššie" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Náhľad" }));
     const preview = screen.getByRole("article", { name: "Náhľad karty v Spojeniach" });
     expect(preview).toHaveTextContent("Prechádzka a dobrá káva.");
-    expect(preview).toHaveTextContent("Káva");
     expect(preview).not.toHaveTextContent("Ráno behám pri Dunaji.");
     expect(screen.queryByLabelText("Profilové video 1")).not.toBeInTheDocument();
 
@@ -127,7 +142,6 @@ describe("AssetDossier Bento Profile", () => {
     expect(mocks.saveProfileCustomization).toHaveBeenCalledWith("user-1", {
       answers: { values: "Ráno behám pri Dunaji.", free_day: "Prechádzka a dobrá káva." },
       featuredPrompt: "free_day",
-      interests: ["Káva"],
       videoOrder: [1, 0, 2, 3],
     });
   });

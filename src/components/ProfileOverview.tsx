@@ -16,7 +16,7 @@ export function ProfileOverview({
   snippets: string[];
   onEdit: (section: ProfileEditorSection) => void;
 }) {
-  const { answers, featuredPrompt, interests, videoOrder } = customization;
+  const { answers, featuredPrompt, videoOrder } = customization;
   const answered = PROFILE_PROMPTS.filter(({ id }) => answers[id]?.trim());
   const lead = answered.find(({ id }) => id === featuredPrompt) ?? answered[0];
   const otherAnswers = answered.filter(({ id }) => id !== lead?.id);
@@ -64,37 +64,6 @@ export function ProfileOverview({
           </>
         ) : (
           <p className="text-sm text-muted-foreground">Zatiaľ nemáš vyplnené profilové otázky.</p>
-        )}
-      </section>
-
-      <section
-        className="profile-panel profile-interests"
-        aria-labelledby="profile-interests-heading"
-      >
-        <div className="profile-panel-heading">
-          <h3 id="profile-interests-heading">Záujmy</h3>
-          <button
-            type="button"
-            className="profile-section-action"
-            aria-label="Upraviť záujmy"
-            onClick={() => onEdit("interests")}
-          >
-            <Pencil size={16} aria-hidden="true" /> Upraviť
-          </button>
-        </div>
-        {interests.length ? (
-          <ul className="flex flex-wrap gap-2" aria-label="Tvoje záujmy">
-            {interests.map((interest) => (
-              <li
-                key={interest}
-                className="rounded-full border border-border bg-secondary/75 px-3 py-1 text-sm font-medium text-foreground"
-              >
-                {interest}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">Zatiaľ nemáš pridané záujmy.</p>
         )}
       </section>
 

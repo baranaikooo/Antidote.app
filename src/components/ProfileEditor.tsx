@@ -3,11 +3,10 @@ import { MatchCardIdentity } from "@/components/MatchCardIdentity";
 import { ProfileCardDetails } from "@/components/ProfileCardDetails";
 import { ProfileVideoGrid } from "@/components/ProfileVisibilityPreview";
 import { SnippetRows } from "@/components/SnippetRows";
+import { computeMatchCompatibility } from "@/lib/match-compatibility";
 import {
   featuredProfileAnswer,
-  MAX_PROFILE_INTERESTS,
   orderProfileVideoSlots,
-  PROFILE_INTERESTS,
   PROFILE_PROMPTS,
   readProfileCustomization,
   REFLECTION_MAX_LENGTH,
@@ -16,7 +15,7 @@ import {
 } from "@/lib/profile-customization";
 import type { UserProfile } from "@/lib/resonance";
 
-export type ProfileEditorSection = "questions" | "interests" | "moments";
+export type ProfileEditorSection = "questions" | "moments";
 
 export function ProfileEditor({
   user,
@@ -92,7 +91,6 @@ export function ProfileEditor({
     const clean = readProfileCustomization(
       draft.answers,
       draft.featuredPrompt,
-      draft.interests,
       draft.videoOrder,
     );
     try {
@@ -184,39 +182,6 @@ export function ProfileEditor({
               Nezobrazovať žiadnu odpoveď
             </label>
           </fieldset>
-          <fieldset className="grid gap-2" disabled={saving}>
-            <legend id={`${group}-interests`} className="personal-heading mb-2" tabIndex={-1}>
-              Záujmy
-            </legend>
-            <p className="text-sm text-muted-foreground">
-              Na karte v Spojeniach môžeš ukázať najviac {MAX_PROFILE_INTERESTS} záujmov.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {PROFILE_INTERESTS.map((interest) => {
-                const selected = draft.interests.includes(interest);
-                return (
-                  <button
-                    key={interest}
-                    type="button"
-                    className="profile-interest"
-                    aria-pressed={selected}
-                    disabled={!selected && draft.interests.length === MAX_PROFILE_INTERESTS}
-                    onClick={() => {
-                      setMessage(undefined);
-                      setDraft((current) => ({
-                        ...current,
-                        interests: selected
-                          ? current.interests.filter((item) => item !== interest)
-                          : [...current.interests, interest],
-                      }));
-                    }}
-                  >
-                    {interest}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
           <section className="grid gap-2" aria-labelledby={`${group}-moments`}>
             <h3 className="personal-heading" id={`${group}-moments`} tabIndex={-1}>
               Videomomenty
@@ -272,7 +237,17 @@ export function ProfileEditor({
               <ProfileCardDetails
                 answer={featuredProfileAnswer(draft)}
                 prompt={draft.featuredPrompt}
-                interests={draft.interests}
+                compatibility={computeMatchCompatibility({
+                  viewerPriorities: user.priorityDistribution,
+                  viewerTopPriority: user.topPriority,
+                  candidatePriorities: user.priorityDistribution,
+                  candidateTopPriority: user.topPriority,
+                  viewerSong: user.favoriteSong,
+                  candidateSong: user.favoriteSong,
+                })}
+                favoriteSong={user.favoriteSong}
+                voiceIntroUrl={user.voiceIntroUrl}
+                voiceIntroDuration={user.voiceIntroDuration}
               />
             </article>
           )}

@@ -2,7 +2,14 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, it, vi } from "vitest";
 import { Dashboard } from "./DiscoverDashboard";
 
-vi.mock("@/lib/supabase", () => ({ supabase: {} }));
+const mocks = vi.hoisted(() => ({
+  getSignedMediaUrl: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase", () => ({
+  supabase: {},
+  getSignedMediaUrl: mocks.getSignedMediaUrl,
+}));
 
 afterEach(() => {
   cleanup();
@@ -66,4 +73,69 @@ it("offers one filter panel, keeps the draft on a failed save and retries a fail
   expect(screen.getByRole("button", { name: /Filtre odporúčaní/ })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Skúsiť znova" }));
   expect(onRefresh).toHaveBeenCalledOnce();
+});
+
+it("displays voice intro player, shared value compatibility, and song preview on match cards", async () => {
+  mocks.getSignedMediaUrl.mockResolvedValue("https://signed.example.com/intro.webm");
+  render(
+    <Dashboard
+      profile={{
+        name: "Jana",
+        age: 30,
+        city: "Bratislava",
+        gender: "female",
+        orientation: "hetero",
+        radiusKm: 25,
+        topPriority: "rodina",
+        priorityDistribution: [4, 2, 2, 1, 1],
+        favoriteSong: {
+          title: "505",
+          artist: "Arctic Monkeys",
+          artworkUrl: null,
+          previewUrl: "https://audio.example.com/505.m4a",
+          spotifyUrl: "https://open.spotify.com/track/58ge6dfP91o9oXMzq3XkIS",
+        },
+      }}
+      matches={[
+        {
+          id: "candidate-1",
+          name: "Tomáš",
+          age: 31,
+          city: "Trnava",
+          top_priority: "rodina",
+          priorityDistribution: [3, 2, 3, 1, 1],
+          shared_reflection: "Pokojné nedele pri káve.",
+          featured_prompt: "free_day",
+          favoriteSong: {
+            title: "R U Mine?",
+            artist: "Arctic Monkeys",
+            artworkUrl: null,
+            previewUrl: "https://audio.example.com/ru-mine.m4a",
+            spotifyUrl: "https://open.spotify.com/track/123",
+          },
+          voiceIntroPath: "candidate-1/intro_123_abc.webm",
+          voiceIntroDuration: 7,
+          distanceKm: 18,
+          score: 91,
+        },
+      ]}
+      savingFilters={false}
+      loading={false}
+      failed={false}
+      onRefresh={vi.fn()}
+      onSaveFilters={vi.fn()}
+      onSelectMatch={vi.fn()}
+      openingMatch={false}
+      openError={false}
+    />,
+  );
+
+  expect(screen.getByText(/Zhoda hodnôt 90 %/)).toBeVisible();
+  expect(screen.getByText("Obaja: Rodina")).toBeVisible();
+  expect(screen.getByText("Obaja počúvate: Arctic Monkeys")).toBeVisible();
+  expect(screen.getByText("R U Mine?")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Prehrať ukážku R U Mine?" })).toBeVisible();
+  expect(
+    await screen.findByRole("button", { name: "Prehrať: Hlasová vizitka" }),
+  ).toBeEnabled();
 });

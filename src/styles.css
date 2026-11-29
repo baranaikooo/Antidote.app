@@ -1548,16 +1548,51 @@ html.dark {
   gap: clamp(1.25rem, 4dvh, 2.5rem);
 }
 .welcome-brand {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  min-height: 2.75rem;
   padding-bottom: 0.5rem;
   font: 800 1.375rem/1.1 var(--font-brand);
   letter-spacing: -0.04em;
 }
+.welcome-brand-center {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.welcome-theme-toggle {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.theme-toggle-button {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--tactile-shadow);
+  transition:
+    background-color 150ms var(--m3-ease-effects),
+    transform 130ms var(--app-ease),
+    border-color 150ms;
+}
+.theme-toggle-button:active {
+  transform: scale(0.95);
+}
+.theme-toggle-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
 .welcome-brand .welcome-logo { height: 2rem; }
-.welcome-brand svg circle { fill: var(--coral); }
+.welcome-brand-center svg circle { fill: var(--coral); }
 .welcome-card-wrap {
   position: relative;
   isolation: isolate;
@@ -2425,13 +2460,139 @@ html.dark {
   opacity: 0.55;
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* 10s Voice Intro player on Profile & Match Card */
+.voice-intro-player {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6875rem 0.875rem;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 26%, var(--border));
+  border-radius: 1.125rem;
+  background: color-mix(in srgb, var(--accent) 9%, var(--card));
+  transition: border-color 150ms var(--m3-ease-effects), background-color 150ms var(--m3-ease-effects);
+}
+.voice-intro-player[data-playing="true"] {
+  border-color: var(--coral);
+  background: color-mix(in srgb, var(--coral) 11%, var(--card));
+}
+.voice-intro-play-btn {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid color-mix(in srgb, var(--foreground) 16%, transparent);
+  border-radius: 999px;
+  background: var(--coral);
+  color: var(--coral-foreground);
+  box-shadow: var(--tactile-shadow);
+  transition: transform 130ms var(--app-ease), background-color 150ms var(--m3-ease-effects);
+}
+.voice-intro-play-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.voice-intro-play-btn:disabled {
+  opacity: 0.55;
+}
+.voice-intro-bars {
+  display: grid;
+  height: 1.125rem;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-items: center;
+  gap: 0.25rem;
+}
+.voice-intro-bar {
+  display: block;
+  width: 100%;
+  min-height: 28%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 24%, transparent);
+  transition: background-color 150ms ease, transform 200ms ease;
+}
+.voice-intro-bar[data-active="true"] {
+  background: var(--coral);
+}
+.voice-intro-player[data-playing="true"] .voice-intro-bar {
+  animation: voice-intro-pulse 0.85s ease-in-out infinite alternate;
+}
+@keyframes voice-intro-pulse {
+  from {
+    transform: scaleY(0.75);
+  }
+  to {
+    transform: scaleY(1.12);
+  }
+}
 
+/* Match card shared compatibility & Spotify mini-player */
+.match-card-compat {
+  display: grid;
+  gap: 0.4rem;
+}
+.match-card-compat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.6875rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.match-card-compat-badge svg {
+  color: var(--accent);
+}
+.match-card-compat-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.275rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.match-card-compat-chip[data-shared="true"] {
+  border-color: color-mix(in srgb, var(--sage) 40%, transparent);
+  background: color-mix(in srgb, var(--sage) 16%, var(--card));
+  color: var(--foreground);
+}
+.match-card-song {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 1.125rem;
+  background: var(--muted);
+}
+.match-card-song-cover {
+  display: grid;
+  place-items: center;
+  width: 2.875rem;
+  height: 2.875rem;
+  flex: none;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle-button,
+  .voice-intro-player,
+  .voice-intro-play-btn,
+  .voice-intro-bar,
   .profile-bento-edit-link,
   .profile-bento-play-btn,
   .profile-bento-open-spotify,
   .profile-bento-search-btn,
   .profile-bento-select-btn {
     transition: none;
+    animation: none;
   }
 }

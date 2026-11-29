@@ -23,14 +23,17 @@ import {
 } from "@/components/ui/drawer";
 import { Slider } from "@/components/ui/slider";
 import { useHaptic } from "@/hooks/use-haptics";
+import { computeMatchCompatibility } from "@/lib/match-compatibility";
 import { PRIORITY_CATEGORIES } from "@/lib/priority-categories";
 import { recommendationReason } from "@/lib/recommendation-reason";
 import type { RankedMatch, UserProfile } from "@/lib/resonance";
-import { supabase } from "@/lib/supabase";
+import { getSignedMediaUrl, supabase } from "@/lib/supabase";
 
 export function MatchCard({
   match,
   myPriority,
+  viewerPriorities,
+  viewerSong,
   radiusKm,
   position,
   busy,
@@ -38,6 +41,8 @@ export function MatchCard({
 }: {
   match: RankedMatch;
   myPriority?: string;
+  viewerPriorities?: UserProfile["priorityDistribution"];
+  viewerSong?: UserProfile["favoriteSong"];
   radiusKm?: number;
   position?: number;
   busy: boolean;
@@ -57,6 +62,50 @@ export function MatchCard({
     : undefined;
   const hideIdentityDistance = Boolean(reason && !sharedPriorityReason);
   const card = useRef<HTMLElement>(null);
+  const [voiceIntroState, setVoiceIntroState] = useState<{
+    path: string | null;
+    url: string | null;
+    loading: boolean;
+  }>({ path: null, url: null, loading: false });
+
+  useEffect(() => {
+    const path = match.voiceIntroPath ?? null;
+    if (!path || typeof getSignedMediaUrl !== "function") {
+      setVoiceIntroState({ path: null, url: null, loading: false });
+      return;
+    }
+
+    let cancelled = false;
+    setVoiceIntroState({ path, url: null, loading: true });
+    void getSignedMediaUrl("voice-intros", path)
+      .then((url) => {
+        if (!cancelled) {
+          setVoiceIntroState({
+            path,
+            url: url && url !== path ? url : url.startsWith("http") ? url : null,
+            loading: false,
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setVoiceIntroState({ path, url: null, loading: false });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [match.voiceIntroPath]);
+
+  const compatibility = computeMatchCompatibility({
+    viewerPriorities,
+    viewerTopPriority: myPriority,
+    candidatePriorities: match.priorityDistribution,
+    candidateTopPriority: match.top_priority,
+    viewerSong,
+    candidateSong: match.favoriteSong,
+  });
 
   useEffect(() => {
     if (!position || !card.current || !("IntersectionObserver" in window)) return;
@@ -110,7 +159,15 @@ export function MatchCard({
         <ProfileCardDetails
           answer={match.shared_reflection}
           prompt={match.featured_prompt}
-          interests={match.interests}
+          compatibility={compatibility}
+          favoriteSong={match.favoriteSong}
+          voiceIntroUrl={
+            voiceIntroState.path === match.voiceIntroPath ? voiceIntroState.url : null
+          }
+          voiceIntroDuration={match.voiceIntroDuration}
+          voiceIntroLoading={
+            voiceIntroState.path === match.voiceIntroPath && voiceIntroState.loading
+          }
         />
         <button type="button" onClick={onSelect} disabled={busy} className="match-card-action">
           {busy ? "Otváram rozhovor…" : "Otvoriť spoločnú otázku"}
@@ -426,6 +483,8 @@ export function Dashboard({
                 key={activeMatch.id}
                 match={activeMatch}
                 myPriority={profile.topPriority}
+                viewerPriorities={profile.priorityDistribution}
+                viewerSong={profile.favoriteSong}
                 radiusKm={profile.radiusKm}
                 position={loading || failed ? undefined : activeIndex + 1}
                 busy={openingMatch}
