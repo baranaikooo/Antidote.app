@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useProfileCustomizationAutosave } from "@/hooks/use-profile-customization-autosave";
 import type { UserProfile } from "@/lib/resonance";
-import { AssetDossier } from "./AssetDossier";
+import { AssetDossier as ProfileDossier } from "./AssetDossier";
 
 const mocks = vi.hoisted(() => ({
   searchFavoriteSongs: vi.fn(),
@@ -31,6 +34,27 @@ vi.mock("@/hooks/use-haptics", () => ({ useHaptic: () => () => {} }));
 vi.mock("@/components/VideoRecorderModal", () => ({
   VideoRecorderModal: () => null,
 }));
+
+type DossierProps = Omit<ComponentProps<typeof ProfileDossier>, "profileAutosave">;
+
+function DossierWithAutosave({ user: initialUser, onUpdateUser, ...props }: DossierProps) {
+  const [user, setUser] = useState<UserProfile | null>(initialUser);
+  const update: DossierProps["onUpdateUser"] = (updater) => {
+    setUser(updater);
+    onUpdateUser(updater);
+  };
+  const profileAutosave = useProfileCustomizationAutosave(user?.id, update);
+  return user && <ProfileDossier {...props} user={user} onUpdateUser={update} profileAutosave={profileAutosave} />;
+}
+
+function AssetDossier(props: DossierProps) {
+  const [client] = useState(() => new QueryClient());
+  return (
+    <QueryClientProvider client={client}>
+      <DossierWithAutosave {...props} />
+    </QueryClientProvider>
+  );
+}
 
 const baseUser: UserProfile = {
   id: "user-1",
@@ -113,7 +137,7 @@ describe("AssetDossier Bento Profile", () => {
     expect(onToggleTheme).toHaveBeenCalledOnce();
   });
 
-  it("previews one selected answer without interests and saves customization cleanly", async () => {
+  it("automatically saves the latest edited answer and video order, and previews the answer", async () => {
     const onUpdateUser = vi.fn();
     const user = { ...baseUser, videoUrls: ["https://example.com/first.mp4", "https://example.com/second.mp4"] };
     mocks.saveProfileCustomization.mockResolvedValue(undefined);
@@ -124,7 +148,8 @@ describe("AssetDossier Bento Profile", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Ako vyzerá tvoj ideálny voľný deň?" }), {
       target: { value: "Prechádzka a dobrá káva." },
     });
-    fireEvent.click(screen.getByRole("radio", { name: /Ukázať v Spojeniach: Ako vyzerá/ }));
+    expect(screen.queryByRole("radio", { name: /Ukázať v Spojeniach/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Uložiť profil" })).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Záujmy" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Posunúť video 2 vyššie" }));
 
@@ -136,14 +161,56 @@ describe("AssetDossier Bento Profile", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Po súhlase" }));
     expect(screen.getByLabelText("Profilové video 1")).toHaveAttribute("src", user.videoUrls[1]);
-    fireEvent.click(screen.getByRole("button", { name: "Upraviť" }));
-    fireEvent.click(screen.getByRole("button", { name: "Uložiť profil" }));
-    expect(await screen.findByText("Profil je uložený.")).toBeVisible();
+    expect(await screen.findByText("Zmeny sú uložené.")).toBeVisible();
     expect(mocks.saveProfileCustomization).toHaveBeenCalledWith("user-1", {
       answers: { values: "Ráno behám pri Dunaji.", free_day: "Prechádzka a dobrá káva." },
       featuredPrompt: "free_day",
       videoOrder: [1, 0, 2, 3],
     });
+  });
+
+  it("saves deletion after an in-flight write and keeps old private answers private", async () => {
+    let finishFirstWrite!: () => void;
+    const firstWrite = new Promise<void>((resolve) => { finishFirstWrite = resolve; });
+    mocks.saveProfileCustomization.mockReturnValueOnce(firstWrite).mockResolvedValue(undefined);
+    const user = {
+      ...baseUser,
+      sharedReflection: null,
+      customization: {
+        answers: { values: "Staršia súkromná odpoveď." },
+        featuredPrompt: null,
+        videoOrder: [0, 1, 2, 3],
+      },
+    };
+    render(<AssetDossier user={user} onUpdateUser={vi.fn()} onBack={vi.fn()} onSettings={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Upraviť profil" }));
+    const answer = await screen.findByRole("textbox", { name: "Ako vyzerá tvoj ideálny voľný deň?" });
+    fireEvent.change(answer, { target: { value: "Káva." } });
+    await waitFor(() => expect(mocks.saveProfileCustomization).toHaveBeenCalledTimes(1));
+    fireEvent.change(answer, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Zavrieť editor profilu" }));
+    expect(mocks.saveProfileCustomization).toHaveBeenCalledTimes(1);
+
+    finishFirstWrite();
+    await waitFor(() => expect(mocks.saveProfileCustomization).toHaveBeenLastCalledWith("user-1", {
+      answers: { values: "Staršia súkromná odpoveď." },
+      featuredPrompt: null,
+      videoOrder: [0, 1, 2, 3],
+    }));
+    expect(mocks.saveProfileCustomization).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the edited answer available to retry after a failed autosave", async () => {
+    mocks.saveProfileCustomization.mockRejectedValueOnce(new Error("Offline")).mockResolvedValue(undefined);
+    render(<AssetDossier user={baseUser} onUpdateUser={vi.fn()} onBack={vi.fn()} onSettings={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Upraviť profil" }));
+    const answer = await screen.findByRole("textbox", { name: "Ako vyzerá tvoj ideálny voľný deň?" });
+    fireEvent.change(answer, { target: { value: "Káva." } });
+    const retry = await screen.findByRole("button", { name: "Skúsiť znova" });
+    expect(answer).toHaveValue("Káva.");
+    fireEvent.click(retry);
+    expect(await screen.findByText("Zmeny sú uložené.")).toBeVisible();
+    expect(mocks.saveProfileCustomization).toHaveBeenCalledTimes(2);
   });
 
   it("shows featured track suggestions immediately and lets the user live-search and select one", async () => {

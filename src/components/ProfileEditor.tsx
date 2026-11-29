@@ -23,8 +23,8 @@ export function ProfileEditor({
   initialMode,
   initialSection,
   initialCustomization,
-  saving,
-  onSave,
+  onChange,
+  onBlur,
   onRecord,
   onUpload,
   onRemove,
@@ -34,8 +34,8 @@ export function ProfileEditor({
   initialMode: "edit" | "preview";
   initialSection?: ProfileEditorSection;
   initialCustomization: ProfileCustomization;
-  saving: boolean;
-  onSave: (customization: ProfileCustomization) => Promise<void>;
+  onChange: (customization: ProfileCustomization) => void;
+  onBlur: () => void;
   onRecord: (slot: number) => void;
   onUpload: (slot: number) => void;
   onRemove: (slot: number) => void;
@@ -45,7 +45,6 @@ export function ProfileEditor({
   const [consented, setConsented] = useState(false);
   const [draft, setDraft] = useState(initialCustomization);
   const pendingSection = useRef(initialSection);
-  const [message, setMessage] = useState<"saved" | "failed">();
   const { filled: filledSlots, all: orderedSlots } = orderProfileVideoSlots(
     draft.videoOrder,
     snippets,
@@ -64,42 +63,26 @@ export function ProfileEditor({
   }, [group, mode]);
 
   function editAnswer(id: ProfilePrompt, value: string) {
-    setMessage(undefined);
-    setDraft((current) => ({
-      ...current,
-      answers: { ...current.answers, [id]: value },
-      featuredPrompt:
-        current.featuredPrompt === id && !value.trim() ? null : current.featuredPrompt,
-    }));
+    const text = value.trim();
+    const changed = text !== (draft.answers[id]?.trim() ?? "");
+    let featuredPrompt = draft.featuredPrompt;
+    if (changed) {
+      if (text) featuredPrompt = id;
+      else if (featuredPrompt === id) featuredPrompt = null;
+    }
+    const answers = { ...draft.answers, [id]: value };
+    setDraft({ ...draft, answers, featuredPrompt });
+    if (changed) onChange(readProfileCustomization(answers, featuredPrompt, draft.videoOrder));
   }
 
   function moveVideo(slot: number, direction: -1 | 1) {
     const nextSlot = filledSlots[filledSlots.indexOf(slot) + direction];
     if (nextSlot === undefined) return;
-    setMessage(undefined);
-    setDraft((current) => ({
-      ...current,
-      videoOrder: current.videoOrder.map((index) =>
-        index === slot ? nextSlot : index === nextSlot ? slot : index,
-      ),
-    }));
-  }
-
-  async function save() {
-    if (saving) return;
-    setMessage(undefined);
-    const clean = readProfileCustomization(
-      draft.answers,
-      draft.featuredPrompt,
-      draft.videoOrder,
+    const videoOrder = draft.videoOrder.map((index) =>
+      index === slot ? nextSlot : index === nextSlot ? slot : index,
     );
-    try {
-      await onSave(clean);
-      setDraft(clean);
-      setMessage("saved");
-    } catch {
-      setMessage("failed");
-    }
+    setDraft({ ...draft, videoOrder });
+    onChange(readProfileCustomization(draft.answers, draft.featuredPrompt, videoOrder));
   }
 
   return (
@@ -123,20 +106,14 @@ export function ProfileEditor({
         </button>
       </div>
       {mode === "edit" ? (
-        <form
-          className="grid gap-5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <fieldset className="grid gap-3" disabled={saving}>
+        <div className="grid gap-5">
+          <fieldset className="grid gap-3">
             <legend id={`${group}-questions`} className="personal-heading mb-2" tabIndex={-1}>
               Profilové otázky
             </legend>
             <p className="text-sm text-muted-foreground">
-              Odpovede sú voliteľné. Ostatní na karte v Spojeniach uvidia iba odpoveď, ktorú
-              vyberieš.
+              Odpovede sa ukladajú automaticky. Keď upravíš neprázdnu odpoveď, zobrazí sa na tvojej
+              karte v Spojeniach.
             </p>
             {PROFILE_PROMPTS.map(({ id, question }) => (
               <div className="profile-editor-answer" key={id}>
@@ -147,40 +124,13 @@ export function ProfileEditor({
                   id={`${group}-${id}`}
                   value={draft.answers[id] ?? ""}
                   onChange={(event) => editAnswer(id, event.target.value)}
+                  onBlur={onBlur}
                   rows={2}
                   maxLength={REFLECTION_MAX_LENGTH}
                   className="min-w-0 rounded-xl bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-accent"
                 />
-                <label className="flex min-h-11 items-center gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name={`${group}-featured`}
-                    className="size-4 accent-accent"
-                    aria-label={`Ukázať v Spojeniach: ${question}`}
-                    checked={draft.featuredPrompt === id}
-                    disabled={!draft.answers[id]?.trim()}
-                    onChange={() => {
-                      setMessage(undefined);
-                      setDraft((current) => ({ ...current, featuredPrompt: id }));
-                    }}
-                  />
-                  Ukázať v Spojeniach
-                </label>
               </div>
             ))}
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name={`${group}-featured`}
-                className="size-4 accent-accent"
-                checked={draft.featuredPrompt === null}
-                onChange={() => {
-                  setMessage(undefined);
-                  setDraft((current) => ({ ...current, featuredPrompt: null }));
-                }}
-              />
-              Nezobrazovať žiadnu odpoveď
-            </label>
           </fieldset>
           <section className="grid gap-2" aria-labelledby={`${group}-moments`}>
             <h3 className="personal-heading" id={`${group}-moments`} tabIndex={-1}>
@@ -189,21 +139,16 @@ export function ProfileEditor({
             <p className="text-sm text-muted-foreground">
               Videá sa sprístupnia po vzájomnom súhlase. Poradie zmeníš šípkami.
             </p>
-            <fieldset disabled={saving}>
-              <SnippetRows
-                snippets={snippets}
-                slotIndices={orderedSlots}
-                onRecord={onRecord}
-                onUpload={onUpload}
-                onRemove={onRemove}
-                onMove={moveVideo}
-              />
-            </fieldset>
+            <SnippetRows
+              snippets={snippets}
+              slotIndices={orderedSlots}
+              onRecord={onRecord}
+              onUpload={onUpload}
+              onRemove={onRemove}
+              onMove={moveVideo}
+            />
           </section>
-          <button className="match-card-action" type="submit" disabled={saving}>
-            {saving ? "Ukladám…" : "Uložiť profil"}
-          </button>
-        </form>
+        </div>
       ) : (
         <div className="grid gap-3">
           <div className="personal-segments" role="group" aria-label="Viditeľnosť profilu">
@@ -252,16 +197,6 @@ export function ProfileEditor({
             </article>
           )}
         </div>
-      )}
-      {message && (
-        <p
-          role={message === "failed" ? "alert" : "status"}
-          className={message === "failed" ? "text-destructive" : "text-muted-foreground"}
-        >
-          {message === "failed"
-            ? "Profil sa nepodarilo uložiť. Skús to znova."
-            : "Profil je uložený."}
-        </p>
       )}
     </div>
   );
