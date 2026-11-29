@@ -1997,7 +1997,7 @@ function BottomNav({
             className="app-nav-item"
           >
             <span className="app-nav-icon">
-              <Icon className="size-5" aria-hidden="true" />
+              <Icon className="size-[1.375rem]" strokeWidth={2.25} aria-hidden="true" />
               {!!badge && <span className="app-nav-badge">{badge}</span>}
             </span>
             {label}
