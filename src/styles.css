@@ -133,9 +133,9 @@
 
 /* Palette anchors also drive the appearance controls and desktop welcome. */
 :root {
-  --light-canvas: #fbf7f4;
+  --light-canvas: #f3f1ee;
   --light-surface: #ffffff;
-  --light-accent: #d8423f;
+  --light-accent: #b83436;
   --dark-canvas: #151214;
   --dark-surface: #201b1e;
   --dark-accent: #ff8878;
@@ -160,7 +160,7 @@ html.light {
   --muted-foreground: #6a5d59;
   --accent: var(--light-accent);
   --accent-foreground: #ffffff;
-  --coral: #d8423f;
+  --coral: var(--light-accent);
   --coral-foreground: #ffffff;
   --sage: #1e7c5a;
   --sage-foreground: #ffffff;
@@ -172,16 +172,15 @@ html.light {
   --ink-border: color-mix(in srgb, var(--foreground) 18%, transparent);
   --tactile-shadow: 0 3px 0 color-mix(in srgb, var(--foreground) 12%, transparent);
   --tactile-shadow-strong: 0 3px 0 color-mix(in srgb, var(--foreground) 22%, transparent);
-  --glass-bg: rgba(255, 252, 249, 0.66);
-  --glass-bg-strong: rgba(255, 252, 249, 0.82);
-  --glass-sheen: rgba(255, 255, 255, 0.56);
-  --glass-pill-active: rgba(255, 255, 255, 0.78);
-  --glass-rim: color-mix(in srgb, var(--foreground) 12%, rgba(255, 255, 255, 0.72));
+  --glass-bg: rgb(253 252 250 / 57%);
+  --glass-bg-strong: rgb(255 254 252 / 91%);
+  --glass-sheen: rgba(255, 255, 255, 0.92);
+  --glass-pill-active: rgba(255, 255, 255, 0.58);
+  --glass-rim: rgb(49 43 37 / 17%);
   --glass-rim-subtle: color-mix(in srgb, var(--foreground) 11%, rgba(255, 255, 255, 0.65));
-  --glass-specular-top: inset 0 1px 0 0 rgba(255, 255, 255, 0.88);
-  --glass-specular-bottom: inset 0 -1px 0 0 color-mix(in srgb, var(--coral) 10%, rgba(255, 255, 255, 0.35));
-  --glass-shadow: 0 14px 36px -8px rgba(30, 24, 23, 0.16), 0 4px 12px rgba(30, 24, 23, 0.08);
-  --glass-filter: blur(24px) saturate(190%);
+  --glass-specular-top: inset 0 1px 1px rgb(255 255 255 / 96%);
+  --glass-specular-bottom: inset 0 -1px 1px rgb(49 43 37 / 12%);
+  --glass-shadow: 0 14px 30px -12px rgb(30 24 23 / 16%), 0 3px 9px rgb(30 24 23 / 5%);
   --input: #ffffff;
   --ring: var(--accent);
   --cerebral: var(--foreground);
@@ -230,7 +229,6 @@ html.light {
     --glass-specular-top: inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
     --glass-specular-bottom: inset 0 -1px 0 0 rgba(255, 255, 255, 0.06);
     --glass-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.58), 0 4px 14px rgba(0, 0, 0, 0.34);
-    --glass-filter: blur(24px) saturate(190%);
     --input: var(--dark-surface);
     --ring: var(--accent);
     --cerebral: var(--foreground);
@@ -280,7 +278,6 @@ html.dark {
   --glass-specular-top: inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
   --glass-specular-bottom: inset 0 -1px 0 0 rgba(255, 255, 255, 0.06);
   --glass-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.58), 0 4px 14px rgba(0, 0, 0, 0.34);
-  --glass-filter: blur(24px) saturate(190%);
   --input: var(--dark-surface);
   --ring: var(--accent);
   --cerebral: var(--foreground);
@@ -532,15 +529,11 @@ html.dark {
   gap: 0.5rem;
   padding: 0.625rem 0.625rem 0.625rem 0.875rem;
   transform: translateX(-50%);
-  border: 1px solid var(--glass-rim);
   border-radius: 9999px;
   background:
     linear-gradient(180deg, var(--glass-sheen) 0%, transparent 65%),
     var(--glass-bg-strong);
-  backdrop-filter: var(--glass-filter);
-  -webkit-backdrop-filter: var(--glass-filter);
   color: var(--foreground);
-  box-shadow: var(--glass-shadow), var(--glass-specular-top), var(--glass-specular-bottom);
   font-size: 0.875rem;
 }
 .update-notice > svg { flex: none; color: var(--accent); }
@@ -593,7 +586,7 @@ html.dark {
 .app-main .personal-summary { padding-block: 0.65rem; }
 .theme-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 .theme-choice { min-width: 0; padding: 0.375rem; border-radius: var(--control-radius); border: 0; background: var(--muted); text-align: left; transition: background-color 140ms var(--m3-ease-effects), transform 140ms var(--m3-ease-spatial); }
-.theme-choice[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--card)); outline: 2px solid var(--accent); outline-offset: -2px; }
+.theme-choice[aria-pressed="true"] { background-color: color-mix(in srgb, var(--accent) 16%, var(--card)); outline: 2px solid var(--accent); outline-offset: -2px; }
 .theme-choice:active { transform: scale(0.97); }
 .theme-choice:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
 .theme-preview {
@@ -714,13 +707,10 @@ html.dark {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.25rem;
   padding: 0.375rem;
-  border: 1px solid var(--glass-rim);
   border-radius: 9999px;
   background:
     linear-gradient(180deg, var(--glass-sheen) 0%, transparent 56%),
     var(--glass-bg);
-  backdrop-filter: var(--glass-filter);
-  -webkit-backdrop-filter: var(--glass-filter);
   box-shadow:
     var(--glass-shadow),
     var(--glass-specular-top),
@@ -825,13 +815,10 @@ html.dark {
   align-items: center;
   gap: 0.375rem;
   padding: 0.375rem 0.875rem;
-  border: 1px solid var(--glass-rim);
   border-radius: 9999px;
   background:
     linear-gradient(180deg, var(--glass-sheen) 0%, transparent 65%),
     var(--glass-bg);
-  backdrop-filter: var(--glass-filter);
-  -webkit-backdrop-filter: var(--glass-filter);
   color: var(--foreground);
   font-size: 0.875rem;
   font-weight: 700;
@@ -844,9 +831,9 @@ html.dark {
   transform: scale(0.97);
 }
 .discover-filters-button[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--accent) 12%, var(--card));
-  border-color: var(--accent);
   color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 .discover-filters-button > svg:first-child { color: var(--accent); }
 .discover-target-choices .personal-segment[aria-pressed="true"] {
@@ -891,9 +878,7 @@ html.dark {
   overflow: hidden;
   border: 0;
   border-radius: 1.5rem;
-  background: var(--popover);
   color: var(--popover-foreground);
-  box-shadow: 0 0.75rem 2rem color-mix(in srgb, #101722 20%, transparent);
 }
 .antidote-select-viewport[data-radix-select-viewport] {
   min-height: 0;
@@ -970,7 +955,7 @@ html.dark {
   cursor: pointer;
   transition: background-color 160ms var(--m3-ease-effects);
 }
-.antidote-switch[data-state="checked"] { background: var(--accent); }
+.antidote-switch[data-state="checked"] { background-color: var(--accent); }
 .antidote-switch-thumb {
   display: block;
   width: 1.375rem;
@@ -979,7 +964,7 @@ html.dark {
   border-radius: 50%;
   background: var(--muted-foreground);
 }
-.antidote-switch-thumb[data-state="checked"] { transform: translateX(1.375rem); background: var(--accent-foreground); }
+.antidote-switch-thumb[data-state="checked"] { transform: translateX(1.375rem); background-color: var(--accent-foreground); }
 
 @media (prefers-reduced-motion: no-preference) {
   .antidote-select-chevron, .antidote-disclosure-icon, .antidote-switch-thumb { transition: transform 150ms var(--app-ease); }
@@ -1042,9 +1027,9 @@ html.dark {
   position: absolute;
   z-index: -1;
   inset: 0.5rem 0.625rem 0;
-  border: 1.5px solid color-mix(in srgb, var(--accent) 32%, var(--ink-border));
+  border: 1px solid var(--glass-rim);
   border-radius: 1.5rem;
-  background: color-mix(in srgb, var(--accent) 22%, var(--card));
+  background: var(--secondary);
   transform: rotate(1.3deg);
   pointer-events: none;
 }
@@ -1155,13 +1140,10 @@ html.dark {
   justify-content: center;
   gap: 0.25rem;
   padding-inline: 1rem;
-  border: 1px solid var(--glass-rim);
   border-radius: 9999px;
   background:
     linear-gradient(180deg, var(--glass-sheen) 0%, transparent 65%),
     var(--glass-bg);
-  backdrop-filter: var(--glass-filter);
-  -webkit-backdrop-filter: var(--glass-filter);
   color: var(--foreground);
   font-size: 0.875rem;
   font-weight: 700;
@@ -1174,16 +1156,11 @@ html.dark {
 }
 .match-deck-counter {
   padding: 0.3rem 0.875rem;
-  border: 1px solid var(--glass-rim-subtle);
   border-radius: 9999px;
-  background: var(--glass-bg);
-  backdrop-filter: var(--glass-filter);
-  -webkit-backdrop-filter: var(--glass-filter);
   color: var(--foreground);
   font-size: 0.8125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  box-shadow: var(--glass-specular-top);
 }
 .match-deck-nav button:disabled { opacity: 0.35; box-shadow: none; }
 .app-empty {
@@ -1206,7 +1183,7 @@ html.dark {
   .app-nav-item:not([aria-current]):hover { color: var(--accent); }
   .match-deck-nav button:hover:not(:disabled, [aria-current]) { color: var(--accent); }
   .match-card-action:hover:not(:disabled) { filter: brightness(1.07); }
-  .message-list-row:hover { background: var(--app-tint); }
+  .message-list-row:hover { background-color: var(--app-tint); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .match-deck-nav button, .match-card-action { transition: transform 130ms var(--app-ease); }
@@ -1240,7 +1217,7 @@ html.dark {
 }
 .message-list-row[data-unread="true"] {
   border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
-  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+  background-color: color-mix(in srgb, var(--accent) 8%, var(--card));
 }
 .messages-title-row {
   display: flex;
@@ -1275,7 +1252,6 @@ html.dark {
 .conversation-header {
   padding-inline: var(--thread-gutter);
   border-bottom: 1px solid var(--app-line);
-  background: var(--card);
   color: var(--foreground);
 }
 .conversation-history { padding: 1rem var(--thread-gutter); }
@@ -1287,7 +1263,7 @@ html.dark {
   border-radius: var(--control-radius);
   background: var(--app-chrome-control);
 }
-.conversation-header-action[aria-expanded="true"] { background: var(--app-chrome-selected); color: var(--accent); }
+.conversation-header-action[aria-expanded="true"] { background-color: var(--app-chrome-selected); color: var(--accent); }
 .conversation-privacy { font-size: 0.875rem; color: var(--muted-foreground); }
 .conversation-intro {
   padding: 1.125rem;
@@ -1323,8 +1299,7 @@ html.dark {
 .conversation-composer {
   padding-inline: max(0rem, calc(var(--thread-gutter) - 0.75rem));
   border-top: 1px solid var(--app-line);
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--card);
+  padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
 }
 .conversation-input {
   min-width: 0;
@@ -1352,8 +1327,8 @@ html.dark {
   transition: background-color 150ms var(--m3-ease-effects), color 150ms, border-radius 180ms var(--app-ease), transform 150ms var(--app-ease);
 }
 .conversation-gif-button { background: var(--muted); color: var(--foreground); }
-.conversation-send, .conversation-gif-button[aria-expanded="true"] { background: var(--accent); color: var(--accent-foreground); }
-.conversation-send:disabled { background: var(--muted); color: var(--muted-foreground); }
+.conversation-send, .conversation-gif-button[aria-expanded="true"] { background-color: var(--accent); color: var(--accent-foreground); }
+.conversation-send:disabled { background-color: var(--muted); color: var(--muted-foreground); }
 
 @media (prefers-reduced-motion: no-preference) {
   .message-list-row:active, .conversation-gif-button:active, .conversation-send:active:not(:disabled) {
@@ -1453,14 +1428,10 @@ html.dark {
 }
 
 .editorial-dock {
-  border: 1px solid var(--glass-rim);
   border-radius: 1.75rem;
   background:
     linear-gradient(180deg, var(--glass-sheen) 0%, transparent 45%),
     var(--glass-bg-strong);
-  backdrop-filter: var(--glass-filter);
-  -webkit-backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-shadow), var(--glass-specular-top), var(--glass-specular-bottom);
 }
 
 .video-slot-grid {
@@ -1695,13 +1666,10 @@ html.dark {
   height: 2.875rem;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--glass-rim);
   border-radius: 9999px;
   background:
     linear-gradient(180deg, var(--glass-sheen) 0%, transparent 65%),
     var(--glass-bg);
-  backdrop-filter: var(--glass-filter);
-  -webkit-backdrop-filter: var(--glass-filter);
   color: var(--foreground);
   box-shadow:
     0 8px 20px -6px color-mix(in srgb, var(--foreground) 16%, transparent),
@@ -1720,21 +1688,6 @@ html.dark {
 }
 .welcome-brand .welcome-logo { height: 2rem; }
 .welcome-brand-center svg circle { fill: var(--coral); }
-.welcome-card-wrap {
-  position: relative;
-  isolation: isolate;
-  padding-bottom: 0.5rem;
-}
-.welcome-card-wrap::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0.375rem 0.25rem 0;
-  border: 1.5px solid color-mix(in srgb, var(--accent) 32%, var(--ink-border));
-  border-radius: 1.625rem;
-  background: color-mix(in srgb, var(--accent) 22%, var(--card));
-  transform: rotate(-2deg);
-}
 .welcome-intro {
   display: grid;
   gap: 0.625rem;
@@ -1743,19 +1696,6 @@ html.dark {
   border-radius: 1.625rem;
   background: var(--card);
   box-shadow: var(--tactile-shadow);
-}
-.welcome-kicker {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.25rem 0.6875rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 14%, var(--card));
-  color: var(--foreground);
-  font-size: 0.75rem;
-  font-weight: 700;
 }
 .welcome-intro h1 {
   max-width: 16ch;
@@ -1808,11 +1748,11 @@ html.dark {
 }
 .landing-option[aria-pressed="true"] {
   border-color: var(--sage);
-  background: color-mix(in srgb, var(--sage) 13%, var(--card));
+  background-color: color-mix(in srgb, var(--sage) 13%, var(--card));
 }
 .landing-option[data-option="love"][aria-pressed="true"] {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 13%, var(--card));
+  background-color: color-mix(in srgb, var(--accent) 13%, var(--card));
 }
 .landing-option-icon, .landing-option-state {
   display: grid;
@@ -1823,11 +1763,8 @@ html.dark {
   color: var(--sage);
 }
 .landing-option-icon {
-  background: color-mix(in srgb, var(--sage) 14%, var(--card));
-}
-.landing-option[data-option="love"] .landing-option-icon {
-  background: color-mix(in srgb, var(--accent) 14%, var(--card));
-  color: var(--accent);
+  background: var(--muted);
+  color: var(--foreground);
 }
 .landing-option[aria-pressed="true"] .landing-option-icon {
   background: var(--sage);
@@ -1846,23 +1783,13 @@ html.dark {
   border-radius: 50%;
   content: "";
 }
-.landing-returning-toggle {
-  min-height: 3rem;
-  justify-self: stretch;
-  padding-inline: 1rem;
-  border: 1.5px solid var(--border);
-  border-radius: 1.125rem;
-  background: var(--muted);
-  color: var(--foreground);
-  font-size: 0.875rem;
-  font-weight: 650;
-}
-.welcome-sign-in { scroll-margin-block-end: 0.5rem; }
 .welcome-sign-in > button { min-height: 3.5rem; border-radius: var(--control-radius); }
-.welcome-actions :is(button, .welcome-sign-in):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.welcome-actions button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-sign-in { animation: fade-up 220ms var(--app-ease) both; }
+}
 @media (hover: hover) and (pointer: fine) {
-  .landing-option[aria-pressed="false"]:hover { background: var(--muted); }
-  .landing-returning-toggle:hover { color: var(--foreground); }
+  .landing-option[aria-pressed="false"]:hover { background-color: var(--muted); }
 }
 @media (min-width: 840px) {
   .welcome-screen {
@@ -1931,7 +1858,7 @@ html.dark {
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
-.shared-voice-footer { flex: none; padding: 0.75rem var(--thread-gutter) max(0.75rem, env(safe-area-inset-bottom)); }
+.shared-voice-footer { flex: none; padding: 0.75rem var(--thread-gutter) max(0.75rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); }
 .shared-voice-footer p { margin-bottom: 0.5rem; color: var(--muted-foreground); font-size: 0.875rem; }
 .shared-voice-footer button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
@@ -2159,8 +2086,6 @@ html.dark {
   margin-inline: -1rem;
   padding: 1.125rem 1.25rem max(1.125rem, env(safe-area-inset-bottom));
   border-radius: 0;
-  background: var(--card);
-  box-shadow: none;
   border-top: 1px solid var(--app-line);
 }
 .permission-primer-primary {
@@ -2274,12 +2199,9 @@ html.dark {
   margin-inline-start: auto;
   flex: none;
   border-radius: 9999px;
-  border: 1px solid var(--glass-rim);
   background:
     linear-gradient(180deg, var(--glass-sheen) 0%, transparent 65%),
     var(--glass-bg);
-  backdrop-filter: var(--glass-filter);
-  -webkit-backdrop-filter: var(--glass-filter);
   color: var(--foreground);
   box-shadow:
     0 8px 20px -6px color-mix(in srgb, var(--foreground) 16%, transparent),
@@ -2289,7 +2211,7 @@ html.dark {
 .profile-settings-button:active {
   transform: scale(0.95);
 }
-.profile-settings-button:hover { color: var(--accent); background: var(--muted); }
+.profile-settings-button:hover { color: var(--accent); }
 .profile-card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .profile-edit-action, .profile-preview-action {
   display: inline-flex;
@@ -2606,9 +2528,7 @@ html.dark {
   padding: 0.6875rem 0.875rem;
   border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--glass-rim-subtle));
   border-radius: 1.25rem;
-  background:
-    linear-gradient(180deg, var(--glass-sheen) 0%, transparent 72%),
-    color-mix(in srgb, var(--accent) 10%, var(--glass-bg));
+  background: color-mix(in srgb, var(--accent) 10%, var(--glass-bg-strong));
   box-shadow:
     0 6px 20px -8px color-mix(in srgb, var(--foreground) 14%, transparent),
     var(--glass-specular-top);
@@ -2741,18 +2661,204 @@ html.dark {
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .app-nav,
+/* A fixed light source gives every surface a consistent direction of reflection. */
+:root {
+  --glass-stroke: linear-gradient(125deg, var(--glass-sheen), transparent 42%, var(--glass-rim) 70%, var(--glass-sheen));
+  --glass-reflection: radial-gradient(ellipse at 14% 0%, var(--glass-sheen), transparent 64%);
+  --glass-glint: linear-gradient(155deg, light-dark(rgb(255 255 255 / 38%), rgb(255 255 255 / 8%)), transparent 43%);
+  --glass-control-glint: linear-gradient(155deg, rgb(255 255 255 / 13%), transparent 54%);
+  --glass-filter: blur(16px) saturate(120%);
+}
+
+/* Content and controls catch light without needing their own backdrop layer. */
+.editorial-panel,
+.onboarding-panel,
+.welcome-intro,
+.landing-option,
+.match-card,
+.message-list-row,
+.conversation-intro,
+.shared-voice-question,
+.app-main :is(.settings-disclosure, .profile-filters),
+.permission-primer-toast,
+.video-slot-card,
+.profile-featured-answer,
+.voice-intro-player {
+  background-image: var(--glass-glint);
+  box-shadow: var(--glass-specular-top), var(--glass-specular-bottom);
+}
+
+.app-nav-item[aria-current="page"],
+.google-sign-in-surface,
+.discover-reply,
+.discover-refresh,
+.match-card-action,
+.antidote-select-trigger,
+.antidote-switch,
+.antidote-switch-thumb,
+.app-main .personal-action,
+.app-main .personal-segments,
+.personal-segment[aria-pressed="true"],
+.theme-choice,
+.conversation-header-action,
+.conversation-input,
+.conversation-reply-draft,
+.conversation-gif-button,
+.conversation-send,
+.conversation-bubble,
+.drawer-option,
+.voice-intro-play-btn,
+.video-slot-btn,
+.profile-edit-action,
+.profile-preview-action,
+.priority-primary,
+.priority-secondary,
+.priority-stepper button,
+.permission-primer-primary,
+.app-onboarding .onboarding-panel input,
+.profile-editor :is(input, textarea) {
+  background-image: var(--glass-control-glint);
+  box-shadow: var(--glass-specular-top), var(--glass-specular-bottom);
+}
+
+.welcome-intro,
+.match-card,
+.landing-option {
+  background-color: var(--glass-bg-strong);
+  border-color: var(--glass-rim);
+}
+
+.welcome-intro,
+.match-card {
+  box-shadow: var(--glass-specular-top), var(--glass-specular-bottom), var(--glass-shadow);
+}
+
+.welcome-intro,
+.landing-option {
+  background-image: var(--glass-reflection);
+}
+
+.app-nav-item[aria-current="page"] {
+  background-color: var(--glass-pill-active);
+  box-shadow: var(--glass-specular-top), var(--glass-specular-bottom), 0 3px 10px rgb(29 25 22 / 12%);
+}
+
+/* The floating chrome can sample what's behind it. The rim draws over the blurred backdrop. */
+.update-notice,
+.app-nav,
+.discover-filters-button,
+.match-deck-nav button,
+.match-deck-counter,
+.editorial-dock,
+.theme-toggle-button,
+.profile-settings-button,
+.antidote-select-menu,
+.liquid-sheet,
+.conversation-header,
+.conversation-composer,
+.permission-primer-dock {
+  --glass-fill: var(--glass-bg);
+  background:
+    var(--glass-reflection),
+    var(--glass-fill);
+  border-color: var(--glass-rim);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-specular-top), var(--glass-specular-bottom), 0 5px 16px -8px color-mix(in srgb, var(--foreground) 28%, transparent);
+}
+
+.update-notice,
+.app-nav,
+.discover-filters-button,
+.match-deck-nav button,
+.match-deck-counter,
+.editorial-dock,
+.theme-toggle-button,
+.profile-settings-button,
+.antidote-select-menu,
+.liquid-sheet {
+  border-width: 1px;
+  border-style: solid;
+}
+
+.update-notice,
+.editorial-dock,
+.antidote-select-menu,
+.liquid-sheet,
+.conversation-header,
+.conversation-composer,
+.permission-primer-dock {
+  --glass-fill: var(--glass-bg-strong);
+}
+
+.app-nav,
+.antidote-select-menu,
+.liquid-sheet {
+  box-shadow: var(--glass-specular-top), var(--glass-specular-bottom), var(--glass-shadow);
+}
+
+.app-nav {
+  --glass-filter: blur(18px) saturate(130%);
+}
+
+.app-nav::before {
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background: var(--glass-stroke);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  content: "";
+}
+
+.profile-settings-button:hover,
+.discover-filters-button[aria-expanded="true"] {
+  --glass-fill: color-mix(in srgb, var(--accent) 13%, var(--glass-bg-strong));
+}
+
+.liquid-sheet {
+  border-radius: 1.75rem 1.75rem 0 0;
+  padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root,
+  html.light,
+  html.dark {
+    --glass-glint: none;
+    --glass-control-glint: none;
+    --glass-reflection: none;
+    --glass-stroke: none;
+    --glass-bg-strong: var(--card);
+    --glass-bg: var(--card);
+    --glass-pill-active: var(--muted);
+    --glass-specular-top: inset 0 0 0 transparent;
+    --glass-specular-bottom: inset 0 0 0 transparent;
+    --glass-rim: var(--ink-border);
+  }
+
   .update-notice,
+  .app-nav,
   .discover-filters-button,
   .match-deck-nav button,
   .match-deck-counter,
   .editorial-dock,
   .theme-toggle-button,
-  .profile-settings-button {
-    backdrop-filter: none;
+  .profile-settings-button,
+  .antidote-select-menu,
+  .liquid-sheet,
+  .conversation-header,
+  .conversation-composer,
+  .permission-primer-dock {
+    --glass-fill: var(--card);
     -webkit-backdrop-filter: none;
-    background: var(--card);
-    border-color: var(--ink-border);
+    backdrop-filter: none;
+  }
+
+  .app-nav-item[aria-current="page"] {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
   }
 }
