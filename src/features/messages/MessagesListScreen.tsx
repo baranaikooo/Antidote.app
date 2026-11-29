@@ -42,10 +42,15 @@ export function MessagesList({
   ];
 
   return (
-    <div className="personal-screen">
+    <div className="personal-screen messages-screen">
       <header className="personal-header">
         <AntidoteLogo markClassName="h-6" />
-        <h1 className="personal-title mt-3">Správy</h1>
+        <div className="messages-title-row">
+          <h1 className="personal-title">Správy</h1>
+          <button type="button" onClick={onFindNew} className="personal-action">
+            Nájsť spojenie
+          </button>
+        </div>
       </header>
 
       {failed && (
@@ -142,9 +147,6 @@ export function MessagesList({
         </div>
       )}
 
-      <button onClick={onFindNew} className="personal-action mt-4 w-full justify-center">
-        Nájsť spojenie
-      </button>
     </div>
   );
 }

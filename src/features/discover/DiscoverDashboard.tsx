@@ -91,28 +91,32 @@ export function MatchCard({
 
   return (
     <article ref={card} className="match-card">
-      <MatchCardIdentity
-        name={match.name}
-        age={match.age}
-        city={match.city}
-        distanceKm={hideIdentityDistance ? undefined : match.distanceKm}
-        orbSeed={match.id}
-      />
-      <ProfileCardDetails
-        answer={match.shared_reflection}
-        prompt={match.featured_prompt}
-        interests={match.interests}
-      />
-      {(reason || priorityLabel) && (
-        <p className="match-card-reason">
-          <Compass className="size-4" aria-hidden="true" />
-          <span>{reason ?? `Najvyššia priorita: ${priorityLabel}`}</span>
-        </p>
-      )}
-      <button type="button" onClick={onSelect} disabled={busy} className="match-card-action">
-        {busy ? "Otváram rozhovor…" : "Otvoriť spoločnú otázku"}
-        <MessageCircle className="size-5 shrink-0" aria-hidden="true" />
-      </button>
+      <div className="match-card-person">
+        <MatchCardIdentity
+          name={match.name}
+          age={match.age}
+          city={match.city}
+          distanceKm={hideIdentityDistance ? undefined : match.distanceKm}
+          orbSeed={match.id}
+        />
+        {(reason || priorityLabel) && (
+          <p className="match-card-reason">
+            <Compass className="size-4" aria-hidden="true" />
+            <span>{reason ?? `Najvyššia priorita: ${priorityLabel}`}</span>
+          </p>
+        )}
+      </div>
+      <div className="match-card-content">
+        <ProfileCardDetails
+          answer={match.shared_reflection}
+          prompt={match.featured_prompt}
+          interests={match.interests}
+        />
+        <button type="button" onClick={onSelect} disabled={busy} className="match-card-action">
+          {busy ? "Otváram rozhovor…" : "Otvoriť spoločnú otázku"}
+          <MessageCircle className="size-5 shrink-0" aria-hidden="true" />
+        </button>
+      </div>
     </article>
   );
 }
@@ -384,29 +388,6 @@ export function Dashboard({
             setSwipeOffset(0);
           }}
         >
-          <div
-            style={{
-              transform: swipeOffset
-                ? `translate3d(${swipeOffset}px, 0, 0) rotate(${(swipeOffset * 0.025).toFixed(2)}deg)`
-                : undefined,
-              transition: swipeOffset ? "none" : "transform 220ms var(--app-ease)",
-            }}
-          >
-            <MatchCard
-              key={activeMatch.id}
-              match={activeMatch}
-              myPriority={profile.topPriority}
-              radiusKm={profile.radiusKm}
-              position={loading || failed ? undefined : activeIndex + 1}
-              busy={openingMatch}
-              onSelect={() => onSelectMatch(activeMatch)}
-            />
-          </div>
-          {openError && (
-            <p role="alert" className="mt-2 text-destructive">
-              Rozhovor sa nepodarilo otvoriť. Skús to znova.
-            </p>
-          )}
           {availableMatches.length > 1 && (
             <div className="match-deck-nav" role="group" aria-label="Výber profilu">
               <button
@@ -431,6 +412,29 @@ export function Dashboard({
                 <ChevronRight aria-hidden="true" className="size-5" />
               </button>
             </div>
+          )}
+          <div
+            style={{
+              transform: swipeOffset
+                ? `translate3d(${swipeOffset}px, 0, 0) rotate(${(swipeOffset * 0.025).toFixed(2)}deg)`
+                : undefined,
+              transition: swipeOffset ? "none" : "transform 220ms var(--app-ease)",
+            }}
+          >
+            <MatchCard
+              key={activeMatch.id}
+              match={activeMatch}
+              myPriority={profile.topPriority}
+              radiusKm={profile.radiusKm}
+              position={loading || failed ? undefined : activeIndex + 1}
+              busy={openingMatch}
+              onSelect={() => onSelectMatch(activeMatch)}
+            />
+          </div>
+          {openError && (
+            <p role="alert" className="mt-2 text-destructive">
+              Rozhovor sa nepodarilo otvoriť. Skús to znova.
+            </p>
           )}
           <p className="sr-only" role="status">
             Profil {activeIndex + 1} z {availableMatches.length}, {activeMatch.name}
