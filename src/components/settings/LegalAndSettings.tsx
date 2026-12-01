@@ -1,20 +1,25 @@
 import { ArrowLeft } from "lucide-react";
+import type { ReactNode } from "react";
 import type { LegalSection } from "./legal-content";
 
 export function LegalPage({
   title,
   onBack,
   body,
+  backLabel = "Nastavenia",
+  footer,
 }: {
   title: string;
   onBack: () => void;
   body: LegalSection[];
+  backLabel?: string;
+  footer?: ReactNode;
 }) {
   return (
     <div className="personal-screen">
       <header className="personal-header">
         <button onClick={onBack} className="personal-action mb-2 inline-flex items-center gap-2">
-          <ArrowLeft className="size-4" aria-hidden="true" /> Nastavenia
+          <ArrowLeft className="size-4" aria-hidden="true" /> {backLabel}
         </button>
         <h1 className="personal-title">{title}</h1>
         <p className="personal-intro">Posledná aktualizácia: jún 2026</p>
@@ -47,10 +52,12 @@ export function LegalPage({
         ))}
       </div>
 
-      <p className="mt-6 text-center text-xs text-muted-foreground">
-        Toto je informatívne zhrnutie pravidiel. V prípade nejasností nás kontaktuj cez sekciu{" "}
-        <span className="text-foreground">Kontakt</span>.
-      </p>
+      {footer ?? (
+        <p className="mt-6 text-center text-xs text-muted-foreground">
+          Toto je informatívne zhrnutie pravidiel. V prípade nejasností nás kontaktuj cez sekciu{" "}
+          <span className="text-foreground">Kontakt</span>.
+        </p>
+      )}
     </div>
   );
 }

@@ -1,22 +1,7 @@
-import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
+import { AppChrome } from "./app-chrome";
 import { supabase } from "./supabase";
-
-const AppChrome = registerPlugin<{
-  hasFirebaseMessaging(): Promise<{
-    available: boolean;
-    supportsChannels: boolean;
-    supportsPrivatePreview?: boolean;
-  }>;
-  addListener(
-    event: "startupNotificationGrant",
-    listener: () => void,
-  ): Promise<PluginListenerHandle>;
-  readStartupNotificationGrant(): Promise<{ pending: boolean }>;
-  consumeStartupNotificationGrant(): Promise<void>;
-  prepareNotificationPreview(options: { userId: string }): Promise<{ audience: string }>;
-  clearNotificationPreview(): Promise<void>;
-}>("AppChrome");
 const choiceKey = (userId: string) => `antidote:voice-alerts:${userId}`;
 const primerChoiceKey = "antidote:primer:notifications";
 const primerPendingGrantKey = "antidote:primer:notifications:pending";

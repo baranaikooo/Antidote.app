@@ -1,10 +1,7 @@
-import { Capacitor, registerPlugin, SystemBars, SystemBarType } from "@capacitor/core";
+import { Capacitor, SystemBars, SystemBarType } from "@capacitor/core";
 import { useEffect, useState } from "react";
+import { AppChrome } from "@/lib/app-chrome";
 import type { ThemeMode } from "@/lib/resonance";
-
-const AppChrome = registerPlugin<{ setTheme(options: { dark: boolean }): Promise<void> }>(
-  "AppChrome",
-);
 
 export function useTheme(): [ThemeMode, (m: ThemeMode) => void] {
   const [mode, setMode] = useState<ThemeMode>(() => {
