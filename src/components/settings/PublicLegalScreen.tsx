@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTheme } from "@/hooks/use-theme";
 import { LegalPage } from "./LegalAndSettings";
 import type { LegalSection } from "./legal-content";
@@ -17,14 +17,18 @@ export function PublicLegalScreen({
 }) {
   useTheme();
   const navigate = useNavigate();
+  const scrollRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "auto" });
+    scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
   }, [title]);
 
   return (
-    <div className="app-main min-h-screen">
-      <main className="app-main-viewport mx-auto pt-safe md:!pt-10">
+    <div className="app-shell app-main relative h-[100dvh] w-full overflow-hidden">
+      <main
+        ref={scrollRef}
+        className="app-main-viewport mx-auto h-full max-w-2xl overflow-y-auto overscroll-contain px-5 pt-safe md:!pt-10"
+      >
         <LegalPage
           title={title}
           body={body}
