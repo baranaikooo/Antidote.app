@@ -70,7 +70,7 @@ import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { shouldShowMessageAlert } from "@/lib/message-notifications";
 import { getVideoBlob, clearVideoBlobs } from "@/lib/indexeddb";
-import { clearVoiceDrafts, readVoiceDraft } from "@/lib/voice-drafts";
+import { clearVoiceDrafts } from "@/lib/voice-drafts";
 import {
   acceptNotificationPrimer,
   clearDeliveredVoiceAlerts,
@@ -1047,16 +1047,10 @@ function AntidoteApp() {
             ? inbox.conversations.find(
                 (conversation) =>
                   conversation.id === resume.matchId &&
-                  conversation.status === "active" &&
+                  conversation.hasVoiceDraft &&
                   partners.some((partner) => partner.id === conversation.matchId),
               )
             : undefined;
-        const hasDraft = draftConversation
-          ? await Promise.all([
-              readVoiceDraft([account, draftConversation.id, "answer"]),
-              readVoiceDraft([account, draftConversation.id, "message"]),
-            ]).then((drafts) => drafts.some(Boolean), () => false)
-          : false;
         if (!active || current !== request || openingRef.current) return;
         if (resume?.userId === account) resumeVoiceThread.current = null;
         setExcluded(inbox.excluded);
@@ -1069,7 +1063,7 @@ function AntidoteApp() {
           }));
         });
         setInboxFailed(false);
-        if (hasDraft && draftConversation) {
+        if (draftConversation) {
           setActiveConversationId(draftConversation.id);
           setScreen((current) => current === "messages" ? "thread" : current);
         }

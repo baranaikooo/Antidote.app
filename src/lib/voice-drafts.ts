@@ -43,6 +43,13 @@ export function readVoiceDraft(key: DraftKey): Promise<VoiceDraft | undefined> {
   return accessDrafts("readonly", (store) => store.get(key));
 }
 
+export async function listVoiceDraftKeys(userId: string): Promise<DraftKey[]> {
+  const keys = await accessDrafts("readonly", (store) =>
+    store.getAllKeys(IDBKeyRange.bound([userId], [userId, []])),
+  );
+  return keys as DraftKey[];
+}
+
 export function saveVoiceDraft(key: DraftKey, draft: VoiceDraft) {
   return accessDrafts("readwrite", (store) => store.put(draft, key));
 }

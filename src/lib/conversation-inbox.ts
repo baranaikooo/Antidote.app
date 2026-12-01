@@ -1,5 +1,6 @@
 import type { Conversation } from "./resonance";
 import { supabase } from "./supabase";
+import { listVoiceDraftKeys } from "./voice-drafts";
 
 export type InboxMessage = {
   id: string;
@@ -12,6 +13,7 @@ export type InboxMessage = {
 type QuestionStage = "your_turn" | "waiting" | "ready";
 
 export type InboxConversation = Conversation & {
+  hasVoiceDraft?: boolean;
   preview?: InboxMessage;
   questionStage?: QuestionStage;
 };
@@ -32,22 +34,35 @@ type InboxRow = {
 };
 
 export async function fetchConversationInbox(userId: string) {
-  const result = await supabase.rpc("get_conversation_inbox_with_question_stage");
+  const [result, draftKeys] = await Promise.all([
+    supabase.rpc("get_conversation_inbox_with_question_stage"),
+    listVoiceDraftKeys(userId).catch(() => []),
+  ]);
   const { data, error } =
     result.error?.code === "PGRST202" ? await supabase.rpc("get_conversation_inbox") : result;
   if (error) throw error;
   const rows = (data ?? []) as InboxRow[];
   const conversations: InboxConversation[] = [];
   const excluded = new Set<string>();
+  const answerDrafts = new Set(draftKeys.filter((key) => key[2] === "answer").map((key) => key[1]));
+  const messageDrafts = new Set(
+    draftKeys.filter((key) => key[2] === "message").map((key) => key[1]),
+  );
   for (const row of rows) {
+    const hasAnswerDraft = answerDrafts.delete(row.match_id);
     if (row.status === "deleted") {
       excluded.add(row.partner_id);
     } else {
       conversations.push({
         id: row.match_id,
         matchId: row.partner_id,
+        status: "active",
         messages: [],
         unread: row.unread,
+        hasVoiceDraft:
+          messageDrafts.has(row.match_id) ||
+          (hasAnswerDraft &&
+            (row.question_stage === "your_turn" || (!row.question_stage && !row.message_id))),
         questionStage: row.question_stage ?? undefined,
         createdAt: Date.parse(row.created_at),
         preview:
@@ -60,6 +75,31 @@ export async function fetchConversationInbox(userId: string) {
                 ts: Date.parse(row.message_at),
               }
             : undefined,
+      });
+    }
+  }
+
+  // Unsent first answers are local to this device and must not put a row in the other inbox.
+  if (answerDrafts.size) {
+    const { data: matches, error } = await supabase
+      .from("matches")
+      .select("id, user_p, user_q, created_at")
+      .in("id", [...answerDrafts])
+      .eq("status", "active");
+    if (error) throw error;
+    for (const match of matches ?? []) {
+      const partner =
+        match.user_p === userId ? match.user_q : match.user_q === userId ? match.user_p : null;
+      if (!partner) continue;
+      conversations.push({
+        id: match.id,
+        matchId: partner,
+        status: "active",
+        messages: [],
+        unread: false,
+        createdAt: Date.parse(match.created_at),
+        questionStage: "your_turn",
+        hasVoiceDraft: true,
       });
     }
   }
