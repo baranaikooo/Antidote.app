@@ -48,6 +48,8 @@ jobs:
         run: |
           deno test --node-modules-dir=none --no-lock supabase/functions/send-voice-reply/notification-copy_test.ts
           deno check --node-modules-dir=none --no-lock supabase/functions/send-voice-reply/index.ts
+          deno check --node-modules-dir=none --no-lock supabase/functions/verify-liveness/index.ts
+          deno check --node-modules-dir=none --no-lock supabase/functions/submit-psychometrics/index.ts
       - name: Assemble Android app
         run: |
           npm exec -- cap sync android

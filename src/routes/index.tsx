@@ -303,11 +303,6 @@ function AntidoteApp() {
     () => readOnboardingDraft<Answers>("reson:onboarding_answers") ?? {},
   );
 
-  const [livenessVideoUrl, setLivenessVideoUrl] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    return localStorage.getItem("reson:onboarding_livenessVideoUrl");
-  });
-
   const [profile, setProfile] = useState<UserProfile | null>(() =>
     readOnboardingDraft<UserProfile>("reson:onboarding_profile_draft"),
   );
@@ -386,16 +381,6 @@ function AntidoteApp() {
       localStorage.setItem("reson:onboarding_answers", JSON.stringify(answers));
     }
   }, [answers]);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      if (livenessVideoUrl) {
-        localStorage.setItem("reson:onboarding_livenessVideoUrl", livenessVideoUrl);
-      } else {
-        localStorage.removeItem("reson:onboarding_livenessVideoUrl");
-      }
-    }
-  }, [livenessVideoUrl]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -1418,7 +1403,6 @@ function AntidoteApp() {
                     }
                   }
                   haptic("success");
-                  setLivenessVideoUrl(capture.videoUrl);
                   setScreen("profile");
                 } finally {
                   setVerifyingLiveness(false);

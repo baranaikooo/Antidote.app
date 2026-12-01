@@ -17,8 +17,13 @@ const sanitize = (val: string) => {
   return (val || "").trim().replace(/[^\x20-\x7E]/g, "");
 };
 
-const supabaseUrl = sanitize(import.meta.env.VITE_SUPABASE_URL as string);
-const supabaseAnonKey = sanitize(import.meta.env.VITE_SUPABASE_ANON_KEY as string);
+const isTestEnv = Boolean(import.meta.env.VITEST || import.meta.env.MODE === "test");
+const fallbackTestUrl = isTestEnv ? "https://test-placeholder.supabase.co" : "";
+const fallbackTestKey = isTestEnv ? "test-placeholder-anon-key" : "";
+const supabaseUrl = sanitize((import.meta.env.VITE_SUPABASE_URL as string) || fallbackTestUrl);
+const supabaseAnonKey = sanitize(
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string) || fallbackTestKey,
+);
 
 const isNative = typeof window !== "undefined" && Capacitor.isNativePlatform();
 
@@ -152,7 +157,13 @@ export async function uploadSnippetVideo(
   }
 
   const baseMime = (blob.type || "video/webm").split(";")[0].trim() || "video/webm";
-  const ext = baseMime.includes("webm") ? "webm" : baseMime.includes("quicktime") ? "mov" : "mp4";
+  const ext = baseMime.includes("webm")
+    ? "webm"
+    : baseMime.includes("quicktime")
+      ? "mov"
+      : baseMime.includes("matroska")
+        ? "mkv"
+        : "mp4";
   const fileName = `${userId}/snippet_${slotIndex}_${Date.now()}.${ext}`;
 
   const { data, error } = await supabase.storage.from("media-snippets").upload(fileName, blob, {
@@ -302,7 +313,13 @@ export async function recordLivenessVerified(
     }
 
     const baseMime = (proof.blob.type || "video/webm").split(";")[0].trim() || "video/webm";
-    const ext = baseMime.includes("mp4") ? "mp4" : baseMime.includes("quicktime") ? "mov" : "webm";
+    const ext = baseMime.includes("mp4")
+      ? "mp4"
+      : baseMime.includes("quicktime")
+        ? "mov"
+        : baseMime.includes("matroska")
+          ? "mkv"
+          : "webm";
     const storagePath = `${userId}/liveness_${Date.now()}_${crypto.randomUUID().toLowerCase()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage

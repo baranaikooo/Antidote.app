@@ -145,6 +145,13 @@ export function LivenessStep({
   }, []);
 
   useEffect(() => {
+    const url = recordedCapture?.videoUrl;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [recordedCapture?.videoUrl]);
+
+  useEffect(() => {
     const el = videoRef.current;
     if (!el || !stream || phase === "ready") return;
     attachStreamToVideo(el, stream);

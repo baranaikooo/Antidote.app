@@ -1,6 +1,5 @@
 import { ArrowDown, ArrowUp, Camera, Film, Upload, X } from "lucide-react";
-
-export const PROFILE_SLOTS = [0, 1, 2, 3];
+import { PROFILE_SLOTS } from "@/lib/profile-customization";
 
 export function SnippetRows({
   snippets,

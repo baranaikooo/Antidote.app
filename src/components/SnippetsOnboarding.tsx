@@ -1,7 +1,8 @@
 import { DisclosureSummary } from "@/components/ui/disclosure-summary";
 import React, { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
-import { PROFILE_SLOTS, SnippetRows } from "@/components/SnippetRows";
+import { SnippetRows } from "@/components/SnippetRows";
+import { PROFILE_SLOTS } from "@/lib/profile-customization";
 import { VideoRecorderModal } from "@/components/VideoRecorderModal";
 import { useHaptic } from "@/hooks/use-haptics";
 import { saveVideoBlob, getVideoBlob, clearVideoBlobs } from "@/lib/indexeddb";

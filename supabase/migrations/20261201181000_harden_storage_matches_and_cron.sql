@@ -19,7 +19,7 @@ using (
 update storage.buckets
 set
   file_size_limit = 52428800,
-  allowed_mime_types = array['video/webm', 'video/mp4', 'video/quicktime']
+  allowed_mime_types = array['video/webm', 'video/mp4', 'video/quicktime', 'video/x-matroska']
 where id = 'media-snippets';
 
 update storage.buckets
@@ -65,7 +65,7 @@ begin
     raise exception 'Target profile unavailable' using errcode = '42501';
   end if;
 
-  if not (
+  if not coalesce((
     p.age between greatest(18, v.age / 2 + 7) and (v.age::bigint - 7) * 2
     and v.age between greatest(18, p.age / 2 + 7) and (p.age::bigint - 7) * 2
     and (v.orientation = 'bi' or (
@@ -78,7 +78,7 @@ begin
       and ((p.orientation = 'hetero' and p.gender <> v.gender)
         or (p.orientation = 'homo' and p.gender = v.gender))
     ))
-  ) then
+  ), false) then
     raise exception 'Incompatible match preferences' using errcode = '42501';
   end if;
 
@@ -178,7 +178,7 @@ begin
   where jobname = 'antidote-android-notification-retries';
 
   if retry_job_id is not null then
-    perform cron.alter_job(retry_job_id, schedule := '1 minute');
+    perform cron.alter_job(retry_job_id, schedule := '* * * * *');
   end if;
 
   select jobid into cleanup_job_id

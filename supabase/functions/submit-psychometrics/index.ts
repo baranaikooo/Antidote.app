@@ -1,5 +1,4 @@
-﻿import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.108.2";
+﻿import { createClient } from "npm:@supabase/supabase-js@2.108.2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -22,7 +21,7 @@ function unitFloat(value: unknown): number | null {
   return value;
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -82,10 +81,7 @@ serve(async (req) => {
         : 0;
     const hesitated = typeof body.hesitated === "boolean" ? body.hesitated : undefined;
 
-    if (
-      body.attachment_style !== undefined &&
-      attachmentStyle === null
-    ) {
+    if (body.attachment_style !== undefined && attachmentStyle === null) {
       return json({ error: "Invalid attachment style" }, 400);
     }
     if (body.top_priority !== undefined && topPriority === null) {

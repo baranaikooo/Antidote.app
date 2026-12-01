@@ -1,5 +1,4 @@
-﻿import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.108.2";
+﻿import { createClient } from "npm:@supabase/supabase-js@2.108.2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,7 +16,7 @@ function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: corsHeaders });
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -78,7 +77,7 @@ serve(async (req) => {
     if (
       !storagePath.startsWith(expectedPrefix) ||
       storagePath.includes("..") ||
-      !/^[a-f0-9-]+\/liveness_[0-9]+_[a-f0-9-]+\.(webm|mp4|mov)$/i.test(storagePath)
+      !/^[a-f0-9-]+\/liveness_[0-9]+_[a-f0-9-]+\.(webm|mp4|mov|mkv)$/i.test(storagePath)
     ) {
       return json({ error: "Missing or invalid liveness recording" }, 400);
     }
