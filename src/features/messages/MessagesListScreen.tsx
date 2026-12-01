@@ -38,8 +38,12 @@ export function MessagesList({
 }) {
   const orderedConversations = [
     ...conversations.filter((conversation) => conversation.hasVoiceDraft),
-    ...conversations.filter((conversation) => !conversation.hasVoiceDraft && conversation.questionStage === "your_turn"),
-    ...conversations.filter((conversation) => !conversation.hasVoiceDraft && conversation.questionStage !== "your_turn"),
+    ...conversations.filter(
+      (conversation) => !conversation.hasVoiceDraft && conversation.questionStage === "your_turn",
+    ),
+    ...conversations.filter(
+      (conversation) => !conversation.hasVoiceDraft && conversation.questionStage !== "your_turn",
+    ),
   ];
 
   return (
@@ -130,7 +134,9 @@ export function MessagesList({
                   </div>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {c.hasVoiceDraft ? (
-                      <span className="message-list-stage" data-stage="your_turn">Pokračovať v nahrávke</span>
+                      <span className="message-list-stage" data-stage="your_turn">
+                        Pokračovať v nahrávke
+                      </span>
                     ) : last ? (
                       <span className="block truncate">{inboxMessageLabel(last)}</span>
                     ) : (
@@ -149,7 +155,6 @@ export function MessagesList({
           })}
         </div>
       )}
-
     </div>
   );
 }

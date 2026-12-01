@@ -89,7 +89,9 @@ export function RecordButton({
                 onClick={togglePreview}
                 aria-label={previewPlaying ? "Pozastaviť ukážku" : "Prehrať ukážku"}
                 className={`grid size-11 shrink-0 place-items-center rounded-full transition-transform active:scale-95 cursor-pointer ${
-                  previewPlaying ? "bg-coral text-coral-foreground" : "bg-accent text-accent-foreground"
+                  previewPlaying
+                    ? "bg-coral text-coral-foreground"
+                    : "bg-accent text-accent-foreground"
                 }`}
               >
                 {previewPlaying ? (
@@ -181,10 +183,7 @@ export function RecordButton({
               />
             </div>
 
-            <div
-              className="flex h-11 items-center gap-1 rounded-2xl bg-muted px-3.5"
-              aria-hidden
-            >
+            <div className="flex h-11 items-center gap-1 rounded-2xl bg-muted px-3.5" aria-hidden>
               {Array.from({ length: 20 }).map((_, idx) => {
                 const centerWeight = 1 - Math.abs(9.5 - idx) / 11;
                 const barHeight = Math.min(

@@ -1,3 +1,5 @@
+export const PROFILE_SLOTS = [0, 1, 2, 3];
+
 export const REFLECTION_QUESTION =
   "Ktorú hodnotu si kedysi považoval/a za svoju a časom si zistil/a, že si ju len prevzal/a?";
 export const REFLECTION_MAX_LENGTH = 400;

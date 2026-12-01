@@ -148,9 +148,7 @@ export function SemanticMirror({ onDone }: SemanticMirrorProps) {
         onClick={handleNext}
         className="match-card-action mt-6 disabled:pointer-events-none disabled:border-transparent disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none cursor-pointer"
       >
-        <span>
-          {step === prompts.length - 1 ? "Pokračovať k prioritám" : "Ďalšia situácia"}
-        </span>
+        <span>{step === prompts.length - 1 ? "Pokračovať k prioritám" : "Ďalšia situácia"}</span>
         <ArrowRight className="size-5" />
       </button>
     </div>

@@ -73,13 +73,21 @@ export function SystemConfig({
 
   // Local personalization states
   const [hapticProfile, setHapticProfile] = useState<"STEALTH" | "TACTILE" | "MECHANICAL">(
-    user.haptic_profile || (localStorage.getItem("reson_haptic_profile") as any) || "TACTILE"
+    user.haptic_profile ||
+      (localStorage.getItem("reson_haptic_profile") as
+        "STEALTH" | "TACTILE" | "MECHANICAL" | null) ||
+      "TACTILE",
   );
   const [geoDensity, setGeoDensity] = useState<"ECO_5KM" | "BALANCED_2KM" | "HIGH_FREQ_500M">(
-    user.geo_density || (localStorage.getItem("reson_geo_density") as any) || "BALANCED_2KM"
+    user.geo_density ||
+      (localStorage.getItem("reson_geo_density") as
+        "ECO_5KM" | "BALANCED_2KM" | "HIGH_FREQ_500M" | null) ||
+      "BALANCED_2KM",
   );
   const [uiSpeed, setUiSpeed] = useState<"TYPEWRITER_ANIMATED" | "INSTANT_RAW">(
-    user.ui_speed || (localStorage.getItem("reson_ui_speed") as any) || "TYPEWRITER_ANIMATED"
+    user.ui_speed ||
+      (localStorage.getItem("reson_ui_speed") as "TYPEWRITER_ANIMATED" | "INSTANT_RAW" | null) ||
+      "TYPEWRITER_ANIMATED",
   );
 
   // Confirmation states to avoid native blocking alerts/confirms (which Capacitor can ignore)
@@ -145,10 +153,7 @@ export function SystemConfig({
     haptic("tap");
 
     if (user.id && user.id !== "00000000-0000-0000-0000-000000000001") {
-      const { error } = await supabase
-        .from("profiles")
-        .update({ ui_speed: val })
-        .eq("id", user.id);
+      const { error } = await supabase.from("profiles").update({ ui_speed: val }).eq("id", user.id);
       if (error) {
         console.error("[settings] failed to save UI speed in database:", error);
       }
@@ -160,7 +165,7 @@ export function SystemConfig({
   useEffect(() => {
     if (navigator.permissions && navigator.permissions.query) {
       navigator.permissions
-        .query({ name: "microphone" as any })
+        .query({ name: "microphone" as PermissionName })
         .then((result) => {
           setMicPermission(result.state);
           result.onchange = () => setMicPermission(result.state);
@@ -168,7 +173,7 @@ export function SystemConfig({
         .catch(() => {});
 
       navigator.permissions
-        .query({ name: "camera" as any })
+        .query({ name: "camera" as PermissionName })
         .then((result) => {
           setCamPermission(result.state);
           result.onchange = () => setCamPermission(result.state);
@@ -177,7 +182,7 @@ export function SystemConfig({
     }
   }, []);
 
-  function saveFilterChange(key: string, value: any) {
+  function saveFilterChange<K extends keyof UserProfile>(key: K, value: UserProfile[K]) {
     onUpdateUser((prev) => {
       if (!prev) return null;
       return {
@@ -244,9 +249,7 @@ export function SystemConfig({
     onUpdateUser((prev) => (prev ? { ...prev, status: nextState ? "FROZEN" : "ACTIVE" } : null));
 
     setFreezeMessage(
-      nextState
-        ? "Tvoj profil je dočasne skrytý."
-        : "Ostatní už znova vidia tvoj profil."
+      nextState ? "Tvoj profil je dočasne skrytý." : "Ostatní už znova vidia tvoj profil.",
     );
     setTimeout(() => {
       setFreezeMessage(null);
@@ -272,11 +275,15 @@ export function SystemConfig({
   async function executeDataWipe() {
     if (user.id && user.id !== "00000000-0000-0000-0000-000000000001") {
       try {
-        await removeOwnChatAttachments(user.id, "chat-images");
-        await removeOwnChatAttachments(user.id, QUESTION_VOICE_BUCKET);
+        await Promise.all([
+          removeOwnChatAttachments(user.id, "chat-images"),
+          removeOwnChatAttachments(user.id, QUESTION_VOICE_BUCKET),
+          removeOwnChatAttachments(user.id, "media-snippets"),
+          removeOwnChatAttachments(user.id, "voice-intros"),
+        ]);
       } catch (error) {
-        console.error("[settings] failed to delete chat attachments:", error);
-        setFreezeMessage("Prílohy z rozhovorov sa nepodarilo zmazať. Skús to znova.");
+        console.error("[settings] failed to delete user storage files:", error);
+        setFreezeMessage("Prílohy z účtu sa nepodarilo zmazať. Skús to znova.");
         setShowWipeConfirm(false);
         return;
       }
@@ -284,7 +291,10 @@ export function SystemConfig({
 
       if (error) {
         console.error("[settings] failed to delete account from database:", error);
-        setFreezeMessage("Chyba: Nepodarilo sa zmazať účet z databázy. Detail: " + (error.message || JSON.stringify(error)));
+        setFreezeMessage(
+          "Chyba: Nepodarilo sa zmazať účet z databázy. Detail: " +
+            (error.message || JSON.stringify(error)),
+        );
         setShowWipeConfirm(false);
         return;
       }
@@ -296,30 +306,55 @@ export function SystemConfig({
   return (
     <div className="personal-screen">
       <header className="personal-header">
-        <button type="button" onClick={onBack} className="personal-action mb-3 inline-flex items-center gap-2">
-          <ArrowLeft className="size-4" aria-hidden="true" />Profil
+        <button
+          type="button"
+          onClick={onBack}
+          className="personal-action mb-3 inline-flex items-center gap-2"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Profil
         </button>
         <h1 className="personal-title">Nastavenia</h1>
       </header>
 
       <section className="personal-section settings-feature" aria-labelledby="preferences-title">
-        <h2 id="preferences-title" className="personal-heading mb-3">Prispôsobenie</h2>
+        <h2 id="preferences-title" className="personal-heading mb-3">
+          Prispôsobenie
+        </h2>
         <div className="personal-setting">
           <span className="font-medium">Vzhľad</span>
           <div className="theme-choices" role="group" aria-label="Vzhľad aplikácie">
-            {([
-              ["system", "Systém", Monitor],
-              ["light", "Svetlý", Sun],
-              ["dark", "Tmavý", Moon],
-            ] as const).map(([mode, label, Icon]) => (
-              <button key={mode} type="button" aria-pressed={theme === mode} onClick={() => { haptic("tap"); onTheme(mode); }} className="theme-choice">
+            {(
+              [
+                ["system", "Systém", Monitor],
+                ["light", "Svetlý", Sun],
+                ["dark", "Tmavý", Moon],
+              ] as const
+            ).map(([mode, label, Icon]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={theme === mode}
+                onClick={() => {
+                  haptic("tap");
+                  onTheme(mode);
+                }}
+                className="theme-choice"
+              >
                 <span className="theme-preview" data-mode={mode} aria-hidden="true">
-                  <span className="theme-preview-header"><span /></span>
+                  <span className="theme-preview-header">
+                    <span />
+                  </span>
                   <span className="theme-preview-message" />
                   <span className="theme-preview-message" />
-                  <span className="theme-preview-composer"><span /></span>
+                  <span className="theme-preview-composer">
+                    <span />
+                  </span>
                 </span>
-                <span className="theme-choice-label"><Icon className="size-4" aria-hidden="true" />{label}</span>
+                <span className="theme-choice-label">
+                  <Icon className="size-4" aria-hidden="true" />
+                  {label}
+                </span>
               </button>
             ))}
           </div>
@@ -327,10 +362,22 @@ export function SystemConfig({
         <div className="personal-setting">
           <span className="font-medium">Odozva na dotyk</span>
           <div className="personal-segments" role="group" aria-label="Haptická odozva">
-            {([
-              ["STEALTH", "Vypnutá"], ["TACTILE", "Vyvážená"], ["MECHANICAL", "Výrazná"],
-            ] as const).map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={hapticProfile === value} onClick={() => handleUpdateHapticProfile(value)} className="personal-segment">{label}</button>
+            {(
+              [
+                ["STEALTH", "Vypnutá"],
+                ["TACTILE", "Vyvážená"],
+                ["MECHANICAL", "Výrazná"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={hapticProfile === value}
+                onClick={() => handleUpdateHapticProfile(value)}
+                className="personal-segment"
+              >
+                {label}
+              </button>
             ))}
           </div>
         </div>
@@ -346,19 +393,31 @@ export function SystemConfig({
           </span>
         </DisclosureSummary>
         <div className="personal-row">
-          <span><Mic className="size-5" /> Mikrofón</span>
+          <span>
+            <Mic className="size-5" /> Mikrofón
+          </span>
           <span className="settings-status-pill" data-ok={micPermission === "granted"}>
             {micPermission === "granted" ? "Povolený" : "Nepovolený"}
           </span>
         </div>
         <div className="personal-row">
-          <span><Camera className="size-5" /> Kamera</span>
+          <span>
+            <Camera className="size-5" /> Kamera
+          </span>
           <span className="settings-status-pill" data-ok={camPermission === "granted"}>
             {camPermission === "granted" ? "Povolená" : "Nepovolená"}
           </span>
         </div>
-        <button type="button" onClick={handleRefreshCoordinates} disabled={isGpsLoading} className="personal-link">
-          <span><Compass className="size-5 shrink-0" />{isGpsLoading ? "Vyhľadávam polohu…" : "Aktualizovať polohu"}</span>
+        <button
+          type="button"
+          onClick={handleRefreshCoordinates}
+          disabled={isGpsLoading}
+          className="personal-link"
+        >
+          <span>
+            <Compass className="size-5 shrink-0" />
+            {isGpsLoading ? "Vyhľadávam polohu…" : "Aktualizovať polohu"}
+          </span>
           <span className="settings-status-pill" data-ok={Boolean(gpsCoords)}>
             {gpsCoords ? "Dostupná" : "Nezistená"}
           </span>
@@ -376,10 +435,26 @@ export function SystemConfig({
             <span className="summary-detail">Podmienky, súkromie a kontakt</span>
           </span>
         </DisclosureSummary>
-        {([
-          ["Podmienky používania", onOpenTerms], ["Ochrana súkromia", onOpenPrivacy], ["Lokálne úložisko", onOpenCookies], ["Kontakt", onOpenContact],
-        ] as const).map(([label, action]) => (
-          <button key={label} type="button" onClick={() => { haptic("tap"); action(); }} className="personal-link"><span>{label}</span><ChevronRight className="size-5" aria-hidden="true" /></button>
+        {(
+          [
+            ["Podmienky používania", onOpenTerms],
+            ["Ochrana súkromia", onOpenPrivacy],
+            ["Lokálne úložisko", onOpenCookies],
+            ["Kontakt", onOpenContact],
+          ] as const
+        ).map(([label, action]) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => {
+              haptic("tap");
+              action();
+            }}
+            className="personal-link"
+          >
+            <span>{label}</span>
+            <ChevronRight className="size-5" aria-hidden="true" />
+          </button>
         ))}
       </details>
 
@@ -387,19 +462,56 @@ export function SystemConfig({
         <DisclosureSummary className="personal-summary">
           <span>
             <span className="personal-heading">Účet</span>
-            <span className="summary-detail">{isFrozen ? "Profil je skrytý" : "Profil je viditeľný"}</span>
+            <span className="summary-detail">
+              {isFrozen ? "Profil je skrytý" : "Profil je viditeľný"}
+            </span>
           </span>
         </DisclosureSummary>
-        {freezeMessage && <p role="status" className="mb-3 text-foreground/75">{freezeMessage}</p>}
-        <button type="button" onClick={handleToggleFreeze} aria-pressed={isFrozen} className="personal-link">
-          <span><Snowflake className="size-5" aria-hidden="true" />Skryť profil</span>
+        {freezeMessage && (
+          <p role="status" className="mb-3 text-foreground/75">
+            {freezeMessage}
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={handleToggleFreeze}
+          aria-pressed={isFrozen}
+          className="personal-link"
+        >
+          <span>
+            <Snowflake className="size-5" aria-hidden="true" />
+            Skryť profil
+          </span>
           <span className="settings-status-pill" data-ok={isFrozen} aria-hidden="true">
             {isFrozen ? "Zapnuté" : "Vypnuté"}
           </span>
         </button>
-        <button type="button" onClick={() => { haptic("warning"); setShowLogoutConfirm(true); }} className="personal-link"><span><LogOut className="size-5" />Odhlásiť sa</span><ChevronRight className="size-5" /></button>
-        <button type="button" onClick={() => { haptic("destructive"); setShowWipeConfirm(true); }} className="settings-danger-row">
-          <span><Trash2 className="size-5" />Vymazať účet</span>
+        <button
+          type="button"
+          onClick={() => {
+            haptic("warning");
+            setShowLogoutConfirm(true);
+          }}
+          className="personal-link"
+        >
+          <span>
+            <LogOut className="size-5" />
+            Odhlásiť sa
+          </span>
+          <ChevronRight className="size-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            haptic("destructive");
+            setShowWipeConfirm(true);
+          }}
+          className="settings-danger-row"
+        >
+          <span>
+            <Trash2 className="size-5" />
+            Vymazať účet
+          </span>
           <ChevronRight className="size-5" />
         </button>
       </details>

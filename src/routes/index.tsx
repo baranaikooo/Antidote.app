@@ -1,5 +1,5 @@
 import { App as CapacitorApp } from "@capacitor/app";
-import { Capacitor, registerPlugin, SystemBars, SystemBarType } from "@capacitor/core";
+import { Capacitor } from "@capacitor/core";
 import { createFileRoute } from "@tanstack/react-router";
 import type { User as AuthUser } from "@supabase/supabase-js";
 import {
@@ -8,14 +8,6 @@ import {
 } from "@/lib/priority-distribution";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronRight,
-  Camera,
-  AudioLines,
-  MessagesSquare,
-  Home,
-  CircleUserRound,
-} from "lucide-react";
-import {
   orbSeedFor,
   toRankedMatch,
   type RecommendationRow,
@@ -23,8 +15,6 @@ import {
   type Answers,
   type FullAnswers,
   type UserProfile,
-  type Gender,
-  type Orientation,
   type RankedMatch,
   type Conversation,
   haversineKm,
@@ -33,13 +23,8 @@ import {
 import { Landing } from "@/features/onboarding/LandingScreen";
 import type { GoogleProfile } from "@/components/GoogleSignInButton";
 import { useHaptic } from "@/hooks/use-haptics";
-import {
-  attachStreamToVideo,
-  createMediaRecorder,
-  openCamera,
-  pickVideoMime,
-  stopStream,
-} from "@/lib/media";
+import { useTheme } from "@/hooks/use-theme";
+import { BottomNav } from "@/components/BottomNav";
 import {
   getCurrentUser,
   onAuthStateChange,
@@ -51,7 +36,6 @@ import {
   getOrCreateMatch,
 } from "@/lib/supabase";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BirthDateFields } from "@/components/BirthDateFields";
 import { readSituationScores } from "@/lib/situation-scores";
 import { useProfileCustomizationAutosave } from "@/hooks/use-profile-customization-autosave";
 import { fetchConversationPartners, type ConversationPartner } from "@/lib/conversations";
@@ -61,7 +45,7 @@ import {
   PRIVACY_BODY,
   COOKIES_BODY,
   CONTACT_BODY,
-} from "@/components/settings/LegalAndSettings";
+} from "@/components/settings/legal-content";
 import { AntidoteLogo } from "@/components/AntidoteLogo";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { PermissionPrimer, type PermissionPrimerKind } from "@/components/PermissionPrimer";
@@ -80,6 +64,13 @@ import {
   shouldPromptNotificationPrimer,
 } from "@/lib/android-voice-alerts";
 import { introductionFor, toConversationPartner } from "@/lib/match-intro";
+
+const LivenessStep = lazy(() =>
+  import("@/features/onboarding/LivenessStep").then((m) => ({ default: m.LivenessStep })),
+);
+const ProfileForm = lazy(() =>
+  import("@/features/onboarding/ProfileForm").then((m) => ({ default: m.ProfileForm })),
+);
 
 const SemanticMirror = lazy(() =>
   import("@/components/SemanticMirror").then((m) => ({ default: m.SemanticMirror })),
@@ -207,31 +198,6 @@ function AppSplash() {
   );
 }
 
-// Proactively triggers the browser's native mic permission prompt so the
-// microphone shows up in the site's permissions list long before the user
-// reaches the voice chamber. Safe to call multiple times — the result is
-// cached and tracks are torn down immediately so no recording happens.
-let micPrimed: Promise<void> | null = null;
-function primeMicPermission(): Promise<void> {
-  if (typeof window === "undefined") return Promise.resolve();
-  if (micPrimed) return micPrimed;
-  if (!navigator.mediaDevices?.getUserMedia) return Promise.resolve();
-  micPrimed = (async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // We only wanted the permission grant — release the mic right away.
-      stream.getTracks().forEach((t) => t.stop());
-      console.info("[voice] microphone permission granted (primed)");
-    } catch (err) {
-      const e = err as DOMException;
-      console.warn("[voice] mic prime skipped:", e?.name, e?.message);
-      // Reset so a later explicit start attempt can re-prompt the user.
-      micPrimed = null;
-    }
-  })();
-  return micPrimed;
-}
-
 // ============ Screens ============
 type Screen =
   | "landing"
@@ -274,47 +240,6 @@ const ONBOARDING_STEP_LABELS: Partial<Record<Screen, string>> = {
 
 function getOnboardingStage(screen: Screen) {
   return ONBOARDING_STAGES.findIndex(({ screens }) => screens.includes(screen));
-}
-
-type ThemeMode = "system" | "dark" | "light";
-const AppChrome = registerPlugin<{ setTheme(options: { dark: boolean }): Promise<void> }>(
-  "AppChrome",
-);
-
-function useTheme(): [ThemeMode, (m: ThemeMode) => void] {
-  const [mode, setMode] = useState<ThemeMode>(() => {
-    if (typeof window === "undefined") return "system";
-    return (localStorage.getItem("reson:theme") as ThemeMode) || "system";
-  });
-
-  useEffect(() => {
-    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
-    function applyTheme(systemDark: boolean) {
-      const dark = mode === "system" ? systemDark : mode === "dark";
-      document.documentElement.classList.toggle("dark", dark);
-      document.documentElement.classList.toggle("light", !dark);
-      if (Capacitor.isPluginAvailable("AppChrome")) {
-        void AppChrome.setTheme({ dark }).catch(() => {});
-      }
-    }
-
-    applyTheme(systemTheme.matches);
-    if (Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable("SystemBars")) {
-      void SystemBars.show({ bar: SystemBarType.StatusBar }).catch(() => {});
-      void SystemBars.show({ bar: SystemBarType.NavigationBar }).catch(() => {});
-    }
-    try {
-      localStorage.setItem("reson:theme", mode);
-    } catch {
-      /* ignore */
-    }
-    if (mode !== "system") return;
-    const onSystemTheme = (event: MediaQueryListEvent) => applyTheme(event.matches);
-    systemTheme.addEventListener("change", onSystemTheme);
-    return () => systemTheme.removeEventListener("change", onSystemTheme);
-  }, [mode]);
-
-  return [mode, setMode];
 }
 
 function clearOnboardingStorage(preserveActiveScreen = false) {
@@ -378,11 +303,6 @@ function AntidoteApp() {
     () => readOnboardingDraft<Answers>("reson:onboarding_answers") ?? {},
   );
 
-  const [livenessVideoUrl, setLivenessVideoUrl] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    return localStorage.getItem("reson:onboarding_livenessVideoUrl");
-  });
-
   const [profile, setProfile] = useState<UserProfile | null>(() =>
     readOnboardingDraft<UserProfile>("reson:onboarding_profile_draft"),
   );
@@ -407,6 +327,7 @@ function AntidoteApp() {
   const [conversations, setConversations] = useState<InboxConversation[]>([]);
   const [conversationPartners, setConversationPartners] = useState<ConversationPartner[]>([]);
   const [openingMatch, setOpeningMatch] = useState(false);
+  const [verifyingLiveness, setVerifyingLiveness] = useState(false);
   const [openError, setOpenError] = useState(false);
   const openingRef = useRef<string | null>(null);
   const [inboxFailed, setInboxFailed] = useState(false);
@@ -460,16 +381,6 @@ function AntidoteApp() {
       localStorage.setItem("reson:onboarding_answers", JSON.stringify(answers));
     }
   }, [answers]);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      if (livenessVideoUrl) {
-        localStorage.setItem("reson:onboarding_livenessVideoUrl", livenessVideoUrl);
-      } else {
-        localStorage.removeItem("reson:onboarding_livenessVideoUrl");
-      }
-    }
-  }, [livenessVideoUrl]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -992,7 +903,9 @@ function AntidoteApp() {
     };
   }, [profile, marketRevision]);
 
-  async function updateDiscoveryFilters(filters: Partial<Pick<UserProfile, "radiusKm" | "orientation">>) {
+  async function updateDiscoveryFilters(
+    filters: Partial<Pick<UserProfile, "radiusKm" | "orientation">>,
+  ) {
     if (savingFiltersRef.current || !profile) throw new Error("Filters unavailable");
     const id = profile.id;
     savingFiltersRef.current = true;
@@ -1065,7 +978,7 @@ function AntidoteApp() {
         setInboxFailed(false);
         if (draftConversation) {
           setActiveConversationId(draftConversation.id);
-          setScreen((current) => current === "messages" ? "thread" : current);
+          setScreen((current) => (current === "messages" ? "thread" : current));
         }
       } catch {
         if (active && current === request) setInboxFailed(true);
@@ -1446,420 +1359,14 @@ function AntidoteApp() {
       <AndroidUpdateProvider enabled={showUpdateNotice}>
         {showUpdateNotice && <UpdateNotice />}
         <Suspense fallback={<AppSplash />}>
-        {screen === "landing" && (
-          <Landing
-            isDark={theme === "dark" || (theme === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches)}
-            onToggleTheme={() => {
-              haptic("tap");
-              const darkNow =
+          {screen === "landing" && (
+            <Landing
+              isDark={
                 theme === "dark" ||
                 (theme === "system" &&
                   typeof window !== "undefined" &&
-                  window.matchMedia("(prefers-color-scheme: dark)").matches);
-              setTheme(darkNow ? "light" : "dark");
-            }}
-            onGoogle={(profile) => {
-              haptic("success");
-              setGoogleProfile(profile);
-              setScreen("liveness");
-            }}
-          />
-        )}
-        {screen === "liveness" && (
-          <Liveness
-            onDone={async (url) => {
-              haptic("success");
-              setLivenessVideoUrl(url);
-              const targetId = authUserId || (await supabase.auth.getUser()).data.user?.id;
-              if (targetId && targetId !== "00000000-0000-0000-0000-000000000001") {
-                try {
-                  await recordLivenessVerified(url || undefined);
-                  console.info("[Onboarding] Liveness verified recorded in Supabase.");
-                } catch (err) {
-                  console.warn("[Onboarding] recordLivenessVerified failed:", err);
-                }
+                  window.matchMedia("(prefers-color-scheme: dark)").matches)
               }
-              setScreen("profile");
-            }}
-          />
-        )}
-        {screen === "profile" && (
-          <ProfileForm
-            initialName={googleProfile?.name.split(/\s+/)[0] ?? ""}
-            onSubmit={async (p) => {
-              haptic("success");
-              const targetId =
-                authUserId ||
-                (await supabase.auth.getUser()).data.user?.id ||
-                "00000000-0000-0000-0000-000000000001";
-              const newProfile: UserProfile = { ...p, id: targetId, livenessVerified: true };
-              setProfile(newProfile);
-
-              // Persist profile to Supabase immediately so account is never lost on refresh
-              if (targetId !== "00000000-0000-0000-0000-000000000001") {
-                try {
-                  await saveUserProfile(targetId, newProfile, []);
-                  console.info("[Onboarding] Profile successfully persisted to Supabase.");
-                } catch (err) {
-                  console.error("[Onboarding] Failed to save profile to Supabase:", err);
-                }
-              }
-              setScreen("snippets-onboarding");
-            }}
-          />
-        )}
-        {screen === "snippets-onboarding" && (
-          <SnippetsOnboarding
-            initialSnippets={profile?.videoUrls}
-            onDone={async (urls) => {
-              setProfile((prev) => {
-                if (!prev) return null;
-                return { ...prev, videoUrls: urls };
-              });
-
-              // Immediately upload snippets to Supabase Storage and database
-              const targetUserId = authUserId || (await supabase.auth.getUser()).data.user?.id;
-              if (targetUserId && targetUserId !== "00000000-0000-0000-0000-000000000001") {
-                try {
-                  const uploadPromises = urls.map(async (url, idx) => {
-                    if (!url || !url.startsWith("blob:")) return { slot: idx + 1, url };
-                    try {
-                      let blob = await getVideoBlob(`snippet_${idx + 1}`);
-                      if (!blob) {
-                        const res = await fetch(url);
-                        blob = await res.blob();
-                      }
-                      const uploadRes = await uploadSnippetVideo(targetUserId, idx + 1, blob);
-                      return { slot: idx + 1, url: uploadRes.url };
-                    } catch (err) {
-                      console.error(`[Onboarding] Snippet ${idx + 1} upload failed:`, err);
-                      return { slot: idx + 1, url: null };
-                    }
-                  });
-
-                  const results = await Promise.all(uploadPromises);
-                  const publicUrls = results
-                    .filter((r) => r.url !== null)
-                    .map((r) => r.url as string);
-
-                  if (publicUrls.length > 0) {
-                    setProfile((prev) => (prev ? { ...prev, videoUrls: publicUrls } : null));
-                    const currentProfile = profile || (await fetchUserProfile(targetUserId));
-                    if (currentProfile) {
-                      await saveUserProfile(
-                        targetUserId,
-                        { ...currentProfile, videoUrls: publicUrls },
-                        publicUrls,
-                      );
-                    }
-                    console.info("[Onboarding] Snippets successfully persisted to Supabase.");
-                  }
-                } catch (err) {
-                  console.warn(
-                    "[Onboarding] Immediate snippet upload failed, will sync later:",
-                    err,
-                  );
-                }
-              }
-
-              setScreen("briefing");
-            }}
-          />
-        )}
-        {screen === "briefing" && (
-          <Briefing
-            onBegin={() => {
-              haptic("tap");
-              setScreen("mirror");
-            }}
-          />
-        )}
-
-        {screen === "mirror" && (
-          <SemanticMirror
-            onDone={(depth, situationScores) => {
-              setCognitiveDepth(depth);
-              setProfile((previous) => (previous ? { ...previous, situationScores } : previous));
-              setScreen("bankroll");
-            }}
-          />
-        )}
-
-        {screen === "bankroll" && (
-          <div>
-            <ValueBankroll
-              userId={authUserId}
-              onSliderChange={(c, e) => {
-                setPreviewC(c);
-                setPreviewE(e);
-              }}
-              onDone={(c, pList) => {
-                try {
-                  setConscientiousness(c);
-
-                  const sloboda = pList?.sloboda ?? 0;
-                  const rodina = pList?.rodina ?? 0;
-                  const kariera = pList?.kariera ?? 0;
-                  const kreativita = pList?.kreativita ?? 0;
-                  const stabilita = pList?.stabilita ?? 0;
-
-                  const derivedExtraversion =
-                    (sloboda * 0.8 +
-                      rodina * 0.6 +
-                      kariera * 0.5 +
-                      kreativita * 0.4 +
-                      stabilita * 0.2) /
-                    100;
-                  setExtraversion(Math.max(0.1, Math.min(0.9, derivedExtraversion || 0.5)));
-
-                  let maxVal = -1;
-                  let topKey = "rodina";
-                  Object.entries(pList || {}).forEach(([k, v]) => {
-                    const val = Number(v) || 0;
-                    if (val > maxVal) {
-                      maxVal = val;
-                      topKey = k;
-                    }
-                  });
-                  setTopPriority(topKey);
-                  const priorityDistribution = priorityDistributionFromPercentages(pList);
-                  setProfile((previous) =>
-                    previous ? { ...previous, priorityDistribution } : previous,
-                  );
-                  setScreen("pressure");
-                } catch (err) {
-                  console.error("[bankroll] onDone failed:", err);
-                  setScreen("pressure");
-                }
-              }}
-            />
-          </div>
-        )}
-
-        {screen === "pressure" &&
-          (() => {
-            async function finishOnboarding(sharedReflection: string | null) {
-              try {
-                if (!profile) throw new Error("Profile not initialized");
-
-                // Retrieve the absolute source of truth for the logged-in user ID to prevent RLS mismatches
-                const {
-                  data: { user: currentUser },
-                } = await supabase.auth.getUser();
-                const targetUserId = currentUser?.id || authUserId;
-
-                if (!targetUserId) {
-                  throw new Error("Používateľská relácia sa nenašla. Prihláste sa znova.");
-                }
-
-                // Build the final UserProfile
-                const updated: UserProfile = {
-                  ...profile,
-                  id: targetUserId,
-                  cognitiveDepth: cognitiveDepth || 0.5,
-                  conscientiousness: conscientiousness || 0.5,
-                  extraversion: extraversion || 0.5,
-                  topPriority: topPriority || "rodina",
-                  sharedReflection,
-                };
-
-                // Backend Sync: Batch Upload Videos
-                let publicVideoUrls: string[] = [];
-
-                if (targetUserId !== "00000000-0000-0000-0000-000000000001") {
-                  if (updated.videoUrls && updated.videoUrls.length > 0) {
-                    const uploadPromises = updated.videoUrls.map(async (url, idx) => {
-                      if (!url || !url.startsWith("blob:"))
-                        return { slot: idx + 1, url, error: null };
-                      try {
-                        let blob = await getVideoBlob(`snippet_${idx + 1}`);
-                        if (!blob) {
-                          const res = await fetch(url);
-                          blob = await res.blob();
-                        }
-                        const uploadRes = await uploadSnippetVideo(targetUserId, idx + 1, blob);
-                        return { slot: idx + 1, url: uploadRes.url, error: uploadRes.error };
-                      } catch (fetchErr) {
-                        console.error(
-                          `[Onboarding] Failed to upload snippet ${idx + 1}:`,
-                          fetchErr,
-                        );
-                        return {
-                          slot: idx + 1,
-                          url: null,
-                          error: fetchErr instanceof Error ? fetchErr.message : String(fetchErr),
-                        };
-                      }
-                    });
-                    const results = await Promise.all(uploadPromises);
-
-                    const failedUploads = results.filter((r) => r.url === null);
-                    if (failedUploads.length > 0) {
-                      console.warn(
-                        `[Onboarding] ${failedUploads.length} video snippet uploads failed.`,
-                      );
-                      const firstErr = failedUploads[0].error || "Neznáma chyba";
-                      toast.error(
-                        `Niektoré videá sa nepodarilo nahrať. Môžeš ich pridať neskôr v profile (${firstErr}).`,
-                      );
-                    }
-
-                    // Collect only the successful URLs
-                    publicVideoUrls = results
-                      .filter((r) => r.url !== null)
-                      .map((r) => r.url as string);
-
-                    // Update local profile with public URLs so they don't break on reload
-                    updated.videoUrls = publicVideoUrls;
-                  }
-
-                  // Backend Sync: Save Profile
-                  await saveUserProfile(targetUserId, updated, publicVideoUrls);
-                } else {
-                  console.warn(
-                    "[Demo Mode] Skipping backend upload because user is not signed in.",
-                  );
-                }
-
-                setProfile(updated);
-                // Generate legacy answers for the orb seed from the chosen priorities.
-                const derivedAnswers: FullAnswers = {
-                  q1: topPriority === "sloboda" ? "A" : "B",
-                  q2: (cognitiveDepth || 0.5) > 0.6 ? "A" : "B",
-                  q3: topPriority === "stabilita" ? "A" : "B",
-                  q4: topPriority === "rodina" ? "A" : "B",
-                  q5: (cognitiveDepth || 0.5) > 0.8 ? "A" : "B",
-                  q6: (conscientiousness || 0.5) > 0.6 ? "A" : "B",
-                };
-                setAnswers(derivedAnswers);
-                setScreen("processing");
-              } catch (error) {
-                console.error("[Onboarding] Could not save profile", error);
-                throw error;
-              }
-            }
-            return (
-              <ReflectionEditor
-                initialValue={profile?.sharedReflection}
-                onSave={finishOnboarding}
-                onSkip={() => finishOnboarding(null)}
-              />
-            );
-          })()}
-
-        {screen === "processing" && (
-          <Processing
-            seed={orbSeedFor(userAnswers)}
-            archetype={archetypeOf(userAnswers)}
-            onDone={() => {
-              setScreen("noOne");
-            }}
-          />
-        )}
-        {screen === "noOne" && profile && (
-          <div className="animate-kinetic-fade">
-            <Dashboard
-              profile={profile}
-              matches={savingFilters ? [] : rankedMatches}
-              savingFilters={savingFilters}
-              loading={isLoadingMarket}
-              failed={marketFailed}
-              onRefresh={() => {
-                setIsLoadingMarket(true);
-                setMarketRevision((revision) => revision + 1);
-              }}
-              onSaveFilters={updateDiscoveryFilters}
-              onSelectMatch={openIntroduction}
-              openingMatch={openingMatch}
-              openError={openError}
-              recentReply={
-                unreadConversation && replyPartner
-                  ? {
-                      name: replyPartner.name,
-                      onOpen: () => openConversation(unreadConversation.id),
-                    }
-                  : undefined
-              }
-            />
-          </div>
-        )}
-        {screen === "messages" && (
-          <div className="animate-kinetic-fade">
-            <MessagesList
-              conversations={conversations}
-              matches={conversationPartners}
-              failed={inboxFailed}
-              loading={inboxLoading}
-              onRetry={() => setInboxRevision((previous) => previous + 1)}
-              onOpen={openConversation}
-              onFindNew={() => {
-                haptic("tap");
-                goToNextMatch();
-              }}
-            />
-          </div>
-        )}
-        {screen === "thread" &&
-          activeConversation &&
-          activeConversationMatch &&
-          authUserId &&
-          activePrompt && (
-            <MessageThread
-              key={authUserId + ":" + activeConversation.id}
-              conversation={activeConversation}
-              match={activeConversationMatch}
-              userId={authUserId}
-              prompt={activePrompt.text}
-              onBack={() => setScreen("messages")}
-              onClose={closeActiveConversation}
-              onUpdate={updateActiveConversation}
-            />
-          )}
-
-        {screen === "settings" && profile && (
-          <div className="animate-kinetic-fade">
-            <SystemConfig
-              user={profile!}
-              onUpdateUser={setProfile as React.Dispatch<React.SetStateAction<UserProfile | null>>}
-              theme={theme}
-              onBack={goProfile}
-              onTheme={(m) => {
-                haptic("tap");
-                setTheme(m);
-              }}
-              onOpenTerms={() => setScreen("legal-terms")}
-              onOpenPrivacy={() => setScreen("legal-privacy")}
-              onOpenCookies={() => setScreen("legal-cookies")}
-              onOpenContact={() => setScreen("legal-contact")}
-            />
-          </div>
-        )}
-        {screen === "legal-terms" && (
-          <LegalPage
-            title="Podmienky používania"
-            onBack={() => setScreen("settings")}
-            body={TERMS_BODY}
-          />
-        )}
-        {screen === "legal-privacy" && (
-          <LegalPage
-            title="Ochrana súkromia (GDPR)"
-            onBack={() => setScreen("settings")}
-            body={PRIVACY_BODY}
-          />
-        )}
-        {screen === "legal-cookies" && (
-          <LegalPage title="Lokálne úložisko" onBack={() => setScreen("settings")} body={COOKIES_BODY} />
-        )}
-        {screen === "legal-contact" && (
-          <LegalPage title="Kontakt" onBack={() => setScreen("settings")} body={CONTACT_BODY} />
-        )}
-        {screen === "profile-dossier" && profile && (
-          <div className="animate-kinetic-fade">
-            <AssetDossier
-              user={profile}
-              profileAutosave={profileAutosave}
-              isDark={theme === "dark" || (theme === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches)}
               onToggleTheme={() => {
                 haptic("tap");
                 const darkNow =
@@ -1869,12 +1376,443 @@ function AntidoteApp() {
                     window.matchMedia("(prefers-color-scheme: dark)").matches);
                 setTheme(darkNow ? "light" : "dark");
               }}
-              onBack={() => setScreen("noOne")}
-              onSettings={goSettings}
-              onUpdateUser={setProfile}
+              onGoogle={(profile) => {
+                haptic("success");
+                setGoogleProfile(profile);
+                setScreen("liveness");
+              }}
             />
-          </div>
-        )}
+          )}
+          {screen === "liveness" && (
+            <LivenessStep
+              busy={verifyingLiveness}
+              onDone={async (capture) => {
+                if (verifyingLiveness) return;
+                setVerifyingLiveness(true);
+                try {
+                  const targetId = authUserId || (await supabase.auth.getUser()).data.user?.id;
+                  if (targetId && targetId !== "00000000-0000-0000-0000-000000000001") {
+                    const res = await recordLivenessVerified({
+                      blob: capture.blob,
+                      challengeSteps: capture.challengeSteps,
+                      durationMs: capture.durationMs,
+                    });
+                    if (!res.success) {
+                      toast.error("Overenie sa nepodarilo uložiť. Skús to znova.");
+                      return;
+                    }
+                  }
+                  haptic("success");
+                  setScreen("profile");
+                } finally {
+                  setVerifyingLiveness(false);
+                }
+              }}
+            />
+          )}
+          {screen === "profile" && (
+            <ProfileForm
+              initialName={googleProfile?.name.split(/\s+/)[0] ?? ""}
+              onSubmit={async (p) => {
+                haptic("success");
+                const targetId =
+                  authUserId ||
+                  (await supabase.auth.getUser()).data.user?.id ||
+                  "00000000-0000-0000-0000-000000000001";
+                const newProfile: UserProfile = { ...p, id: targetId, livenessVerified: true };
+                setProfile(newProfile);
+
+                // Persist profile to Supabase immediately so account is never lost on refresh
+                if (targetId !== "00000000-0000-0000-0000-000000000001") {
+                  try {
+                    await saveUserProfile(targetId, newProfile, []);
+                    console.info("[Onboarding] Profile successfully persisted to Supabase.");
+                  } catch (err) {
+                    console.error("[Onboarding] Failed to save profile to Supabase:", err);
+                  }
+                }
+                setScreen("snippets-onboarding");
+              }}
+            />
+          )}
+          {screen === "snippets-onboarding" && (
+            <SnippetsOnboarding
+              initialSnippets={profile?.videoUrls}
+              onDone={async (urls) => {
+                setProfile((prev) => {
+                  if (!prev) return null;
+                  return { ...prev, videoUrls: urls };
+                });
+
+                // Immediately upload snippets to Supabase Storage and database
+                const targetUserId = authUserId || (await supabase.auth.getUser()).data.user?.id;
+                if (targetUserId && targetUserId !== "00000000-0000-0000-0000-000000000001") {
+                  try {
+                    const uploadPromises = urls.map(async (url, idx) => {
+                      if (!url || !url.startsWith("blob:")) return { slot: idx + 1, url };
+                      try {
+                        let blob = await getVideoBlob(`snippet_${idx + 1}`);
+                        if (!blob) {
+                          const res = await fetch(url);
+                          blob = await res.blob();
+                        }
+                        const uploadRes = await uploadSnippetVideo(targetUserId, idx + 1, blob);
+                        return { slot: idx + 1, url: uploadRes.url };
+                      } catch (err) {
+                        console.error(`[Onboarding] Snippet ${idx + 1} upload failed:`, err);
+                        return { slot: idx + 1, url: null };
+                      }
+                    });
+
+                    const results = await Promise.all(uploadPromises);
+                    const publicUrls = results
+                      .filter((r) => r.url !== null)
+                      .map((r) => r.url as string);
+
+                    if (publicUrls.length > 0) {
+                      setProfile((prev) => (prev ? { ...prev, videoUrls: publicUrls } : null));
+                      const currentProfile = profile || (await fetchUserProfile(targetUserId));
+                      if (currentProfile) {
+                        await saveUserProfile(
+                          targetUserId,
+                          { ...currentProfile, videoUrls: publicUrls },
+                          publicUrls,
+                        );
+                      }
+                      console.info("[Onboarding] Snippets successfully persisted to Supabase.");
+                    }
+                  } catch (err) {
+                    console.warn(
+                      "[Onboarding] Immediate snippet upload failed, will sync later:",
+                      err,
+                    );
+                  }
+                }
+
+                setScreen("briefing");
+              }}
+            />
+          )}
+          {screen === "briefing" && (
+            <Briefing
+              onBegin={() => {
+                haptic("tap");
+                setScreen("mirror");
+              }}
+            />
+          )}
+
+          {screen === "mirror" && (
+            <SemanticMirror
+              onDone={(depth, situationScores) => {
+                setCognitiveDepth(depth);
+                setProfile((previous) => (previous ? { ...previous, situationScores } : previous));
+                setScreen("bankroll");
+              }}
+            />
+          )}
+
+          {screen === "bankroll" && (
+            <div>
+              <ValueBankroll
+                userId={authUserId}
+                onSliderChange={(c, e) => {
+                  setPreviewC(c);
+                  setPreviewE(e);
+                }}
+                onDone={(c, pList) => {
+                  try {
+                    setConscientiousness(c);
+
+                    const sloboda = pList?.sloboda ?? 0;
+                    const rodina = pList?.rodina ?? 0;
+                    const kariera = pList?.kariera ?? 0;
+                    const kreativita = pList?.kreativita ?? 0;
+                    const stabilita = pList?.stabilita ?? 0;
+
+                    const derivedExtraversion =
+                      (sloboda * 0.8 +
+                        rodina * 0.6 +
+                        kariera * 0.5 +
+                        kreativita * 0.4 +
+                        stabilita * 0.2) /
+                      100;
+                    setExtraversion(Math.max(0.1, Math.min(0.9, derivedExtraversion || 0.5)));
+
+                    let maxVal = -1;
+                    let topKey = "rodina";
+                    Object.entries(pList || {}).forEach(([k, v]) => {
+                      const val = Number(v) || 0;
+                      if (val > maxVal) {
+                        maxVal = val;
+                        topKey = k;
+                      }
+                    });
+                    setTopPriority(topKey);
+                    const priorityDistribution = priorityDistributionFromPercentages(pList);
+                    setProfile((previous) =>
+                      previous ? { ...previous, priorityDistribution } : previous,
+                    );
+                    setScreen("pressure");
+                  } catch (err) {
+                    console.error("[bankroll] onDone failed:", err);
+                    setScreen("pressure");
+                  }
+                }}
+              />
+            </div>
+          )}
+
+          {screen === "pressure" &&
+            (() => {
+              async function finishOnboarding(sharedReflection: string | null) {
+                try {
+                  if (!profile) throw new Error("Profile not initialized");
+
+                  // Retrieve the absolute source of truth for the logged-in user ID to prevent RLS mismatches
+                  const {
+                    data: { user: currentUser },
+                  } = await supabase.auth.getUser();
+                  const targetUserId = currentUser?.id || authUserId;
+
+                  if (!targetUserId) {
+                    throw new Error("Používateľská relácia sa nenašla. Prihláste sa znova.");
+                  }
+
+                  // Build the final UserProfile
+                  const updated: UserProfile = {
+                    ...profile,
+                    id: targetUserId,
+                    cognitiveDepth: cognitiveDepth || 0.5,
+                    conscientiousness: conscientiousness || 0.5,
+                    extraversion: extraversion || 0.5,
+                    topPriority: topPriority || "rodina",
+                    sharedReflection,
+                  };
+
+                  // Backend Sync: Batch Upload Videos
+                  let publicVideoUrls: string[] = [];
+
+                  if (targetUserId !== "00000000-0000-0000-0000-000000000001") {
+                    if (updated.videoUrls && updated.videoUrls.length > 0) {
+                      const uploadPromises = updated.videoUrls.map(async (url, idx) => {
+                        if (!url || !url.startsWith("blob:"))
+                          return { slot: idx + 1, url, error: null };
+                        try {
+                          let blob = await getVideoBlob(`snippet_${idx + 1}`);
+                          if (!blob) {
+                            const res = await fetch(url);
+                            blob = await res.blob();
+                          }
+                          const uploadRes = await uploadSnippetVideo(targetUserId, idx + 1, blob);
+                          return { slot: idx + 1, url: uploadRes.url, error: uploadRes.error };
+                        } catch (fetchErr) {
+                          console.error(
+                            `[Onboarding] Failed to upload snippet ${idx + 1}:`,
+                            fetchErr,
+                          );
+                          return {
+                            slot: idx + 1,
+                            url: null,
+                            error: fetchErr instanceof Error ? fetchErr.message : String(fetchErr),
+                          };
+                        }
+                      });
+                      const results = await Promise.all(uploadPromises);
+
+                      const failedUploads = results.filter((r) => r.url === null);
+                      if (failedUploads.length > 0) {
+                        console.warn(
+                          `[Onboarding] ${failedUploads.length} video snippet uploads failed.`,
+                        );
+                        const firstErr = failedUploads[0].error || "Neznáma chyba";
+                        toast.error(
+                          `Niektoré videá sa nepodarilo nahrať. Môžeš ich pridať neskôr v profile (${firstErr}).`,
+                        );
+                      }
+
+                      // Collect only the successful URLs
+                      publicVideoUrls = results
+                        .filter((r) => r.url !== null)
+                        .map((r) => r.url as string);
+
+                      // Update local profile with public URLs so they don't break on reload
+                      updated.videoUrls = publicVideoUrls;
+                    }
+
+                    // Backend Sync: Save Profile
+                    await saveUserProfile(targetUserId, updated, publicVideoUrls);
+                  } else {
+                    console.warn(
+                      "[Demo Mode] Skipping backend upload because user is not signed in.",
+                    );
+                  }
+
+                  setProfile(updated);
+                  // Generate legacy answers for the orb seed from the chosen priorities.
+                  const derivedAnswers: FullAnswers = {
+                    q1: topPriority === "sloboda" ? "A" : "B",
+                    q2: (cognitiveDepth || 0.5) > 0.6 ? "A" : "B",
+                    q3: topPriority === "stabilita" ? "A" : "B",
+                    q4: topPriority === "rodina" ? "A" : "B",
+                    q5: (cognitiveDepth || 0.5) > 0.8 ? "A" : "B",
+                    q6: (conscientiousness || 0.5) > 0.6 ? "A" : "B",
+                  };
+                  setAnswers(derivedAnswers);
+                  setScreen("processing");
+                } catch (error) {
+                  console.error("[Onboarding] Could not save profile", error);
+                  throw error;
+                }
+              }
+              return (
+                <ReflectionEditor
+                  initialValue={profile?.sharedReflection}
+                  onSave={finishOnboarding}
+                  onSkip={() => finishOnboarding(null)}
+                />
+              );
+            })()}
+
+          {screen === "processing" && (
+            <Processing
+              seed={orbSeedFor(userAnswers)}
+              archetype={archetypeOf(userAnswers)}
+              onDone={() => {
+                setScreen("noOne");
+              }}
+            />
+          )}
+          {screen === "noOne" && profile && (
+            <div className="animate-kinetic-fade">
+              <Dashboard
+                profile={profile}
+                matches={savingFilters ? [] : rankedMatches}
+                savingFilters={savingFilters}
+                loading={isLoadingMarket}
+                failed={marketFailed}
+                onRefresh={() => {
+                  setIsLoadingMarket(true);
+                  setMarketRevision((revision) => revision + 1);
+                }}
+                onSaveFilters={updateDiscoveryFilters}
+                onSelectMatch={openIntroduction}
+                openingMatch={openingMatch}
+                openError={openError}
+                recentReply={
+                  unreadConversation && replyPartner
+                    ? {
+                        name: replyPartner.name,
+                        onOpen: () => openConversation(unreadConversation.id),
+                      }
+                    : undefined
+                }
+              />
+            </div>
+          )}
+          {screen === "messages" && (
+            <div className="animate-kinetic-fade">
+              <MessagesList
+                conversations={conversations}
+                matches={conversationPartners}
+                failed={inboxFailed}
+                loading={inboxLoading}
+                onRetry={() => setInboxRevision((previous) => previous + 1)}
+                onOpen={openConversation}
+                onFindNew={() => {
+                  haptic("tap");
+                  goToNextMatch();
+                }}
+              />
+            </div>
+          )}
+          {screen === "thread" &&
+            activeConversation &&
+            activeConversationMatch &&
+            authUserId &&
+            activePrompt && (
+              <MessageThread
+                key={authUserId + ":" + activeConversation.id}
+                conversation={activeConversation}
+                match={activeConversationMatch}
+                userId={authUserId}
+                prompt={activePrompt.text}
+                onBack={() => setScreen("messages")}
+                onClose={closeActiveConversation}
+                onUpdate={updateActiveConversation}
+              />
+            )}
+
+          {screen === "settings" && profile && (
+            <div className="animate-kinetic-fade">
+              <SystemConfig
+                user={profile!}
+                onUpdateUser={
+                  setProfile as React.Dispatch<React.SetStateAction<UserProfile | null>>
+                }
+                theme={theme}
+                onBack={goProfile}
+                onTheme={(m) => {
+                  haptic("tap");
+                  setTheme(m);
+                }}
+                onOpenTerms={() => setScreen("legal-terms")}
+                onOpenPrivacy={() => setScreen("legal-privacy")}
+                onOpenCookies={() => setScreen("legal-cookies")}
+                onOpenContact={() => setScreen("legal-contact")}
+              />
+            </div>
+          )}
+          {screen === "legal-terms" && (
+            <LegalPage
+              title="Podmienky používania"
+              onBack={() => setScreen("settings")}
+              body={TERMS_BODY}
+            />
+          )}
+          {screen === "legal-privacy" && (
+            <LegalPage
+              title="Ochrana súkromia (GDPR)"
+              onBack={() => setScreen("settings")}
+              body={PRIVACY_BODY}
+            />
+          )}
+          {screen === "legal-cookies" && (
+            <LegalPage
+              title="Lokálne úložisko"
+              onBack={() => setScreen("settings")}
+              body={COOKIES_BODY}
+            />
+          )}
+          {screen === "legal-contact" && (
+            <LegalPage title="Kontakt" onBack={() => setScreen("settings")} body={CONTACT_BODY} />
+          )}
+          {screen === "profile-dossier" && profile && (
+            <div className="animate-kinetic-fade">
+              <AssetDossier
+                user={profile}
+                profileAutosave={profileAutosave}
+                isDark={
+                  theme === "dark" ||
+                  (theme === "system" &&
+                    typeof window !== "undefined" &&
+                    window.matchMedia("(prefers-color-scheme: dark)").matches)
+                }
+                onToggleTheme={() => {
+                  haptic("tap");
+                  const darkNow =
+                    theme === "dark" ||
+                    (theme === "system" &&
+                      typeof window !== "undefined" &&
+                      window.matchMedia("(prefers-color-scheme: dark)").matches);
+                  setTheme(darkNow ? "light" : "dark");
+                }}
+                onBack={() => setScreen("noOne")}
+                onSettings={goSettings}
+                onUpdateUser={setProfile}
+              />
+            </div>
+          )}
         </Suspense>
 
         {showNav && (
@@ -1891,1002 +1829,3 @@ function AntidoteApp() {
     </Shell>
   );
 }
-
-function useIsKeyboardOrInputActive() {
-  const [isActive, setIsActive] = useState(false);
-
-  useEffect(() => {
-    function handleFocusIn(e: FocusEvent) {
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
-      ) {
-        setIsActive(true);
-      }
-    }
-
-    function handleFocusOut() {
-      setTimeout(() => {
-        const active = document.activeElement as HTMLElement | null;
-        if (
-          !active ||
-          (active.tagName !== "INPUT" && active.tagName !== "TEXTAREA" && !active.isContentEditable)
-        ) {
-          setIsActive(false);
-        }
-      }, 100);
-    }
-
-    function handleViewportResize() {
-      if (window.visualViewport) {
-        const isShrunk = window.visualViewport.height < window.innerHeight * 0.75;
-        if (isShrunk) {
-          setIsActive(true);
-        } else {
-          const active = document.activeElement as HTMLElement | null;
-          if (
-            !active ||
-            (active.tagName !== "INPUT" &&
-              active.tagName !== "TEXTAREA" &&
-              !active.isContentEditable)
-          ) {
-            setIsActive(false);
-          }
-        }
-      }
-    }
-
-    window.addEventListener("focusin", handleFocusIn);
-    window.addEventListener("focusout", handleFocusOut);
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener("resize", handleViewportResize);
-    }
-
-    return () => {
-      window.removeEventListener("focusin", handleFocusIn);
-      window.removeEventListener("focusout", handleFocusOut);
-      if (window.visualViewport) {
-        window.visualViewport.removeEventListener("resize", handleViewportResize);
-      }
-    };
-  }, []);
-
-  return isActive;
-}
-
-function BottomNav({
-  active,
-  unread,
-  testDone,
-  onHome,
-  onMessages,
-  onProfile,
-}: {
-  active: "home" | "messages" | "profile";
-  unread: number;
-  testDone: boolean;
-  onHome: () => void;
-  onMessages: () => void;
-  onProfile: () => void;
-}) {
-  const isInputActive = useIsKeyboardOrInputActive();
-  const items = [
-    { id: "home", icon: testDone ? AudioLines : Home, label: testDone ? "Spojenia" : "Domov", onClick: onHome },
-    { id: "messages", icon: MessagesSquare, label: "Správy", onClick: onMessages, badge: unread },
-    { id: "profile", icon: CircleUserRound, label: "Profil", onClick: onProfile },
-  ];
-
-  return (
-    <nav
-      aria-label="Hlavná navigácia"
-      className="app-nav-dock"
-      data-hidden={isInputActive}
-      inert={isInputActive}
-    >
-      <div className="app-nav">
-        {items.map(({ id, icon: Icon, label, onClick, badge }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={onClick}
-            aria-current={id === active ? "page" : undefined}
-            className="app-nav-item"
-          >
-            <span className="app-nav-icon">
-              <Icon className="size-[1.375rem]" strokeWidth={2.25} aria-hidden="true" />
-              {!!badge && <span className="app-nav-badge">{badge}</span>}
-            </span>
-            {label}
-          </button>
-        ))}
-      </div>
-    </nav>
-  );
-}
-
-function loadScript(src: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (document.querySelector(`script[src="${src}"]`)) {
-      resolve();
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = src;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = (err) => reject(err);
-    document.head.appendChild(script);
-  });
-}
-
-type FaceModel = {
-  estimateFaces(
-    video: HTMLVideoElement,
-    returnTensors: false,
-  ): Promise<{ landmarks: [number, number][] }[]>;
-};
-
-function Liveness({ onDone }: { onDone: (videoUrl: string | null) => void }) {
-  const haptic = useHaptic();
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const previewRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const stableFramesRef = useRef(0);
-  const challengeStepRef = useRef<"center" | "turn_right" | "turn_left" | "done" | "idle">("idle");
-
-  const [stream, setStream] = useState<MediaStream | null>(null);
-  const [phase, setPhase] = useState<
-    "idle" | "countdown" | "recording" | "verifying" | "ready" | "error"
-  >("idle");
-  const [countdown, setCountdown] = useState(3);
-  const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
-  const [errMsg, setErrMsg] = useState("");
-  const [faceModel, setFaceModel] = useState<FaceModel | null>(null);
-  const [modelLoading, setModelLoading] = useState(true);
-  const [challengeStep, setChallengeStep] = useState<
-    "center" | "turn_right" | "turn_left" | "done" | "idle"
-  >("idle");
-
-  const updateChallengeStep = (val: "center" | "turn_right" | "turn_left" | "done" | "idle") => {
-    challengeStepRef.current = val;
-    setChallengeStep(val);
-  };
-
-  useEffect(() => {
-    let active = true;
-
-    async function initModel() {
-      try {
-        await loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js");
-        await loadScript(
-          "https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface@0.0.7/dist/blazeface.min.js",
-        );
-
-        const blazeFace = (window as Window & { blazeface?: { load(): Promise<FaceModel> } })
-          .blazeface;
-        if (!blazeFace) throw new Error("BlazeFace SDK was not loaded.");
-        const model = await blazeFace.load();
-        if (active) {
-          setFaceModel(model);
-          setModelLoading(false);
-          console.info("[liveness] BlazeFace neural network initialized.");
-        }
-      } catch (err) {
-        console.error("[liveness] Failed to load BlazeFace from CDN:", err);
-        if (active) {
-          setModelLoading(false);
-        }
-      }
-    }
-    initModel();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (streamRef.current) {
-        stopStream(streamRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    const el = videoRef.current;
-    if (!el || !stream || phase === "ready") return;
-    attachStreamToVideo(el, stream);
-  }, [stream, phase]);
-
-  useEffect(() => {
-    if (phase !== "ready" || !recordedUrl) return;
-    const el = previewRef.current;
-    if (!el) return;
-    el.load();
-    el.play().catch(() => {
-      /* autoplay policy */
-    });
-  }, [phase, recordedUrl]);
-
-  async function runScan() {
-    haptic("tap");
-    setPhase("countdown");
-    updateChallengeStep("center");
-    stableFramesRef.current = 0;
-
-    try {
-      const s = await openCamera({
-        video: { facingMode: "user" },
-        audio: false,
-      });
-      streamRef.current = s;
-      setStream(s);
-      await new Promise((r) => setTimeout(r, 150));
-
-      for (let n = 3; n >= 1; n--) {
-        setCountdown(n);
-        await new Promise((r) => setTimeout(r, 800));
-        haptic("tap");
-      }
-
-      setPhase("recording");
-
-      const preferred = pickVideoMime();
-      const mediaRecorder = createMediaRecorder(s, preferred, "video");
-      const chunks: Blob[] = [];
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) chunks.push(e.data);
-      };
-      mediaRecorderRef.current = mediaRecorder;
-      mediaRecorder.start(250);
-
-      let scanning = true;
-      let frameId: number;
-
-      const checkFrame = async () => {
-        if (!scanning) return;
-
-        if (videoRef.current && videoRef.current.readyState >= 2) {
-          if (faceModel) {
-            try {
-              const predictions = await faceModel.estimateFaces(videoRef.current, false);
-              if (!scanning) return;
-              if (predictions.length === 1) {
-                const landmarks = predictions[0].landmarks;
-                const rightEar = landmarks[4];
-                const leftEar = landmarks[5];
-                const nose = landmarks[2];
-
-                if (rightEar && leftEar && nose) {
-                  const noseToRight = Math.abs(nose[0] - rightEar[0]);
-                  const noseToLeft = Math.abs(nose[0] - leftEar[0]);
-                  const ratio = noseToRight / (noseToLeft + 1e-5);
-
-                  const step = challengeStepRef.current;
-                  if (step === "center") {
-                    if (ratio > 0.65 && ratio < 1.55) {
-                      stableFramesRef.current++;
-                      if (stableFramesRef.current >= 8) {
-                        haptic("tap");
-                        stableFramesRef.current = 0;
-                        updateChallengeStep("turn_right");
-                      }
-                    } else {
-                      stableFramesRef.current = Math.max(0, stableFramesRef.current - 1);
-                    }
-                  } else if (step === "turn_right") {
-                    if (ratio < 0.45) {
-                      stableFramesRef.current++;
-                      if (stableFramesRef.current >= 4) {
-                        haptic("tap");
-                        stableFramesRef.current = 0;
-                        updateChallengeStep("turn_left");
-                      }
-                    }
-                  } else if (step === "turn_left") {
-                    if (ratio > 2.2) {
-                      stableFramesRef.current++;
-                      if (stableFramesRef.current >= 4) {
-                        haptic("success");
-                        stableFramesRef.current = 0;
-                        updateChallengeStep("done");
-                        scanning = false;
-                        finishRecording();
-                      }
-                    }
-                  }
-                }
-              }
-            } catch (err) {
-              console.warn("[liveness] frame analysis skipped:", err);
-            }
-          } else {
-            stableFramesRef.current++;
-            if (stableFramesRef.current >= 20) {
-              haptic("success");
-              updateChallengeStep("done");
-              scanning = false;
-              finishRecording();
-            }
-          }
-        }
-
-        if (scanning) {
-          frameId = requestAnimationFrame(checkFrame);
-        }
-      };
-
-      frameId = requestAnimationFrame(checkFrame);
-
-      const timeoutId = setTimeout(() => {
-        if (scanning) {
-          scanning = false;
-          cancelAnimationFrame(frameId);
-          if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-            mediaRecorderRef.current.stop();
-          }
-          if (streamRef.current) stopStream(streamRef.current);
-          streamRef.current = null;
-          setStream(null);
-          setErrMsg("Časový limit vypršal. Skús znova a pomaly otoč hlavu podľa pokynov.");
-          setPhase("error");
-          updateChallengeStep("idle");
-        }
-      }, 25000);
-
-      function finishRecording() {
-        clearTimeout(timeoutId);
-        cancelAnimationFrame(frameId);
-
-        setPhase("verifying");
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-          mediaRecorderRef.current.onstop = () => {
-            const mimeType = mediaRecorderRef.current?.mimeType || "video/webm";
-            const blob = chunks.length
-              ? new Blob(chunks, { type: mimeType })
-              : new Blob([], { type: mimeType });
-
-            if (blob.size > 100) {
-              const url = URL.createObjectURL(blob);
-              setRecordedUrl(url);
-              setPhase("ready");
-            } else {
-              setErrMsg("Chyba: Záznam videa je prázdny. Skús znovu.");
-              setPhase("error");
-            }
-
-            if (streamRef.current) stopStream(streamRef.current);
-            streamRef.current = null;
-            setStream(null);
-          };
-          mediaRecorderRef.current.stop();
-        } else {
-          if (streamRef.current) stopStream(streamRef.current);
-          streamRef.current = null;
-          setStream(null);
-          setPhase("error");
-        }
-      }
-    } catch (err) {
-      if (streamRef.current) stopStream(streamRef.current);
-      setErrMsg("Nahrávanie sa nepodarilo. Skús znova.");
-      setPhase("error");
-    }
-  }
-
-  function retake() {
-    if (recordedUrl) URL.revokeObjectURL(recordedUrl);
-    setRecordedUrl(null);
-    setErrMsg("");
-    setPhase("idle");
-    updateChallengeStep("idle");
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-      mediaRecorderRef.current.stop();
-    }
-    stopStream(streamRef.current);
-    streamRef.current = null;
-    setStream(null);
-  }
-
-  return (
-    <div className="onboarding-panel mx-auto flex w-full max-w-md flex-col items-center text-center animate-fade-up">
-      <h2 className="font-display text-2xl font-bold tracking-tight text-foreground mb-2">
-        Najprv krátke overenie
-      </h2>
-      <p className="text-sm text-foreground/75 leading-relaxed mb-4">
-        Kameru použijeme na krátke overenie, že si skutočná osoba. Profilové video pridáš
-        samostatne v ďalšom kroku.
-      </p>
-
-      <div className="relative my-4 grid place-items-center">
-        <div className="relative w-44 max-w-full aspect-[3/4] overflow-hidden rounded-2xl border border-foreground/15 bg-background">
-          {phase !== "ready" && stream && (
-            <div className="relative w-full h-full">
-              <video
-                ref={videoRef}
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-                style={{ transform: "scaleX(-1)" }}
-              />
-              {/* Dashed guide oval */}
-              <div className="absolute inset-0 flex flex-col justify-center items-center pointer-events-none">
-                <svg className="w-[85%] h-[80%] text-white/45" viewBox="0 0 100 100">
-                  <ellipse
-                    cx="50"
-                    cy="50"
-                    rx="38"
-                    ry="45"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeDasharray="4 3"
-                    className={`transition-colors duration-300 ${
-                      challengeStep === "center"
-                        ? "text-emerald-400"
-                        : "text-white/45"
-                    }`}
-                  />
-                </svg>
-              </div>
-
-              {/* Active Step Indicator Overlay */}
-              <div className="absolute inset-x-1.5 bottom-1.5 rounded-xl border border-white/15 bg-black/75 px-2.5 py-1.5 text-center text-xs leading-tight backdrop-blur-sm">
-                <div className="mb-1 font-semibold text-white">Pohyb hlavy</div>
-                <div className="flex flex-col gap-0.5 text-left text-white">
-                  <div
-                    className={
-                      challengeStep === "center" ? "font-semibold text-emerald-300" : "text-white/75"
-                    }
-                  >
-                    {challengeStep === "center" ? "● " : "○ "}1. Pozri do kamery
-                  </div>
-                  <div
-                    className={
-                      challengeStep === "turn_right" ? "font-semibold text-emerald-300" : "text-white/75"
-                    }
-                  >
-                    {challengeStep === "turn_right" ? "● " : "○ "}2. Otoč hlavu doprava
-                  </div>
-                  <div
-                    className={
-                      challengeStep === "turn_left" ? "font-semibold text-emerald-300" : "text-white/75"
-                    }
-                  >
-                    {challengeStep === "turn_left" ? "● " : "○ "}3. Otoč hlavu doľava
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-          {phase !== "ready" && !stream && (
-            <div className="absolute inset-0 grid place-items-center bg-muted text-muted-foreground">
-              {modelLoading ? (
-                <div className="flex flex-col items-center gap-3 px-3">
-                  <div className="size-6 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Pripravujem overenie…
-                  </span>
-                </div>
-              ) : (
-                <Camera className="size-12 text-muted-foreground" aria-hidden="true" />
-              )}
-            </div>
-          )}
-          {phase === "ready" && recordedUrl && (
-            <video
-              ref={previewRef}
-              src={recordedUrl}
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="w-full h-full object-contain bg-black"
-              style={{ transform: "scaleX(-1)" }}
-            />
-          )}
-          {phase === "countdown" && (
-            <div className="absolute inset-0 grid place-items-center bg-background/50 backdrop-blur-sm">
-              <span className="font-display text-4xl font-bold text-foreground tabular-nums">{countdown}</span>
-            </div>
-          )}
-          {phase === "recording" && challengeStep === "done" && (
-            <div className="absolute inset-x-0 top-2.5 mx-auto flex w-fit items-center gap-1.5 rounded-full bg-destructive px-2.5 py-1 text-xs font-semibold text-white">
-              <span className="size-1.5 animate-pulse rounded-full bg-white" />
-              Nahráva sa
-            </div>
-          )}
-          {phase === "verifying" && (
-            <div className="pointer-events-none absolute inset-0 grid place-items-center bg-background/55 backdrop-blur-sm">
-              <span className="rounded-full bg-card px-3 py-1 text-xs font-semibold text-foreground">
-                Overujem…
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <p role="status" className="mb-3 text-base text-muted-foreground">
-        {phase === "countdown" && "Priprav sa"}
-        {phase === "recording" &&
-          (challengeStep === "done" ? "Nahrávam video…" : "Postupuj podľa pokynov pri kamere.")}
-        {phase === "verifying" && "Overujem video…"}
-        {phase === "ready" && "Video je pripravené"}
-        {phase === "error" && "Overenie sa nepodarilo"}
-      </p>
-
-      {phase === "error" && (
-        <p className="text-sm text-destructive mb-4 leading-relaxed">{errMsg}</p>
-      )}
-
-      <div className="w-full space-y-2">
-        {(phase === "idle" || phase === "error") && (
-          <button
-            type="button"
-            disabled={modelLoading}
-            onClick={() => {
-              if (phase === "error") retake();
-              void runScan();
-            }}
-            className="priority-primary cursor-pointer"
-          >
-            <Camera className="size-4" aria-hidden="true" />
-            {modelLoading
-              ? "Pripravujem overenie…"
-              : phase === "error"
-                ? "Skúsiť znova"
-                : "Otvoriť kameru"}
-          </button>
-        )}
-        {phase === "ready" && (
-          <>
-            <button
-              type="button"
-              onClick={() => onDone(recordedUrl)}
-              className="priority-primary cursor-pointer"
-            >
-              Pokračovať
-            </button>
-            <button
-              type="button"
-              onClick={retake}
-              className="personal-action w-full rounded-xl cursor-pointer"
-            >
-              Nahrať znova
-            </button>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ============ Profile form ============
-function ProfileForm({
-  onSubmit,
-  initialName = "",
-}: {
-  onSubmit: (p: UserProfile) => void;
-  initialName?: string;
-}) {
-  const haptic = useHaptic();
-  const [step, setStep] = useState<
-    "SYSTEM_IDENTIFICATION" | "TEMPORAL_MATRIX" | "AGE_VERIFICATION" | "MARKET_ALIGNMENT"
-  >(() => {
-    if (typeof window === "undefined") return "SYSTEM_IDENTIFICATION";
-    const saved = localStorage.getItem("reson:profile_step");
-    if (
-      saved === "TEMPORAL_MATRIX" ||
-      saved === "AGE_VERIFICATION" ||
-      saved === "MARKET_ALIGNMENT"
-    ) {
-      return saved;
-    }
-    return "SYSTEM_IDENTIFICATION";
-  });
-
-  const [name, setName] = useState(() => {
-    if (typeof window === "undefined") return initialName;
-    return localStorage.getItem("reson:profile_name") || initialName;
-  });
-  const [birthDate, setBirthDate] = useState<string>(() => {
-    if (typeof window === "undefined") return "";
-    return localStorage.getItem("reson:profile_birthDate") || "";
-  });
-  const [age, setAge] = useState<number | null>(() => {
-    if (typeof window === "undefined") return null;
-    const saved = localStorage.getItem("reson:profile_age");
-    return saved ? Number(saved) : null;
-  });
-  const [gender, setGender] = useState<Gender | "">(() => {
-    if (typeof window === "undefined") return "";
-    const saved = localStorage.getItem("reson:profile_gender");
-    return saved === "male" || saved === "female" || saved === "other" ? saved : "";
-  });
-  const [targetMarket, setTargetMarket] = useState<"male" | "female" | "all" | "">(() => {
-    if (typeof window === "undefined") return "";
-    const saved = localStorage.getItem("reson:profile_targetMarket");
-    return saved === "male" || saved === "female" || saved === "all" ? saved : "";
-  });
-
-  // Sync to localStorage
-  useEffect(() => {
-    localStorage.setItem("reson:profile_step", step);
-  }, [step]);
-  useEffect(() => {
-    localStorage.setItem("reson:profile_name", name);
-  }, [name]);
-  useEffect(() => {
-    localStorage.setItem("reson:profile_birthDate", birthDate);
-  }, [birthDate]);
-  useEffect(() => {
-    if (age !== null) {
-      localStorage.setItem("reson:profile_age", String(age));
-    } else {
-      localStorage.removeItem("reson:profile_age");
-    }
-  }, [age]);
-  useEffect(() => {
-    localStorage.setItem("reson:profile_gender", gender);
-  }, [gender]);
-  useEffect(() => {
-    localStorage.setItem("reson:profile_targetMarket", targetMarket);
-  }, [targetMarket]);
-
-  // Error feedback state
-  const [errorMessage, setErrorMessage] = useState("");
-
-  const nameInputRef = useRef<HTMLInputElement>(null);
-  const dateInputRef = useRef<HTMLButtonElement>(null);
-
-  // Autofocus input fields on step transitions
-  useEffect(() => {
-    if (step === "SYSTEM_IDENTIFICATION" && nameInputRef.current) {
-      nameInputRef.current.focus();
-    } else if (step === "TEMPORAL_MATRIX" && dateInputRef.current) {
-      dateInputRef.current.focus();
-    }
-  }, [step]);
-
-  function calculateAge(birthDateString: string): number {
-    if (!birthDateString) return 0;
-    const today = new Date();
-    const [year, month, day] = birthDateString.split("-").map(Number);
-    const birth = new Date(year, month - 1, day);
-    let calculatedAge = today.getFullYear() - birth.getFullYear();
-    const m = today.getMonth() - birth.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
-      calculatedAge--;
-    }
-    return calculatedAge;
-  }
-
-  function handleBirthDateChange(dateString: string) {
-    setBirthDate(dateString);
-    const calculatedAge = calculateAge(dateString);
-    setAge(calculatedAge);
-    if (errorMessage) setErrorMessage("");
-  }
-
-  function triggerError(msg: string) {
-    haptic("warning");
-    setErrorMessage(msg);
-  }
-
-  const nameTrim = name.trim();
-  const isNameValid = nameTrim.length >= 2;
-  const isDateValid = !!birthDate;
-  const isAgeValid = age !== null && age >= 18 && age <= 99;
-  const isAlignmentValid = !!gender && !!targetMarket;
-
-  const stepNumber = {
-    SYSTEM_IDENTIFICATION: 1,
-    TEMPORAL_MATRIX: 2,
-    AGE_VERIFICATION: 3,
-    MARKET_ALIGNMENT: 4,
-  }[step];
-
-  return (
-    <div className="personal-screen">
-      <p className="personal-eyebrow mb-3" role="status">
-        Krok {stepNumber} zo 4
-      </p>
-
-      {step === "SYSTEM_IDENTIFICATION" && (
-        <form
-          key="step-1"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (isNameValid) {
-              haptic("tap");
-              setStep("TEMPORAL_MATRIX");
-              setErrorMessage("");
-            } else {
-              triggerError("Meno alebo prezývka musí mať aspoň 2 znaky.");
-            }
-          }}
-          className="onboarding-panel"
-        >
-          <h1 className="personal-title">Predstav sa</h1>
-          <p className="personal-intro mb-5">
-            Napíš svoje meno alebo prezývku, pod ktorou ťa v aplikácii uvidia ostatní.
-          </p>
-
-          <div className="text-left space-y-2">
-            <label htmlFor="profile-name" className="mb-2 block font-semibold">
-              Meno
-            </label>
-            <input
-              id="profile-name"
-              ref={nameInputRef}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value.slice(0, 30));
-                if (errorMessage) setErrorMessage("");
-              }}
-              placeholder="Meno alebo prezývka"
-              className="w-full rounded-2xl border-0 bg-muted px-4 py-3.5 text-base text-foreground focus-visible:outline-2 focus-visible:outline-accent"
-            />
-          </div>
-
-          {errorMessage && (
-            <div
-              role="alert"
-              className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm font-medium text-destructive"
-            >
-              {errorMessage}
-            </div>
-          )}
-
-          <button type="submit" className="priority-primary mt-6">
-            Pokračovať
-          </button>
-        </form>
-      )}
-
-      {step === "TEMPORAL_MATRIX" && (
-        <form
-          key="step-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (isDateValid) {
-              haptic("tap");
-              setStep("AGE_VERIFICATION");
-              setErrorMessage("");
-            } else {
-              triggerError("Zadaj dátum narodenia.");
-            }
-          }}
-          className="onboarding-panel"
-        >
-          <h1 className="personal-title">Kedy máš narodeniny?</h1>
-          <p className="personal-intro mb-5">
-            Potrebujeme vedieť tvoj dátum narodenia, aby sme ti mohli zobraziť ľudí v správnom veku.
-          </p>
-
-          <BirthDateFields
-            initialValue={birthDate}
-            firstFieldRef={dateInputRef}
-            onChange={handleBirthDateChange}
-          />
-
-          {errorMessage && (
-            <div
-              role="alert"
-              className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm font-medium text-destructive"
-            >
-              {errorMessage}
-            </div>
-          )}
-
-          <div className="flex gap-2 mt-6">
-            <button
-              type="button"
-              onClick={() => {
-                haptic("tap");
-                setStep("SYSTEM_IDENTIFICATION");
-                setErrorMessage("");
-              }}
-              className="w-1/3 personal-action"
-            >
-              Späť
-            </button>
-            <button
-              type="submit"
-              className="priority-primary mt-0 w-2/3"
-            >
-              Ďalej
-            </button>
-          </div>
-        </form>
-      )}
-
-      {step === "AGE_VERIFICATION" && (
-        <form
-          key="step-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (isAgeValid) {
-              haptic("success");
-              setStep("MARKET_ALIGNMENT");
-              setErrorMessage("");
-            } else {
-              triggerError("Skontroluj dátum narodenia. Zadaný vek musí byť od 18 do 99 rokov.");
-            }
-          }}
-          className="onboarding-panel"
-        >
-          <h1 className="personal-title">Skontroluj si vek</h1>
-          <p className="personal-intro mb-5">
-            Podľa dátumu narodenia sme vypočítali tvoj vek. Sedí to?
-          </p>
-
-          <div className="text-left space-y-4">
-            <div className="rounded-2xl bg-muted p-4">
-              <p className="font-semibold">Tvoj vek: {age ?? "?"}</p>
-            </div>
-          </div>
-
-          {errorMessage && (
-            <div
-              role="alert"
-              className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm font-medium text-destructive"
-            >
-              {errorMessage}
-            </div>
-          )}
-
-          <div className="flex gap-2 mt-6">
-            <button
-              type="button"
-              onClick={() => {
-                haptic("tap");
-                setStep("TEMPORAL_MATRIX");
-                setErrorMessage("");
-              }}
-              className="w-1/3 personal-action"
-            >
-              Späť
-            </button>
-            <button
-              type="submit"
-              className="priority-primary mt-0 w-2/3"
-            >
-              Potvrdiť vek
-            </button>
-          </div>
-        </form>
-      )}
-
-      {step === "MARKET_ALIGNMENT" && (
-        <form
-          key="step-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (isAlignmentValid) {
-              haptic("success");
-              setErrorMessage("");
-
-              // Calculate orientation based on gender & targetMarket mapping
-              let calculatedOrientation: Orientation = "bi";
-              if (targetMarket === "all" || gender === "other") {
-                calculatedOrientation = "bi";
-              } else if (gender === targetMarket) {
-                calculatedOrientation = "homo";
-              } else {
-                calculatedOrientation = "hetero";
-              }
-
-              onSubmit({
-                name: nameTrim,
-                age: age || 18,
-                birthDate: birthDate,
-                city: "Bratislava", // Default city fallback (updated in real-time by WatchPosition)
-                gender: gender as Gender,
-                orientation: calculatedOrientation,
-                radiusKm: 250,
-              });
-            } else {
-              triggerError("Vyber, ako sa chceš uvádzať a koho hľadáš.");
-            }
-          }}
-          className="onboarding-panel"
-        >
-          <h1 className="personal-title">Koho chceš spoznať?</h1>
-          <p className="personal-intro mb-5">
-            Zvoľ svoje pohlavie a vyber si, koho v aplikácii hľadáš.
-          </p>
-
-          <div className="text-left space-y-4">
-            <div>
-              <p className="mb-2 font-semibold">Ja som</p>
-              <div className="personal-segments rounded-full p-1 gap-1" role="group" aria-label="Ja som">
-                {(
-                  [
-                    { value: "male", label: "Muž" },
-                    { value: "female", label: "Žena" },
-                    { value: "other", label: "Nebinárna osoba" },
-                  ] as const
-                ).map((g) => (
-                  <button
-                    key={g.value}
-                    type="button"
-                    onClick={() => {
-                      haptic("tap");
-                      setGender(g.value);
-                      if (errorMessage) setErrorMessage("");
-                    }}
-                    aria-pressed={gender === g.value}
-                    className="personal-segment"
-                  >
-                    {g.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <p className="mb-2 font-semibold">Hľadám</p>
-              <div className="personal-segments rounded-full p-1 gap-1" role="group" aria-label="Hľadám">
-                {(
-                  [
-                    { value: "male", label: "Mužov" },
-                    { value: "female", label: "Ženy" },
-                    { value: "all", label: "Všetkých" },
-                  ] as const
-                ).map((t) => (
-                  <button
-                    key={t.value}
-                    type="button"
-                    onClick={() => {
-                      haptic("tap");
-                      setTargetMarket(t.value);
-                      if (errorMessage) setErrorMessage("");
-                    }}
-                    aria-pressed={targetMarket === t.value}
-                    className="personal-segment"
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {errorMessage && (
-            <div
-              role="alert"
-              className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm font-medium text-destructive"
-            >
-              {errorMessage}
-            </div>
-          )}
-
-          <div className="flex gap-2 mt-6">
-            <button
-              type="button"
-              onClick={() => {
-                haptic("tap");
-                setStep("AGE_VERIFICATION");
-                setErrorMessage("");
-              }}
-              className="w-1/3 personal-action"
-            >
-              Späť
-            </button>
-            <button
-              type="submit"
-              className="priority-primary mt-0 w-2/3"
-            >
-              Dokončiť profil
-            </button>
-          </div>
-        </form>
-      )}
-    </div>
-  );
-}
-
-// ============ Settings + Legal ============

@@ -1,7 +1,8 @@
 import { DisclosureSummary } from "@/components/ui/disclosure-summary";
 import React, { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
-import { PROFILE_SLOTS, SnippetRows } from "@/components/SnippetRows";
+import { SnippetRows } from "@/components/SnippetRows";
+import { PROFILE_SLOTS } from "@/lib/profile-customization";
 import { VideoRecorderModal } from "@/components/VideoRecorderModal";
 import { useHaptic } from "@/hooks/use-haptics";
 import { saveVideoBlob, getVideoBlob, clearVideoBlobs } from "@/lib/indexeddb";
@@ -35,7 +36,8 @@ export function SnippetsOnboarding({ initialSnippets = [], onDone }: SnippetsOnb
 
   useEffect(() => {
     async function loadSnippets() {
-      const loaded: string[] = initialSnippets && initialSnippets.length > 0 ? [...initialSnippets] : [];
+      const loaded: string[] =
+        initialSnippets && initialSnippets.length > 0 ? [...initialSnippets] : [];
       for (let idx = 0; idx < 4; idx++) {
         if (!loaded[idx]) {
           const blob = await getVideoBlob(`snippet_${idx + 1}`);
@@ -90,8 +92,7 @@ export function SnippetsOnboarding({ initialSnippets = [], onDone }: SnippetsOnb
     }
 
     const isVideo =
-      file.type.startsWith("video/") ||
-      /\.(mp4|mov|webm|mkv|3gp|m4v|avi)$/i.test(file.name);
+      file.type.startsWith("video/") || /\.(mp4|mov|webm|mkv|3gp|m4v|avi)$/i.test(file.name);
 
     if (!isVideo) {
       toast.error("Vyber súbor s videom, napríklad MP4, MOV alebo WebM.");
@@ -164,16 +165,35 @@ export function SnippetsOnboarding({ initialSnippets = [], onDone }: SnippetsOnb
           súhlasíte. Ďalšie tri videá sú voliteľné.
         </p>
       </header>
-      <section className="onboarding-panel first-profile-video" aria-labelledby="first-profile-video">
-        <h2 id="first-profile-video" className="personal-heading">{videoCount ? "Prvé video" : "Prvé video do profilu"}</h2>
+      <section
+        className="onboarding-panel first-profile-video"
+        aria-labelledby="first-profile-video"
+      >
+        <h2 id="first-profile-video" className="personal-heading">
+          {videoCount ? "Prvé video" : "Prvé video do profilu"}
+        </h2>
         {videoCount ? (
-          <SnippetRows snippets={snippets} onRecord={startRecording} onUpload={triggerFileUpload} onRemove={deleteSnippet} slotIndices={[firstSlot]} />
+          <SnippetRows
+            snippets={snippets}
+            onRecord={startRecording}
+            onUpload={triggerFileUpload}
+            onRemove={deleteSnippet}
+            slotIndices={[firstSlot]}
+          />
         ) : (
           <div className="mt-3 grid gap-2.5">
-            <button type="button" className="match-card-action justify-center" onClick={() => startRecording(0)}>
+            <button
+              type="button"
+              className="match-card-action justify-center"
+              onClick={() => startRecording(0)}
+            >
               Nahrať kamerou
             </button>
-            <button type="button" className="personal-action w-full justify-center" onClick={() => triggerFileUpload(0)}>
+            <button
+              type="button"
+              className="personal-action w-full justify-center"
+              onClick={() => triggerFileUpload(0)}
+            >
               Vybrať z galérie
             </button>
           </div>
@@ -185,7 +205,13 @@ export function SnippetsOnboarding({ initialSnippets = [], onDone }: SnippetsOnb
             Ďalšie videá <span className="font-normal text-muted-foreground">(voliteľné)</span>
           </span>
         </DisclosureSummary>
-        <SnippetRows snippets={snippets} onRecord={startRecording} onUpload={triggerFileUpload} onRemove={deleteSnippet} slotIndices={optionalSlots} />
+        <SnippetRows
+          snippets={snippets}
+          onRecord={startRecording}
+          onUpload={triggerFileUpload}
+          onRemove={deleteSnippet}
+          slotIndices={optionalSlots}
+        />
       </details>
 
       <input
@@ -220,13 +246,9 @@ export function SnippetsOnboarding({ initialSnippets = [], onDone }: SnippetsOnb
           }}
           className="priority-primary"
         >
-          {isSubmitting
-            ? "Ukladám video…"
-            : "Pokračovať"}
+          {isSubmitting ? "Ukladám video…" : "Pokračovať"}
         </button>
-        <p className="text-sm text-muted-foreground text-center">
-          Videá sa prehrávajú bez zvuku.
-        </p>
+        <p className="text-sm text-muted-foreground text-center">Videá sa prehrávajú bez zvuku.</p>
       </div>
 
       <VideoRecorderModal

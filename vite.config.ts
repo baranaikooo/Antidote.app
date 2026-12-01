@@ -20,15 +20,13 @@ export default defineConfig({
   nitro: {
     preset: "vercel",
   },
-  // Kompletná konfigurácia pre bezproblémový chod cez ngrok tunel
+  // Kompletná konfigurácia pre bezproblémový chod cez ngrok tunel (VITE_TUNNEL=1)
   vite: {
     define: { __ANTIDOTE_BUILD_ID__: JSON.stringify(buildId) },
     server: {
-      host: true, // Povolí prístup z vonkajšej siete
-      allowedHosts: true, // Úplne vypne kontrolu hostiteľov (Vite akceptuje true na vypnutie)
-      hmr: {
-        clientPort: 443, // Donúti klientsky JavaScript spájať sa cez bezpečné ngrok HTTPS porty
-      },
+      host: true,
+      allowedHosts: true,
+      ...(process.env.VITE_TUNNEL === "1" ? { hmr: { clientPort: 443 } } : {}),
     },
   },
 });

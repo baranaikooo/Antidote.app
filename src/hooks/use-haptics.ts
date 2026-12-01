@@ -33,7 +33,10 @@ const WEB_PATTERNS: Record<HapticPattern, number | number[]> = {
 };
 
 export async function haptic(p: HapticPattern) {
-  const profile = typeof window !== "undefined" ? window.localStorage.getItem("reson_haptic_profile") || "TACTILE" : "TACTILE";
+  const profile =
+    typeof window !== "undefined"
+      ? window.localStorage.getItem("reson_haptic_profile") || "TACTILE"
+      : "TACTILE";
   if (profile === "STEALTH") return;
 
   // 1. NATIVE CAPACITOR HAPTICS (iOS/Android APK)

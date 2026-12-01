@@ -2,11 +2,18 @@ import { Browser } from "@capacitor/browser";
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 
 export type AndroidVersion = { code: number; name: string };
-export type AndroidUpdateProgress = { stage: "preparing" | "permission" | "downloading" | "verifying"; received?: number; total?: number };
+export type AndroidUpdateProgress = {
+  stage: "preparing" | "permission" | "downloading" | "verifying";
+  received?: number;
+  total?: number;
+};
 
 const updater = registerPlugin<{
   getVersion(): Promise<AndroidVersion>;
-  addListener(event: "downloadProgress", listener: (progress: AndroidUpdateProgress) => void): Promise<PluginListenerHandle>;
+  addListener(
+    event: "downloadProgress",
+    listener: (progress: AndroidUpdateProgress) => void,
+  ): Promise<PluginListenerHandle>;
   install(version: AndroidVersion): Promise<{ state: "permission" | "installer" }>;
 }>("AndroidUpdater");
 
@@ -35,6 +42,7 @@ export async function latestAndroidVersion(): Promise<AndroidVersion | null> {
 }
 
 export async function downloadAndroidUpdater() {
-  const url = "https://github.com/baranaikooo/Antidote.app/releases/download/v1.0.0-alpha/Antidote-debug.apk";
+  const url =
+    "https://github.com/baranaikooo/Antidote.app/releases/download/v1.0.0-alpha/Antidote-debug.apk";
   await Browser.open({ url });
 }

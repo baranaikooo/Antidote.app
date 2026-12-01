@@ -29,7 +29,9 @@ vi.mock("@/lib/supabase", () => ({
   saveProfileVoiceIntro: mocks.saveProfileVoiceIntro,
   removeProfileVoiceIntro: mocks.removeProfileVoiceIntro,
 }));
-vi.mock("@/lib/conversations", () => ({ fetchSharedProfileVideos: mocks.fetchSharedProfileVideos }));
+vi.mock("@/lib/conversations", () => ({
+  fetchSharedProfileVideos: mocks.fetchSharedProfileVideos,
+}));
 vi.mock("@/hooks/use-haptics", () => ({ useHaptic: () => () => {} }));
 vi.mock("@/components/VideoRecorderModal", () => ({
   VideoRecorderModal: () => null,
@@ -44,7 +46,16 @@ function DossierWithAutosave({ user: initialUser, onUpdateUser, ...props }: Doss
     onUpdateUser(updater);
   };
   const profileAutosave = useProfileCustomizationAutosave(user?.id, update);
-  return user && <ProfileDossier {...props} user={user} onUpdateUser={update} profileAutosave={profileAutosave} />;
+  return (
+    user && (
+      <ProfileDossier
+        {...props}
+        user={user}
+        onUpdateUser={update}
+        profileAutosave={profileAutosave}
+      />
+    )
+  );
 }
 
 function AssetDossier(props: DossierProps) {
@@ -139,9 +150,19 @@ describe("AssetDossier Bento Profile", () => {
 
   it("automatically saves the latest edited answer and video order, and previews the answer", async () => {
     const onUpdateUser = vi.fn();
-    const user = { ...baseUser, videoUrls: ["https://example.com/first.mp4", "https://example.com/second.mp4"] };
+    const user = {
+      ...baseUser,
+      videoUrls: ["https://example.com/first.mp4", "https://example.com/second.mp4"],
+    };
     mocks.saveProfileCustomization.mockResolvedValue(undefined);
-    render(<AssetDossier user={user} onUpdateUser={onUpdateUser} onBack={vi.fn()} onSettings={vi.fn()} />);
+    render(
+      <AssetDossier
+        user={user}
+        onUpdateUser={onUpdateUser}
+        onBack={vi.fn()}
+        onSettings={vi.fn()}
+      />,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Upraviť profil" }));
     await screen.findByRole("dialog", { name: "Tvoj profil" });
@@ -171,7 +192,9 @@ describe("AssetDossier Bento Profile", () => {
 
   it("saves deletion after an in-flight write and keeps old private answers private", async () => {
     let finishFirstWrite!: () => void;
-    const firstWrite = new Promise<void>((resolve) => { finishFirstWrite = resolve; });
+    const firstWrite = new Promise<void>((resolve) => {
+      finishFirstWrite = resolve;
+    });
     mocks.saveProfileCustomization.mockReturnValueOnce(firstWrite).mockResolvedValue(undefined);
     const user = {
       ...baseUser,
@@ -182,9 +205,13 @@ describe("AssetDossier Bento Profile", () => {
         videoOrder: [0, 1, 2, 3],
       },
     };
-    render(<AssetDossier user={user} onUpdateUser={vi.fn()} onBack={vi.fn()} onSettings={vi.fn()} />);
+    render(
+      <AssetDossier user={user} onUpdateUser={vi.fn()} onBack={vi.fn()} onSettings={vi.fn()} />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Upraviť profil" }));
-    const answer = await screen.findByRole("textbox", { name: "Ako vyzerá tvoj ideálny voľný deň?" });
+    const answer = await screen.findByRole("textbox", {
+      name: "Ako vyzerá tvoj ideálny voľný deň?",
+    });
     fireEvent.change(answer, { target: { value: "Káva." } });
     await waitFor(() => expect(mocks.saveProfileCustomization).toHaveBeenCalledTimes(1));
     fireEvent.change(answer, { target: { value: "" } });
@@ -192,19 +219,27 @@ describe("AssetDossier Bento Profile", () => {
     expect(mocks.saveProfileCustomization).toHaveBeenCalledTimes(1);
 
     finishFirstWrite();
-    await waitFor(() => expect(mocks.saveProfileCustomization).toHaveBeenLastCalledWith("user-1", {
-      answers: { values: "Staršia súkromná odpoveď." },
-      featuredPrompt: null,
-      videoOrder: [0, 1, 2, 3],
-    }));
+    await waitFor(() =>
+      expect(mocks.saveProfileCustomization).toHaveBeenLastCalledWith("user-1", {
+        answers: { values: "Staršia súkromná odpoveď." },
+        featuredPrompt: null,
+        videoOrder: [0, 1, 2, 3],
+      }),
+    );
     expect(mocks.saveProfileCustomization).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the edited answer available to retry after a failed autosave", async () => {
-    mocks.saveProfileCustomization.mockRejectedValueOnce(new Error("Offline")).mockResolvedValue(undefined);
-    render(<AssetDossier user={baseUser} onUpdateUser={vi.fn()} onBack={vi.fn()} onSettings={vi.fn()} />);
+    mocks.saveProfileCustomization
+      .mockRejectedValueOnce(new Error("Offline"))
+      .mockResolvedValue(undefined);
+    render(
+      <AssetDossier user={baseUser} onUpdateUser={vi.fn()} onBack={vi.fn()} onSettings={vi.fn()} />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Upraviť profil" }));
-    const answer = await screen.findByRole("textbox", { name: "Ako vyzerá tvoj ideálny voľný deň?" });
+    const answer = await screen.findByRole("textbox", {
+      name: "Ako vyzerá tvoj ideálny voľný deň?",
+    });
     fireEvent.change(answer, { target: { value: "Káva." } });
     const retry = await screen.findByRole("button", { name: "Skúsiť znova" });
     expect(answer).toHaveValue("Káva.");
@@ -245,15 +280,13 @@ describe("AssetDossier Bento Profile", () => {
     expect(await screen.findByText("Odporúčané skladby")).toBeVisible();
     expect(screen.getByText("Origami (feat. Ben Cristovao)")).toBeVisible();
 
-    fireEvent.change(
-      screen.getByLabelText("Vyhľadať skladbu alebo vložiť odkaz zo Spotify"),
-      { target: { value: "Blinding Lights" } },
-    );
+    fireEvent.change(screen.getByLabelText("Vyhľadať skladbu alebo vložiť odkaz zo Spotify"), {
+      target: { value: "Blinding Lights" },
+    });
 
-    await waitFor(
-      () => expect(mocks.searchFavoriteSongs).toHaveBeenCalledWith("Blinding Lights"),
-      { timeout: 1500 },
-    );
+    await waitFor(() => expect(mocks.searchFavoriteSongs).toHaveBeenCalledWith("Blinding Lights"), {
+      timeout: 1500,
+    });
     expect(await screen.findByText("Blinding Lights")).toBeVisible();
 
     const selectBtn = screen.getByRole("button", { name: "Vybrať" });

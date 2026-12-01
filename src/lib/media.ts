@@ -225,12 +225,12 @@ export function recordStreamForMs(
 
   return new Promise((resolve, reject) => {
     let settled = false;
-    let timerId: number | undefined;
+    let clearTimer = () => {};
 
     const finishError = (err: unknown) => {
       if (settled) return;
       settled = true;
-      if (timerId !== undefined) window.clearTimeout(timerId);
+      clearTimer();
       reject(err instanceof Error ? err : new Error("MediaRecorder error"));
     };
 
@@ -241,7 +241,7 @@ export function recordStreamForMs(
     rec.onstop = () => {
       if (settled) return;
       settled = true;
-      if (timerId !== undefined) window.clearTimeout(timerId);
+      clearTimer();
       const blob = chunks.length
         ? new Blob(chunks, { type: mimeType })
         : new Blob([], { type: mimeType });
@@ -259,7 +259,7 @@ export function recordStreamForMs(
       return;
     }
 
-    timerId = window.setTimeout(() => {
+    const timerId = window.setTimeout(() => {
       try {
         if (rec.state !== "inactive") {
           if (typeof rec.requestData === "function") rec.requestData();
@@ -269,6 +269,7 @@ export function recordStreamForMs(
         finishError(err);
       }
     }, durationMs);
+    clearTimer = () => window.clearTimeout(timerId);
   });
 }
 
@@ -300,7 +301,10 @@ export async function openCamera(
   } catch (err) {
     const name = (err as DOMException)?.name;
     if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") {
-      return navigator.mediaDevices.getUserMedia({ video: true, audio: Boolean(constraints.audio) });
+      return navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: Boolean(constraints.audio),
+      });
     }
     throw err;
   }

@@ -301,7 +301,7 @@ type BanditArm = {
   reward: number;
   lastPull: number;
 };
-let banditArms: Map<string, BanditArm> = new Map();
+const banditArms: Map<string, BanditArm> = new Map();
 
 // Calculate dynamic resonance with adaptive weights
 export function calcResonance(
