@@ -75,7 +75,7 @@ it("offers one filter panel, keeps the draft on a failed save and retries a fail
   expect(onRefresh).toHaveBeenCalledOnce();
 });
 
-it("displays voice intro player, shared value compatibility, and song preview on match cards", async () => {
+it("keeps the opener with the voice intro and puts secondary profile details behind a disclosure", async () => {
   mocks.getSignedMediaUrl.mockResolvedValue("https://signed.example.com/intro.webm");
   render(
     <Dashboard
@@ -130,6 +130,12 @@ it("displays voice intro player, shared value compatibility, and song preview on
     />,
   );
 
+  const action = screen.getByRole("button", { name: "Otvoriť spoločnú otázku" });
+  const summary = screen.getByText("Viac o profile", { selector: "summary" });
+  expect(action).toBeVisible();
+  expect(action.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByText(/Zhoda hodnôt 90 %/)).not.toBeVisible();
+  fireEvent.click(summary);
   expect(screen.getByText(/Zhoda hodnôt 90 %/)).toBeVisible();
   expect(screen.getByText("Obaja: Rodina")).toBeVisible();
   expect(screen.getByText("Obaja počúvate: Arctic Monkeys")).toBeVisible();

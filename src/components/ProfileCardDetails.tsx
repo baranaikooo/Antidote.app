@@ -1,6 +1,7 @@
 import { Disc3, ExternalLink, Pause, Play, Sparkles } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { VoiceIntroPlayer } from "@/components/VoiceIntroPlayer";
+import { DisclosureSummary } from "@/components/ui/disclosure-summary";
 import type { FavoriteSong } from "@/lib/favorite-song";
 import type { MatchCompatibility } from "@/lib/match-compatibility";
 import { profilePromptQuestion } from "@/lib/profile-customization";
@@ -13,6 +14,7 @@ export function ProfileCardDetails({
   voiceIntroUrl,
   voiceIntroDuration,
   voiceIntroLoading = false,
+  opener,
 }: {
   answer?: string | null;
   prompt?: string | null;
@@ -21,6 +23,7 @@ export function ProfileCardDetails({
   voiceIntroUrl?: string | null;
   voiceIntroDuration?: number | null;
   voiceIntroLoading?: boolean;
+  opener?: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [songPlaying, setSongPlaying] = useState(false);
@@ -29,7 +32,7 @@ export function ProfileCardDetails({
 
   const reflection = answer?.trim();
   const excerpt = reflection && Array.from(reflection).slice(0, 112).join("");
-  const canExpand = Boolean(reflection && excerpt !== reflection);
+  const canExpand = !opener && Boolean(reflection && excerpt !== reflection);
   const question = profilePromptQuestion(prompt);
 
   useEffect(() => {
@@ -63,21 +66,8 @@ export function ProfileCardDetails({
     }
   }
 
-  return (
+  const details = (
     <>
-      {(voiceIntroUrl || voiceIntroLoading) && (
-        <VoiceIntroPlayer
-          url={voiceIntroUrl}
-          duration={voiceIntroDuration}
-          loading={voiceIntroLoading}
-          compact
-          onBeforePlay={() => songAudioRef.current?.pause()}
-          registerPause={(fn) => {
-            pauseVoiceRef.current = fn;
-          }}
-        />
-      )}
-
       {reflection && (
         <div className="match-card-reflection">
           {question && (
@@ -197,6 +187,37 @@ export function ProfileCardDetails({
           </div>
         </section>
       )}
+    </>
+  );
+
+  return (
+    <>
+      {(voiceIntroUrl || voiceIntroLoading) && (
+        <VoiceIntroPlayer
+          url={voiceIntroUrl}
+          duration={voiceIntroDuration}
+          loading={voiceIntroLoading}
+          compact
+          onBeforePlay={() => songAudioRef.current?.pause()}
+          registerPause={(fn) => {
+            pauseVoiceRef.current = fn;
+          }}
+        />
+      )}
+      {opener}
+      {opener
+        ? (reflection || compatibility || favoriteSong) && (
+            <details
+              className="match-card-detail"
+              onToggle={(event) => {
+                if (!event.currentTarget.open) songAudioRef.current?.pause();
+              }}
+            >
+              <DisclosureSummary>Viac o profile</DisclosureSummary>
+              <div className="grid gap-3">{details}</div>
+            </details>
+          )
+        : details}
     </>
   );
 }

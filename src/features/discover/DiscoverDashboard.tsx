@@ -139,7 +139,7 @@ export function MatchCard({
   }, [match.id, position]);
 
   return (
-    <article ref={card} className="match-card">
+    <article ref={card} className="match-card discover-match-card">
       <div className="match-card-person">
         <MatchCardIdentity
           name={match.name}
@@ -168,11 +168,13 @@ export function MatchCard({
           voiceIntroLoading={
             voiceIntroState.path === match.voiceIntroPath && voiceIntroState.loading
           }
+          opener={
+            <button type="button" onClick={onSelect} disabled={busy} className="match-card-action">
+              {busy ? "Otváram rozhovor…" : "Otvoriť spoločnú otázku"}
+              <MessageCircle className="size-5 shrink-0" aria-hidden="true" />
+            </button>
+          }
         />
-        <button type="button" onClick={onSelect} disabled={busy} className="match-card-action">
-          {busy ? "Otváram rozhovor…" : "Otvoriť spoločnú otázku"}
-          <MessageCircle className="size-5 shrink-0" aria-hidden="true" />
-        </button>
       </div>
     </article>
   );
