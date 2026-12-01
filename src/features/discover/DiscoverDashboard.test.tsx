@@ -17,11 +17,14 @@ afterEach(() => {
 });
 
 it("offers one filter panel, keeps the draft on a failed save and retries a failed search", async () => {
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   const onRefresh = vi.fn();
   const onSaveFilters = vi
     .fn()
@@ -141,7 +144,5 @@ it("keeps the opener with the voice intro and puts secondary profile details beh
   expect(screen.getByText("Obaja počúvate: Arctic Monkeys")).toBeVisible();
   expect(screen.getByText("R U Mine?")).toBeVisible();
   expect(screen.getByRole("button", { name: "Prehrať ukážku R U Mine?" })).toBeVisible();
-  expect(
-    await screen.findByRole("button", { name: "Prehrať: Hlasová vizitka" }),
-  ).toBeEnabled();
+  expect(await screen.findByRole("button", { name: "Prehrať: Hlasová vizitka" })).toBeEnabled();
 });

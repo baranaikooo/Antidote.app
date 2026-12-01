@@ -25,11 +25,7 @@ export function Briefing({ onBegin }: { onBegin: () => void }) {
           Žiadne správne odpovede — iba to, čo je ti blízke.
         </p>
       </div>
-      <button
-        type="button"
-        onClick={onBegin}
-        className="match-card-action mt-6"
-      >
+      <button type="button" onClick={onBegin} className="match-card-action mt-6">
         <span>Začať</span>
         <ChevronRight className="size-5" aria-hidden="true" />
       </button>
@@ -71,9 +67,7 @@ export function Processing({
       >
         <div className="h-full w-full origin-left bg-coral animate-[camera-progress_4.2s_linear_both]" />
       </div>
-      <p className="mt-4 text-sm text-muted-foreground">
-        Hľadáme spojenia podľa tvojich odpovedí.
-      </p>
+      <p className="mt-4 text-sm text-muted-foreground">Hľadáme spojenia podľa tvojich odpovedí.</p>
       <button type="button" onClick={onDone} className="priority-primary mt-5">
         Pokračovať do Spojení
         <ChevronRight className="size-4" aria-hidden="true" />

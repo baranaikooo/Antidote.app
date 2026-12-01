@@ -83,13 +83,11 @@ export function PermissionPrimer({
         <h1 id="permission-primer-heading" className="permission-primer-title">
           {isNotifications ? (
             <>
-              Jeden klik a neujde ti{" "}
-              <span className="permission-primer-accent">odpoveď</span>
+              Jeden klik a neujde ti <span className="permission-primer-accent">odpoveď</span>
             </>
           ) : (
             <>
-              Spojenia priamo{" "}
-              <span className="permission-primer-accent">v tvojom okolí</span>
+              Spojenia priamo <span className="permission-primer-accent">v tvojom okolí</span>
             </>
           )}
         </h1>
@@ -139,11 +137,7 @@ export function PermissionPrimer({
           {cards.map((card, index) => {
             const Icon = card.icon;
             return (
-              <div
-                key={card.id}
-                className="permission-primer-toast"
-                data-depth={index}
-              >
+              <div key={card.id} className="permission-primer-toast" data-depth={index}>
                 <div className="permission-primer-badge">
                   {Icon ? (
                     <Icon className="size-4" aria-hidden="true" />

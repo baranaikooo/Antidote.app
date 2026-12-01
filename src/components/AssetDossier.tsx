@@ -47,11 +47,7 @@ import {
 import { type UserProfile } from "@/lib/resonance";
 import { useHaptic } from "@/hooks/use-haptics";
 import type { ProfileCustomizationAutosave } from "@/hooks/use-profile-customization-autosave";
-import {
-  removeProfileVoiceIntro,
-  saveProfileVoiceIntro,
-  supabase,
-} from "@/lib/supabase";
+import { removeProfileVoiceIntro, saveProfileVoiceIntro, supabase } from "@/lib/supabase";
 import { readProfileCustomization } from "@/lib/profile-customization";
 
 interface AssetDossierProps {
@@ -187,7 +183,9 @@ export function AssetDossier({
         setMusicSearchError("");
       } else {
         setMusicResults([]);
-        setMusicSearchError("Nenašla sa žiadna skladba. Skús iný názov alebo vlož odkaz zo Spotify.");
+        setMusicSearchError(
+          "Nenašla sa žiadna skladba. Skús iný názov alebo vlož odkaz zo Spotify.",
+        );
       }
     } catch {
       if (reqId !== musicRequestRef.current) return;
@@ -237,9 +235,7 @@ export function AssetDossier({
       const userId = user.id || "00000000-0000-0000-0000-000000000001";
       const saved = await saveFavoriteSong(userId, song);
       stopPreviewAudio();
-      onUpdateUser((previous) =>
-        previous ? { ...previous, favoriteSong: saved } : previous,
-      );
+      onUpdateUser((previous) => (previous ? { ...previous, favoriteSong: saved } : previous));
       haptic("success");
       setActiveSheet(null);
       toast.success(saved ? "Obľúbená skladba uložená." : "Skladba bola odstránená.");
@@ -359,9 +355,12 @@ export function AssetDossier({
             drawFrame();
             const validDurationMs =
               Number.isFinite(video.duration) && video.duration > 0 ? video.duration * 1000 : 3000;
-            setTimeout(() => {
-              if (mediaRecorder.state === "recording") video.pause();
-            }, Math.min(3000, validDurationMs));
+            setTimeout(
+              () => {
+                if (mediaRecorder.state === "recording") video.pause();
+              },
+              Math.min(3000, validDurationMs),
+            );
           })
           .catch((err) => {
             cleanup();
@@ -594,7 +593,9 @@ export function AssetDossier({
     <>
       <p
         role="status"
-        className={saveStatus === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
+        className={
+          saveStatus === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"
+        }
       >
         {PROFILE_SAVE_MESSAGES[saveStatus]}
       </p>
@@ -650,23 +651,36 @@ export function AssetDossier({
           />
 
           <div className="profile-card-actions">
-            <button type="button" className="profile-edit-action" onClick={() => openProfileEditor("edit")}>
+            <button
+              type="button"
+              className="profile-edit-action"
+              onClick={() => openProfileEditor("edit")}
+            >
               <Pencil className="size-4" aria-hidden="true" /> Upraviť profil
             </button>
-            <button type="button" className="profile-preview-action" onClick={() => openProfileEditor("preview")}>
+            <button
+              type="button"
+              className="profile-preview-action"
+              onClick={() => openProfileEditor("preview")}
+            >
               <Eye className="size-4" aria-hidden="true" /> Náhľad
             </button>
           </div>
         </article>
 
         <section className="profile-overview" aria-label="Obsah profilu">
-          <section className="profile-panel profile-voice-intro" aria-labelledby="profile-voice-intro-heading">
+          <section
+            className="profile-panel profile-voice-intro"
+            aria-labelledby="profile-voice-intro-heading"
+          >
             <div className="profile-panel-heading">
               <h3 id="profile-voice-intro-heading">Hlasová vizitka</h3>
               <button
                 type="button"
                 className="profile-section-action"
-                aria-label={user.voiceIntroUrl ? "Zmeniť hlasovú vizitku" : "Nahrať hlasovú vizitku"}
+                aria-label={
+                  user.voiceIntroUrl ? "Zmeniť hlasovú vizitku" : "Nahrať hlasovú vizitku"
+                }
                 onClick={() => {
                   haptic("tap");
                   setActiveSheet("voice-intro");
@@ -684,7 +698,8 @@ export function AssetDossier({
               />
             ) : (
               <p className="text-sm text-muted-foreground">
-                Nahraj krátky 10-sekundový pozdrav, ktorý si ostatní vypočujú priamo na tvojej karte v Spojeniach.
+                Nahraj krátky 10-sekundový pozdrav, ktorý si ostatní vypočujú priamo na tvojej karte
+                v Spojeniach.
               </p>
             )}
           </section>
@@ -694,7 +709,9 @@ export function AssetDossier({
             snippets={snippets}
             onEdit={(section) => openProfileEditor("edit", section)}
           />
-          {activeSheet !== "editor" && (saveStatus === "error" || saveStatus === "waiting") && saveFeedback}
+          {activeSheet !== "editor" &&
+            (saveStatus === "error" || saveStatus === "waiting") &&
+            saveFeedback}
 
           <section className="profile-panel profile-music" aria-labelledby="profile-music-heading">
             <div className="flex items-center justify-between gap-2">
@@ -790,7 +807,10 @@ export function AssetDossier({
               </div>
             )}
           </section>
-          <section className="profile-panel profile-personality" aria-labelledby="profile-personality-heading">
+          <section
+            className="profile-panel profile-personality"
+            aria-labelledby="profile-personality-heading"
+          >
             <div className="profile-panel-heading">
               <h3 id="profile-personality-heading">Osobnosť</h3>
               <button
@@ -829,12 +849,19 @@ export function AssetDossier({
               </DrawerDescription>
             </div>
             <DrawerClose asChild>
-              <button type="button" className="personal-icon-button shrink-0" aria-label="Zavrieť editor profilu">
+              <button
+                type="button"
+                className="personal-icon-button shrink-0"
+                aria-label="Zavrieť editor profilu"
+              >
                 <X className="size-5" aria-hidden="true" />
               </button>
             </DrawerClose>
           </DrawerHeader>
-          <div data-vaul-no-drag className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">
+          <div
+            data-vaul-no-drag
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y"
+          >
             <ProfileEditor
               user={user}
               snippets={snippets}
@@ -1063,7 +1090,10 @@ export function AssetDossier({
                 <span className="text-muted-foreground">Hĺbka uvažovania</span>
                 <span className="font-semibold tabular-nums">{cognitiveDepthPct} %</span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                aria-hidden="true"
+              >
                 <div
                   className="h-full rounded-full bg-accent"
                   style={{ width: `${cognitiveDepthPct}%` }}
@@ -1075,7 +1105,10 @@ export function AssetDossier({
                 <span className="text-muted-foreground">Svedomitosť</span>
                 <span className="font-semibold tabular-nums">{conscientiousnessPct} %</span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                aria-hidden="true"
+              >
                 <div
                   className="h-full rounded-full bg-accent"
                   style={{ width: `${conscientiousnessPct}%` }}
@@ -1087,7 +1120,10 @@ export function AssetDossier({
                 <span className="text-muted-foreground">Extraverzia</span>
                 <span className="font-semibold tabular-nums">{extraversionPct} %</span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                aria-hidden="true"
+              >
                 <div
                   className="h-full rounded-full bg-accent"
                   style={{ width: `${extraversionPct}%` }}
@@ -1185,9 +1221,7 @@ export function AssetDossier({
           <div className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-background/90 p-4 backdrop-blur-sm">
             <div className="editorial-dock w-full max-w-xs space-y-3 p-6 text-center animate-fade-up">
               <Loader2 className="mx-auto size-8 animate-spin text-accent-ink" aria-hidden="true" />
-              <h3 className="font-display text-base font-bold text-foreground">
-                Spracúvam video…
-              </h3>
+              <h3 className="font-display text-base font-bold text-foreground">Spracúvam video…</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 Komprimujem a ukladám tvoj moment. Môže to trvať niekoľko sekúnd.
               </p>

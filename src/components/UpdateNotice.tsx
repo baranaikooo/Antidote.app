@@ -33,7 +33,9 @@ function useAndroidRelease(enabled: boolean) {
     }
 
     void loadInstalled().catch(() => {});
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [enabled]);
 
   useEffect(() => {
@@ -46,7 +48,11 @@ function useAndroidRelease(enabled: boolean) {
       try {
         const version = await latestAndroidVersion();
         if (active) {
-          setAvailable(version && (platform === "legacy" || version.code > (installed?.code ?? 0)) ? version : null);
+          setAvailable(
+            version && (platform === "legacy" || version.code > (installed?.code ?? 0))
+              ? version
+              : null,
+          );
         }
       } catch {
         // Keep the last known release during temporary network failures.
@@ -55,7 +61,7 @@ function useAndroidRelease(enabled: boolean) {
       }
     }
     void check();
-    const interval = window.setInterval(check, 15_000);
+    const interval = window.setInterval(check, 30 * 60 * 1000);
     document.addEventListener("visibilitychange", check);
     window.addEventListener("online", check);
     return () => {
@@ -70,7 +76,7 @@ function useAndroidRelease(enabled: boolean) {
     setBusy(true);
     setMessage("Kontrolujem aktualizácie…");
     try {
-      const current = installed ?? await installedAndroidVersion();
+      const current = installed ?? (await installedAndroidVersion());
       const version = await latestAndroidVersion();
       const newer = version && version.code > current.code ? version : null;
       setInstalled(current);
@@ -91,12 +97,16 @@ function useAndroidRelease(enabled: boolean) {
     try {
       if (platform === "legacy") {
         await downloadAndroidUpdater();
-        setMessage("Po stiahnutí otvor APK a potvrď aktualizáciu. Ďalšie verzie nainštaluješ priamo tu.");
+        setMessage(
+          "Po stiahnutí otvor APK a potvrď aktualizáciu. Ďalšie verzie nainštaluješ priamo tu.",
+        );
       } else if (available) {
         const { state } = await installAndroidUpdate(available, setProgress);
-        setMessage(state === "permission"
-          ? "Inštalácia z Antidote nie je povolená. Ťukni na Stiahnuť a povoľ ju v Androide."
-          : "Potvrď aktualizáciu v okne Androidu.");
+        setMessage(
+          state === "permission"
+            ? "Inštalácia z Antidote nie je povolená. Ťukni na Stiahnuť a povoľ ju v Androide."
+            : "Potvrď aktualizáciu v okne Androidu.",
+        );
       }
     } catch {
       setMessage("Aktualizáciu sa nepodarilo pripraviť. Skús to znova.");
@@ -111,14 +121,21 @@ function useAndroidRelease(enabled: boolean) {
 
 const AndroidUpdateContext = createContext<ReturnType<typeof useAndroidRelease> | null>(null);
 
-export function AndroidUpdateProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+export function AndroidUpdateProvider({
+  enabled,
+  children,
+}: {
+  enabled: boolean;
+  children: ReactNode;
+}) {
   const update = useAndroidRelease(enabled);
   return <AndroidUpdateContext.Provider value={update}>{children}</AndroidUpdateContext.Provider>;
 }
 
 function AndroidProgress({ progress }: { progress: UpdateProgress }) {
   const { stage, received = 0, total = 0 } = progress;
-  const fraction = stage === "downloading" && total > 0 ? Math.min(1, Math.max(0, received / total)) : null;
+  const fraction =
+    stage === "downloading" && total > 0 ? Math.min(1, Math.max(0, received / total)) : null;
   const percentage = fraction === null ? undefined : Math.floor(fraction * 100);
   const label = {
     preparing: "Pripravujem aktualizáciu…",
@@ -133,8 +150,13 @@ function AndroidProgress({ progress }: { progress: UpdateProgress }) {
         <span role="status">{label}</span>
         {percentage !== undefined && <span aria-hidden="true">{percentage} %</span>}
       </div>
-      <div className="update-progress-track" role="progressbar" aria-label={label}
-        aria-valuenow={percentage} data-indeterminate={fraction === null}>
+      <div
+        className="update-progress-track"
+        role="progressbar"
+        aria-label={label}
+        aria-valuenow={percentage}
+        data-indeterminate={fraction === null}
+      >
         <span style={{ transform: `scaleX(${fraction ?? 1})` }} />
       </div>
     </div>
@@ -156,18 +178,30 @@ export function AndroidUpdateSettings() {
       </DisclosureSummary>
       <div className="border-t border-border pb-2 pt-3">
         {update.available && (
-          <p className="mb-3 text-sm text-muted-foreground">Dostupná verzia {update.available.name}</p>
+          <p className="mb-3 text-sm text-muted-foreground">
+            Dostupná verzia {update.available.name}
+          </p>
         )}
         <button
           type="button"
           className="personal-action"
           disabled={update.busy}
-          onClick={() => void (update.available || update.platform === "legacy" ? update.install() : update.checkNow())}
+          onClick={() =>
+            void (update.available || update.platform === "legacy"
+              ? update.install()
+              : update.checkNow())
+          }
         >
-          {update.platform === "legacy" || update.available ? "Stiahnuť aktualizáciu" : "Skontrolovať aktualizácie"}
+          {update.platform === "legacy" || update.available
+            ? "Stiahnuť aktualizáciu"
+            : "Skontrolovať aktualizácie"}
         </button>
         {update.progress && <AndroidProgress progress={update.progress} />}
-        {update.message && <p className="personal-intro" role="status">{update.message}</p>}
+        {update.message && (
+          <p className="personal-intro" role="status">
+            {update.message}
+          </p>
+        )}
       </div>
     </details>
   );
@@ -179,7 +213,8 @@ export function UpdateNotice() {
   const [notice, setNotice] = useState<"available" | "installed" | null>(null);
   const android = useContext(AndroidUpdateContext);
   const [dismissedAndroidVersion, setDismissedAndroidVersion] = useState<number>();
-  const androidRelease = android?.available?.code !== dismissedAndroidVersion ? android?.available : null;
+  const androidRelease =
+    android?.available?.code !== dismissedAndroidVersion ? android?.available : null;
 
   useEffect(() => {
     if (androidUpdatePlatform()) return;
@@ -224,10 +259,23 @@ export function UpdateNotice() {
     return (
       <div className="update-notice">
         <RefreshCw size={18} aria-hidden="true" />
-        {android.progress ? <AndroidProgress progress={android.progress} /> :
-          <span role="status">{android.message || `Android verzia ${androidRelease.name} je dostupná.`}</span>}
-        <button type="button" onClick={() => void android.install()} disabled={android.busy}>Stiahnuť</button>
-        <button type="button" className="update-notice-close" onClick={() => setDismissedAndroidVersion(androidRelease.code)} disabled={android.busy} aria-label="Zavrieť oznámenie">
+        {android.progress ? (
+          <AndroidProgress progress={android.progress} />
+        ) : (
+          <span role="status">
+            {android.message || `Android verzia ${androidRelease.name} je dostupná.`}
+          </span>
+        )}
+        <button type="button" onClick={() => void android.install()} disabled={android.busy}>
+          Stiahnuť
+        </button>
+        <button
+          type="button"
+          className="update-notice-close"
+          onClick={() => setDismissedAndroidVersion(androidRelease.code)}
+          disabled={android.busy}
+          aria-label="Zavrieť oznámenie"
+        >
           <X size={18} aria-hidden="true" />
         </button>
       </div>
@@ -239,11 +287,20 @@ export function UpdateNotice() {
   return (
     <div className="update-notice" role="status">
       <RefreshCw size={18} aria-hidden="true" />
-      <span>{notice === "available" ? "K dispozícii je nová verzia." : "Aplikácia bola aktualizovaná."}</span>
+      <span>
+        {notice === "available" ? "K dispozícii je nová verzia." : "Aplikácia bola aktualizovaná."}
+      </span>
       {notice === "available" && (
-        <button type="button" onClick={() => window.location.reload()}>Obnoviť</button>
+        <button type="button" onClick={() => window.location.reload()}>
+          Obnoviť
+        </button>
       )}
-      <button type="button" className="update-notice-close" onClick={() => setNotice(null)} aria-label="Zavrieť oznámenie">
+      <button
+        type="button"
+        className="update-notice-close"
+        onClick={() => setNotice(null)}
+        aria-label="Zavrieť oznámenie"
+      >
         <X size={18} aria-hidden="true" />
       </button>
     </div>

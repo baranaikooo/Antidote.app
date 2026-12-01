@@ -136,7 +136,6 @@ export function Chamber({
       }
       if (micStreamRef.current) stopStream(micStreamRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function pickMime(): string {

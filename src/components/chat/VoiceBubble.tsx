@@ -45,7 +45,9 @@ export function VoiceBubble({
 
   useEffect(() => {
     try {
-      setListened(Boolean(msg.read) || localStorage.getItem(`antidote:voice-listened:${msg.id}`) === "true");
+      setListened(
+        Boolean(msg.read) || localStorage.getItem(`antidote:voice-listened:${msg.id}`) === "true",
+      );
     } catch {
       setListened(Boolean(msg.read));
     }

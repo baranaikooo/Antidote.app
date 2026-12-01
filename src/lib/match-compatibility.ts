@@ -66,7 +66,11 @@ export function computeMatchCompatibility({
       .sort((a, b) => b.minTokens - a.minTokens || b.combined - a.combined)
       .slice(0, 3)
       .map((entry) => entry.label);
-  } else if (viewerTopPriority && candidateTopPriority && viewerTopPriority === candidateTopPriority) {
+  } else if (
+    viewerTopPriority &&
+    candidateTopPriority &&
+    viewerTopPriority === candidateTopPriority
+  ) {
     const label = priorityLabel(viewerTopPriority);
     if (label) sharedPriorities = [label];
   }

@@ -87,11 +87,7 @@ export function VoiceIntroPlayer({
       : 0;
 
   return (
-    <div
-      className="voice-intro-player"
-      data-playing={playing}
-      data-compact={compact}
-    >
+    <div className="voice-intro-player" data-playing={playing} data-compact={compact}>
       <audio
         ref={audioRef}
         src={url || undefined}

@@ -14,13 +14,21 @@ export class BackgroundGeoEngine {
 
   static setDistanceFilter(density: GeoDensity) {
     this.distanceFilter = GEO_DENSITY_FILTERS[density] || 2000;
-    console.info(`[BackgroundGeoEngine] distanceFilter updated dynamically to: ${this.distanceFilter} meters`);
-    
-    // In a real Native Capacitor app, we would configure the background geolocation plugin here:
-    // e.g. BackgroundGeolocation.configure({ distanceFilter: this.distanceFilter });
-    if (typeof window !== "undefined" && (window as any).BackgroundGeolocation) {
+    console.info(
+      `[BackgroundGeoEngine] distanceFilter updated dynamically to: ${this.distanceFilter} meters`,
+    );
+
+    const nativeGeo =
+      typeof window !== "undefined"
+        ? (
+            window as Window & {
+              BackgroundGeolocation?: { configure: (opts: { distanceFilter: number }) => void };
+            }
+          ).BackgroundGeolocation
+        : undefined;
+    if (nativeGeo) {
       try {
-        (window as any).BackgroundGeolocation.configure({
+        nativeGeo.configure({
           distanceFilter: this.distanceFilter,
         });
       } catch (err) {

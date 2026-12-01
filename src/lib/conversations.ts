@@ -73,15 +73,24 @@ export async function fetchSharedProfileVideos(ownerId: string): Promise<string[
     p_owner: ownerId,
   });
   if (error) throw error;
-  const urls = await Promise.all(
-    ((data ?? []) as { path: string }[]).map(async ({ path: objectPath }) => {
-      const path = getOwnerStoragePath(objectPath, ownerId);
-      if (!path) return null;
-      const signed = await supabase.storage.from("media-snippets").createSignedUrl(path, 300);
-      return signed.data?.signedUrl ?? null;
-    }),
+  const paths = ((data ?? []) as { path: string }[])
+    .map(({ path: objectPath }) => getOwnerStoragePath(objectPath, ownerId))
+    .filter((path): path is string => path !== null);
+  if (!paths.length) return [];
+
+  const { data: signed, error: signError } = await supabase.storage
+    .from("media-snippets")
+    .createSignedUrls(paths, 300);
+  if (signError || !signed) return [];
+
+  const byPath = new Map(
+    signed
+      .filter((item): item is { error: string | null; path: string | null; signedUrl: string } =>
+        Boolean(item.path && item.signedUrl),
+      )
+      .map((item) => [item.path!, item.signedUrl]),
   );
-  return urls.filter((url): url is string => url !== null);
+  return paths.map((path) => byPath.get(path)).filter((url): url is string => Boolean(url));
 }
 
 function getOwnerStoragePath(raw: string, ownerId: string): string | null {

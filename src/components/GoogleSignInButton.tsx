@@ -172,7 +172,11 @@ export function GoogleSignInButton({
           <GoogleMark />
           <span className="text-sm font-semibold">Pokračovať cez Google</span>
         </button>
-        {launchFailed && <p role="alert" className="mt-2 text-sm">Google prihlásenie sa nepodarilo spustiť. Skús to znova.</p>}
+        {launchFailed && (
+          <p role="alert" className="mt-2 text-sm">
+            Google prihlásenie sa nepodarilo spustiť. Skús to znova.
+          </p>
+        )}
       </>
     );
   }

@@ -2,7 +2,7 @@ import { createClient, type AuthChangeEvent, type Session } from "@supabase/supa
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
-import { ChatMessage } from "./resonance";
+import { ChatMessage, type UserProfile } from "./resonance";
 import { readPriorityDistribution } from "./priority-distribution";
 import { readSituationScores } from "./situation-scores";
 import { readChatGif } from "./chat-reactions";
@@ -45,13 +45,16 @@ if (isNative) {
     if (error) throw error;
     if (Capacitor.isPluginAvailable("Browser")) await Browser.close();
   };
-  const reportCallbackFailure = () => console.warn("Antidote could not complete the Google sign-in callback.");
+  const reportCallbackFailure = () =>
+    console.warn("Antidote could not complete the Google sign-in callback.");
   void App.addListener("appUrlOpen", ({ url }) => {
     void handleAuthUrl(url).catch(reportCallbackFailure);
   }).catch(reportCallbackFailure);
-  void App.getLaunchUrl().then((result) => {
-    if (result?.url) return handleAuthUrl(result.url);
-  }).catch(reportCallbackFailure);
+  void App.getLaunchUrl()
+    .then((result) => {
+      if (result?.url) return handleAuthUrl(result.url);
+    })
+    .catch(reportCallbackFailure);
 }
 
 export const supabaseLogs: string[] = [];
@@ -81,7 +84,10 @@ export async function signInWithGoogle() {
   const origin = window.location.origin;
   const needsRelay = isNative || origin === "https://antidotesk.vercel.app";
   // Supabase's configured Site URL is the legacy alias of the production deployment.
-  const redirectTo = new URL("/", needsRelay ? "https://reson-analytical-composer.vercel.app" : origin);
+  const redirectTo = new URL(
+    "/",
+    needsRelay ? "https://reson-analytical-composer.vercel.app" : origin,
+  );
   if (isNative) {
     if (!Capacitor.isPluginAvailable("Browser")) throw new Error("System browser unavailable");
     redirectTo.searchParams.set("native_auth", "1");
@@ -129,7 +135,9 @@ export async function getCurrentUser() {
   return user;
 }
 
-export function onAuthStateChange(callback: (event: AuthChangeEvent, session: Session | null) => void) {
+export function onAuthStateChange(
+  callback: (event: AuthChangeEvent, session: Session | null) => void,
+) {
   return supabase.auth.onAuthStateChange(callback);
 }
 
@@ -169,22 +177,15 @@ export async function uploadSnippetVideo(
   return { url: signedData.signedUrl, error: null };
 }
 
-/**
- * Resolves a storage path or full Supabase URL into a fresh Signed URL.
- * Supports private buckets: "media-snippets", "voice-messages".
- * Default expiresIn is 7 days (604800 seconds).
- */
-export async function getSignedMediaUrl(
+function extractStoragePath(
   bucket: string,
   pathOrUrl?: string | null,
-  expiresInSeconds: number = 60 * 60 * 24 * 7
-): Promise<string> {
-  if (!pathOrUrl) return "";
+): { directUrl?: string; path?: string } {
+  if (!pathOrUrl) return { directUrl: "" };
   if (pathOrUrl.startsWith("blob:") || pathOrUrl.startsWith("data:")) {
-    return pathOrUrl;
+    return { directUrl: pathOrUrl };
   }
 
-  // Extract storage path if a full URL was provided
   let path = pathOrUrl;
   const publicPrefix = `/storage/v1/object/public/${bucket}/`;
   const signPrefix = `/storage/v1/object/sign/${bucket}/`;
@@ -198,56 +199,152 @@ export async function getSignedMediaUrl(
     }
   }
 
-  // If path is still an external URL (not in this bucket), return as is
   if (path.startsWith("http://") || path.startsWith("https://")) {
-    return path;
+    return { directUrl: path };
   }
+
+  try {
+    return { path: decodeURIComponent(path) };
+  } catch {
+    return { path };
+  }
+}
+
+/**
+ * Resolves a storage path or full Supabase URL into a fresh Signed URL.
+ * Supports private buckets: "media-snippets", "voice-messages", "voice-intros".
+ * Default expiresIn is 7 days (604800 seconds).
+ */
+export async function getSignedMediaUrl(
+  bucket: string,
+  pathOrUrl?: string | null,
+  expiresInSeconds: number = 60 * 60 * 24 * 7,
+): Promise<string> {
+  const parsed = extractStoragePath(bucket, pathOrUrl);
+  if (parsed.directUrl !== undefined) return parsed.directUrl;
+  if (!parsed.path) return "";
 
   try {
     const { data, error } = await supabase.storage
       .from(bucket)
-      .createSignedUrl(decodeURIComponent(path), expiresInSeconds);
+      .createSignedUrl(parsed.path, expiresInSeconds);
 
     if (error || !data?.signedUrl) {
-      console.warn(`[getSignedMediaUrl] Failed to sign URL for ${bucket}/${path}:`, error);
-      return pathOrUrl;
+      console.warn(`[getSignedMediaUrl] Failed to sign URL for ${bucket}/${parsed.path}:`, error);
+      return "";
     }
 
     return data.signedUrl;
   } catch (err) {
     console.error(`[getSignedMediaUrl] Error creating signed URL:`, err);
-    return pathOrUrl;
+    return "";
   }
 }
 
-export async function recordLivenessVerified(videoUrl?: string): Promise<{ success: boolean; error?: string }> {
+/**
+ * Batch-signs multiple storage paths in a single request to avoid N+1 signing calls.
+ */
+export async function getSignedMediaUrls(
+  bucket: string,
+  pathsOrUrls: (string | null | undefined)[],
+  expiresInSeconds: number = 60 * 60 * 24 * 7,
+): Promise<string[]> {
+  const parsed = pathsOrUrls.map((entry) => extractStoragePath(bucket, entry));
+  const uniquePaths = Array.from(
+    new Set(parsed.map((item) => item.path).filter((p): p is string => Boolean(p))),
+  );
+  if (uniquePaths.length === 0) {
+    return parsed.map((item) => item.directUrl ?? "");
+  }
+
+  const byPath = new Map<string, string>();
+  try {
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .createSignedUrls(uniquePaths, expiresInSeconds);
+    if (!error && data) {
+      for (const item of data) {
+        if (item.path && item.signedUrl) {
+          byPath.set(item.path, item.signedUrl);
+        }
+      }
+    }
+  } catch (err) {
+    console.error(`[getSignedMediaUrls] Batch sign failed for ${bucket}:`, err);
+  }
+
+  return parsed.map((item) => {
+    if (item.directUrl !== undefined) return item.directUrl;
+    if (!item.path) return "";
+    return byPath.get(item.path) ?? "";
+  });
+}
+
+export type LivenessProof = {
+  blob: Blob;
+  challengeSteps: string[];
+  durationMs: number;
+};
+
+export async function recordLivenessVerified(
+  proof?: LivenessProof,
+): Promise<{ success: boolean; error?: string }> {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData.session?.access_token;
-    if (!token) {
+    const userId = sessionData.session?.user?.id;
+    if (!token || !userId) {
       return { success: false, error: "No active session" };
     }
 
+    if (!proof || proof.blob.size < 1024) {
+      return { success: false, error: "Chýba platný videozáznam overenia." };
+    }
+
+    const baseMime = (proof.blob.type || "video/webm").split(";")[0].trim() || "video/webm";
+    const ext = baseMime.includes("mp4") ? "mp4" : baseMime.includes("quicktime") ? "mov" : "webm";
+    const storagePath = `${userId}/liveness_${Date.now()}_${crypto.randomUUID().toLowerCase()}.${ext}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from("media-snippets")
+      .upload(storagePath, proof.blob, {
+        contentType: baseMime,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.warn("[Supabase] Liveness video upload failed:", uploadError);
+      return { success: false, error: uploadError.message };
+    }
+
     const { error } = await supabase.functions.invoke("verify-liveness", {
-      body: { video_url: videoUrl },
+      body: {
+        storage_path: storagePath,
+        challenge_steps: proof.challengeSteps,
+        duration_ms: Math.round(proof.durationMs),
+      },
       headers: {
         Authorization: `Bearer ${token}`,
       },
     });
 
     if (error) {
+      await supabase.storage
+        .from("media-snippets")
+        .remove([storagePath])
+        .catch(() => {});
       console.warn("[Supabase] Edge function verify-liveness failed:", error);
       return { success: false, error: error.message };
     }
     return { success: true };
-  } catch (err: any) {
+  } catch (err) {
     console.error("[Supabase] recordLivenessVerified error:", err);
-    return { success: false, error: err.message || String(err) };
+    return { success: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
 
 export async function submitPsychometricsToLedger(
-  profileData: any
+  profileData: Partial<UserProfile>,
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
@@ -276,13 +373,16 @@ export async function submitPsychometricsToLedger(
       return { success: false, error: error.message };
     }
     return { success: true };
-  } catch (err: any) {
+  } catch (err) {
     console.error("[Supabase] submitPsychometricsToLedger error:", err);
-    return { success: false, error: err.message || String(err) };
+    return { success: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
 
-export async function saveProfileCustomization(userId: string, customization: ProfileCustomization) {
+export async function saveProfileCustomization(
+  userId: string,
+  customization: ProfileCustomization,
+) {
   const { error } = await supabase
     .from("profiles")
     .update({
@@ -324,12 +424,10 @@ export async function saveProfileVoiceIntro(
           : "webm";
   const path = `${userId}/intro_${Date.now()}_${crypto.randomUUID().toLowerCase()}.${ext}`;
 
-  const { error: uploadError } = await supabase.storage
-    .from("voice-intros")
-    .upload(path, blob, {
-      contentType: baseMime,
-      upsert: false,
-    });
+  const { error: uploadError } = await supabase.storage.from("voice-intros").upload(path, blob, {
+    contentType: baseMime,
+    upsert: false,
+  });
   if (uploadError) throw uploadError;
 
   const { error: updateError } = await supabase
@@ -340,12 +438,18 @@ export async function saveProfileVoiceIntro(
     })
     .eq("id", userId);
   if (updateError) {
-    await supabase.storage.from("voice-intros").remove([path]).catch(() => {});
+    await supabase.storage
+      .from("voice-intros")
+      .remove([path])
+      .catch(() => {});
     throw updateError;
   }
 
   if (previousPath && previousPath !== path) {
-    await supabase.storage.from("voice-intros").remove([previousPath]).catch(() => {});
+    await supabase.storage
+      .from("voice-intros")
+      .remove([previousPath])
+      .catch(() => {});
   }
 
   const url = await getSignedMediaUrl("voice-intros", path);
@@ -368,13 +472,16 @@ export async function removeProfileVoiceIntro(
   if (error) throw error;
 
   if (currentPath) {
-    await supabase.storage.from("voice-intros").remove([currentPath]).catch(() => {});
+    await supabase.storage
+      .from("voice-intros")
+      .remove([currentPath])
+      .catch(() => {});
   }
 }
 
 export async function saveUserProfile(
   userId: string,
-  profileData: any,
+  profileData: Partial<UserProfile> & { birthDate?: string },
   videoUrls: (string | null)[],
 ): Promise<void> {
   if (userId === "00000000-0000-0000-0000-000000000001") {
@@ -383,7 +490,7 @@ export async function saveUserProfile(
   }
 
   // 1. Update Profile (pre-created by auth trigger)
-  // Note: liveness_verified is locked by DB trigger and must be set via verify-liveness Edge Function
+  // Note: liveness_verified is locked by DB trigger and set by verify-liveness Edge Function
   const baseProfile = {
     name: profileData.name || "Používateľ",
     age: profileData.age || 18,
@@ -397,7 +504,9 @@ export async function saveUserProfile(
     longitude: profileData.coords?.lon,
     current_thesis: profileData.currentThesis || "",
     shared_reflection: profileData.sharedReflection,
-    favorite_song: profileData.favoriteSong ? parseFavoriteSong(profileData.favoriteSong) : profileData.favoriteSong ?? null,
+    favorite_song: profileData.favoriteSong
+      ? parseFavoriteSong(profileData.favoriteSong)
+      : (profileData.favoriteSong ?? null),
     similarity_vector: `[${profileData.cognitiveDepth || 0.5},${profileData.conscientiousness || 0.5}]`,
     cognitive_depth: profileData.cognitiveDepth,
     conscientiousness: profileData.conscientiousness,
@@ -420,13 +529,14 @@ export async function saveUserProfile(
 
   // If update fails or affects 0 rows, fallback to clean insert
   if (profileUpdateError || profileCount === 0) {
-    console.warn("[Supabase] Profile update failed or row not found. Trying insert fallback...", profileUpdateError);
-    const { error: insertError } = await supabase
-      .from("profiles")
-      .insert({
-        id: userId,
-        ...baseProfile,
-      });
+    console.warn(
+      "[Supabase] Profile update failed or row not found. Trying insert fallback...",
+      profileUpdateError,
+    );
+    const { error: insertError } = await supabase.from("profiles").insert({
+      id: userId,
+      ...baseProfile,
+    });
 
     if (insertError) {
       console.error("[Supabase] Profile insert fallback failed:", insertError);
@@ -435,19 +545,9 @@ export async function saveUserProfile(
   }
 
   // 2. Submit Psychometrics via secure JWT-authenticated function (locks psychometric_ledger)
-  try {
-    await submitPsychometricsToLedger(profileData);
-  } catch (ledgerErr) {
-    console.warn("[Supabase] Ledger update via Edge Function notice:", ledgerErr);
-  }
-
-  // 3. If verified during onboarding, record liveness via secure JWT function
-  if (profileData.livenessVerified || profileData.liveness_verified) {
-    try {
-      await recordLivenessVerified();
-    } catch (livenessErr) {
-      console.warn("[Supabase] Liveness recording notice:", livenessErr);
-    }
+  const ledgerResult = await submitPsychometricsToLedger(profileData);
+  if (!ledgerResult.success) {
+    console.warn("[Supabase] Ledger update via Edge Function notice:", ledgerResult.error);
   }
 
   // 3. Update/Insert Media Snippets
@@ -462,13 +562,11 @@ export async function saveUserProfile(
       .eq("slot_index", i + 1);
 
     if (snippetUpdateError || snippetCount === 0) {
-      const { error: snippetInsertError } = await supabase
-        .from("media_snippets")
-        .insert({
-          user_id: userId,
-          slot_index: i + 1,
-          video_url: url,
-        });
+      const { error: snippetInsertError } = await supabase.from("media_snippets").insert({
+        user_id: userId,
+        slot_index: i + 1,
+        video_url: url,
+      });
 
       if (snippetInsertError && !snippetInsertError.message.includes("duplicate key")) {
         console.error(`[Supabase] Snippet ${i + 1} insert failed:`, snippetInsertError);
@@ -478,7 +576,9 @@ export async function saveUserProfile(
   }
 }
 
-export async function fetchUserProfile(userId: string): Promise<any | null> {
+export async function fetchUserProfile(
+  userId: string,
+): Promise<(UserProfile & { birthDate?: string }) | null> {
   if (!userId || userId === "00000000-0000-0000-0000-000000000001") return null;
 
   const { data, error } = await supabase
@@ -502,15 +602,17 @@ export async function fetchUserProfile(userId: string): Promise<any | null> {
   }
 
   const videoUrls = ["", "", "", ""];
-  if (snippetsData) {
-    await Promise.all(
-      snippetsData.map(async (snippet) => {
-        const idx = snippet.slot_index - 1;
-        if (idx >= 0 && idx < 4) {
-          videoUrls[idx] = await getSignedMediaUrl("media-snippets", snippet.video_url);
-        }
-      })
+  if (snippetsData?.length) {
+    const validSnippets = snippetsData.filter(
+      (snippet) => snippet.slot_index >= 1 && snippet.slot_index <= 4,
     );
+    const signedUrls = await getSignedMediaUrls(
+      "media-snippets",
+      validSnippets.map((snippet) => snippet.video_url),
+    );
+    validSnippets.forEach((snippet, i) => {
+      videoUrls[snippet.slot_index - 1] = signedUrls[i] ?? "";
+    });
   }
 
   const voiceIntroPath =
@@ -538,7 +640,9 @@ export async function fetchUserProfile(userId: string): Promise<any | null> {
     currentThesis: data.current_thesis || "",
     sharedReflection: data.shared_reflection ?? null,
     customization: readProfileCustomization(
-      data.profile_answers, data.featured_prompt, data.video_slot_order,
+      data.profile_answers,
+      data.featured_prompt,
+      data.video_slot_order,
       data.shared_reflection,
     ),
     favoriteSong: parseFavoriteSong(data.favorite_song),
@@ -558,7 +662,10 @@ export async function fetchUserProfile(userId: string): Promise<any | null> {
     completedPressureScenarios: data.completed_pressure_scenarios || [],
     videoUrls, // Attach fetched videos
     status: data.status, // Map status column (ACTIVE | FROZEN)
-    coords: data.latitude != null && data.longitude != null ? { lat: data.latitude, lon: data.longitude } : undefined,
+    coords:
+      data.latitude != null && data.longitude != null
+        ? { lat: data.latitude, lon: data.longitude }
+        : undefined,
     haptic_profile: data.haptic_profile,
     geo_density: data.geo_density,
     ui_speed: data.ui_speed,
@@ -569,6 +676,17 @@ export async function fetchUserProfile(userId: string): Promise<any | null> {
   };
 }
 
+export type SavedMessageRow = {
+  id: string;
+  match_id: string;
+  sender_id: string;
+  message_text: string | null;
+  reply_context: string | null;
+  media_url: string | null;
+  duration: number | null;
+  created_at: string;
+};
+
 export async function saveChatMessage(
   matchId: string,
   senderId: string,
@@ -576,7 +694,7 @@ export async function saveChatMessage(
   gifUrl?: string,
   messageId: string = crypto.randomUUID(),
   replyContext?: string,
-): Promise<any> {
+): Promise<SavedMessageRow> {
   const { data, error } = await supabase
     .from("messages")
     .insert({
@@ -592,8 +710,13 @@ export async function saveChatMessage(
     .single();
 
   if (error) {
-    const { data: saved } = await supabase.from("messages").select("*").eq("id", messageId)
-      .eq("match_id", matchId).eq("sender_id", senderId).maybeSingle();
+    const { data: saved } = await supabase
+      .from("messages")
+      .select("*")
+      .eq("id", messageId)
+      .eq("match_id", matchId)
+      .eq("sender_id", senderId)
+      .maybeSingle();
     if (saved) return saved;
     throw error;
   }
@@ -607,7 +730,8 @@ export async function removeOwnChatAttachments(userId: string, bucketId: string)
     if (error) throw error;
     if (!data?.length) return;
     const removed = await bucket.remove(data.map(({ name }) => `${userId}/${name}`));
-    if (removed.error || !removed.data?.length) throw removed.error ?? new Error("Attachment removal did not finish");
+    if (removed.error || !removed.data?.length)
+      throw removed.error ?? new Error("Attachment removal did not finish");
   }
 }
 
@@ -643,35 +767,76 @@ export async function fetchChatMessages(
     data && data.length > CHAT_PAGE_SIZE && oldest
       ? { createdAt: oldest.created_at, id: oldest.id }
       : null;
-  const messages = await Promise.all(
-    rows.reverse().map(async (m): Promise<ChatMessage> => {
-      const media = m.duration && m.media_url
-        ? { kind: "audio" as const, url: await getSignedMediaUrl("voice-messages", m.media_url), duration: m.duration }
+  const orderedRows = rows.reverse();
+  const voiceIndices: number[] = [];
+  const voicePaths: string[] = [];
+  orderedRows.forEach((m, index) => {
+    if (m.duration && m.media_url) {
+      voiceIndices.push(index);
+      voicePaths.push(m.media_url);
+    }
+  });
+  const signedVoiceUrls = voicePaths.length
+    ? await getSignedMediaUrls("voice-messages", voicePaths)
+    : [];
+  const voiceUrlByRowIndex = new Map<number, string>();
+  voiceIndices.forEach((rowIdx, i) => {
+    voiceUrlByRowIndex.set(rowIdx, signedVoiceUrls[i] ?? "");
+  });
+
+  const messages: ChatMessage[] = orderedRows.map((m, index) => {
+    const signedAudioUrl = voiceUrlByRowIndex.get(index);
+    const media =
+      m.duration && m.media_url
+        ? signedAudioUrl
+          ? { kind: "audio" as const, url: signedAudioUrl, duration: m.duration }
+          : undefined
         : readChatGif(m.media_url);
-      return {
-        id: m.id,
-        from: m.sender_id === myUserId ? "me" : "them",
-        text: m.message_text || (m.media_url && !media ? "Staršia obrazová príloha už nie je dostupná." : ""),
-        replyContext: m.reply_context || undefined,
-        ts: new Date(m.created_at).getTime(),
-        createdAt: m.created_at,
-        media,
-      };
-    })
-  );
+    return {
+      id: m.id,
+      from: m.sender_id === myUserId ? "me" : "them",
+      text:
+        m.message_text ||
+        (m.media_url && !media ? "Staršia obrazová príloha už nie je dostupná." : ""),
+      replyContext: m.reply_context || undefined,
+      ts: new Date(m.created_at).getTime(),
+      createdAt: m.created_at,
+      media,
+    };
+  });
 
   return { messages, olderCursor };
 }
 
 export async function getOrCreateMatch(myUserId: string, partnerUserId: string, evScore: number) {
+  const rpcResult = await supabase
+    .rpc("get_or_create_match", { p_partner_id: partnerUserId })
+    .maybeSingle();
+
+  if (!rpcResult.error && rpcResult.data) {
+    return rpcResult.data as { id: string; status: string };
+  }
+  if (rpcResult.error && rpcResult.error.code !== "PGRST202" && rpcResult.error.code !== "42883") {
+    throw rpcResult.error;
+  }
+
   const [user_p, user_q] = [myUserId, partnerUserId].sort();
-  const find = () => supabase.from("matches").select("id, status").eq("user_p", user_p).eq("user_q", user_q).maybeSingle();
+  const find = () =>
+    supabase
+      .from("matches")
+      .select("id, status")
+      .eq("user_p", user_p)
+      .eq("user_q", user_q)
+      .maybeSingle();
   const existing = await find();
   if (existing.error) throw existing.error;
   if (existing.data) return existing.data;
 
-  const result = await supabase.from("matches").insert({ user_p, user_q, ev_score: evScore })
-    .select("id, status").single();
+  const result = await supabase
+    .from("matches")
+    .insert({ user_p, user_q, ev_score: evScore })
+    .select("id, status")
+    .single();
   if (result.error?.code === "23505") {
     const concurrent = await find();
     if (concurrent.data) return concurrent.data;
@@ -680,18 +845,34 @@ export async function getOrCreateMatch(myUserId: string, partnerUserId: string, 
   return result.data;
 }
 
+function voiceExtensionForMime(mimeType: string): { baseMime: string; ext: string } {
+  const baseMime = mimeType.split(";")[0].trim().toLowerCase();
+  if (!baseMime) return { baseMime: "audio/wav", ext: "wav" };
+  if (baseMime.includes("webm")) return { baseMime, ext: "webm" };
+  if (baseMime.includes("ogg")) return { baseMime, ext: "ogg" };
+  if (baseMime.includes("mp4")) return { baseMime, ext: "mp4" };
+  if (baseMime.includes("aac")) return { baseMime, ext: "aac" };
+  return { baseMime, ext: "wav" };
+}
+
 export async function uploadVoiceMessageBlob(
   matchId: string,
   senderId: string,
   blob: Blob,
   duration: number,
   messageId: string,
-): Promise<any> {
-  const fileName = `matches/${matchId}/${messageId}.wav`;
+): Promise<SavedMessageRow> {
+  const { baseMime, ext } = voiceExtensionForMime(blob.type || "");
+  const fileName = `matches/${matchId}/${messageId}.${ext}`;
 
   const findSavedMessage = async () => {
-    const { data, error } = await supabase.from("messages").select("*")
-      .eq("id", messageId).eq("match_id", matchId).eq("sender_id", senderId).maybeSingle();
+    const { data, error } = await supabase
+      .from("messages")
+      .select("*")
+      .eq("id", messageId)
+      .eq("match_id", matchId)
+      .eq("sender_id", senderId)
+      .maybeSingle();
     if (error) throw error;
     return data;
   };
@@ -702,7 +883,7 @@ export async function uploadVoiceMessageBlob(
   const { data, error: uploadError } = await supabase.storage
     .from("voice-messages")
     .upload(fileName, blob, {
-      contentType: blob.type || "audio/wav",
+      contentType: baseMime,
       upsert: false,
     });
 

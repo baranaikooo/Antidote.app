@@ -32,17 +32,24 @@ describe("voice message delivery", () => {
 
   it("stores a stable message id and returns the saved message", async () => {
     const blob = new Blob(["voice"], { type: "audio/webm" });
-    await expect(uploadVoiceMessageBlob("match", "sender", blob, 12, "message"))
-      .resolves.toEqual({ id: "message" });
-    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({
-      id: "message", match_id: "match", sender_id: "sender", duration: 12,
-    }));
+    await expect(uploadVoiceMessageBlob("match", "sender", blob, 12, "message")).resolves.toEqual({
+      id: "message",
+    });
+    expect(mocks.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "message",
+        match_id: "match",
+        sender_id: "sender",
+        duration: 12,
+      }),
+    );
   });
 
   it("returns an already saved message without uploading it again", async () => {
     mocks.maybeSingle.mockResolvedValueOnce({ data: { id: "message" }, error: null });
-    await expect(uploadVoiceMessageBlob("match", "sender", new Blob(), 12, "message"))
-      .resolves.toEqual({ id: "message" });
+    await expect(
+      uploadVoiceMessageBlob("match", "sender", new Blob(), 12, "message"),
+    ).resolves.toEqual({ id: "message" });
     expect(mocks.upload).not.toHaveBeenCalled();
     expect(mocks.insert).not.toHaveBeenCalled();
   });
@@ -50,16 +57,21 @@ describe("voice message delivery", () => {
   it("recovers when upload succeeded but its response was lost", async () => {
     mocks.upload.mockResolvedValueOnce({ data: null, error: { statusCode: "409" } });
     await uploadVoiceMessageBlob("match", "sender", new Blob(), 12, "message");
-    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({
-      id: "message", media_url: "matches/match/message.wav",
-    }));
+    expect(mocks.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "message",
+        media_url: "matches/match/message.wav",
+      }),
+    );
   });
 
   it("confirms an insert that succeeded despite an error response", async () => {
     mocks.single.mockResolvedValueOnce({ data: null, error: new Error("connection lost") });
-    mocks.maybeSingle.mockResolvedValueOnce({ data: null, error: null })
+    mocks.maybeSingle
+      .mockResolvedValueOnce({ data: null, error: null })
       .mockResolvedValueOnce({ data: { id: "message" }, error: null });
-    await expect(uploadVoiceMessageBlob("match", "sender", new Blob(), 12, "message"))
-      .resolves.toEqual({ id: "message" });
+    await expect(
+      uploadVoiceMessageBlob("match", "sender", new Blob(), 12, "message"),
+    ).resolves.toEqual({ id: "message" });
   });
 });

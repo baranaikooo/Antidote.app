@@ -7,7 +7,6 @@ const config: CapacitorConfig = {
   overrideUserAgent: "AntidoteMobile",
   server: {
     url: "https://antidotesk.vercel.app/",
-    cleartext: true,
   },
 };
 

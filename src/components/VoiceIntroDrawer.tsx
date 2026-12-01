@@ -126,7 +126,9 @@ export function VoiceIntroDrawer({
       streamRef.current = stream;
 
       try {
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         if (AudioCtx) {
           const ctx = new AudioCtx();
           audioCtxRef.current = ctx;
@@ -187,7 +189,9 @@ export function VoiceIntroDrawer({
           return;
         }
 
-        const blob = chunks.length ? new Blob(chunks, { type: rec.mimeType || mime || "audio/webm" }) : null;
+        const blob = chunks.length
+          ? new Blob(chunks, { type: rec.mimeType || mime || "audio/webm" })
+          : null;
         if (!blob || blob.size === 0) {
           setError("V nahrávke nie je zvuk. Skús ju nahrať znova.");
           return;
@@ -267,13 +271,17 @@ export function VoiceIntroDrawer({
         <DrawerHeader>
           <DrawerTitle className="font-display text-xl">Hlasová vizitka (do 10 s)</DrawerTitle>
           <DrawerDescription>
-            Krátky pozdrav alebo myšlienka, ktorú si ostatní vypočujú priamo na tvojej karte v Spojeniach.
+            Krátky pozdrav alebo myšlienka, ktorú si ostatní vypočujú priamo na tvojej karte v
+            Spojeniach.
           </DrawerDescription>
         </DrawerHeader>
 
         <div className="space-y-4 px-4 pb-2">
           {error && (
-            <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <p
+              role="alert"
+              className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
               {error}
             </p>
           )}
@@ -378,7 +386,11 @@ export function VoiceIntroDrawer({
 
         <DrawerFooter>
           <DrawerClose asChild>
-            <button type="button" disabled={busy || recording} className="personal-action w-full justify-center">
+            <button
+              type="button"
+              disabled={busy || recording}
+              className="personal-action w-full justify-center"
+            >
               Zavrieť
             </button>
           </DrawerClose>

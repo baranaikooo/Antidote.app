@@ -161,9 +161,7 @@ export function MatchCard({
           prompt={match.featured_prompt}
           compatibility={compatibility}
           favoriteSong={match.favoriteSong}
-          voiceIntroUrl={
-            voiceIntroState.path === match.voiceIntroPath ? voiceIntroState.url : null
-          }
+          voiceIntroUrl={voiceIntroState.path === match.voiceIntroPath ? voiceIntroState.url : null}
           voiceIntroDuration={match.voiceIntroDuration}
           voiceIntroLoading={
             voiceIntroState.path === match.voiceIntroPath && voiceIntroState.loading
@@ -321,9 +319,7 @@ export function Dashboard({
               >
                 <div className="rounded-xl bg-background px-4 py-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <span className="text-sm text-muted-foreground">
-                      Maximálna vzdialenosť
-                    </span>
+                    <span className="text-sm text-muted-foreground">Maximálna vzdialenosť</span>
                     <span className="font-semibold text-accent-ink tabular-nums">{draftRange}</span>
                   </div>
                   <Slider
@@ -337,7 +333,10 @@ export function Dashboard({
                     aria-label="Maximálna vzdialenosť"
                     aria-valuetext={draftRange}
                   />
-                  <div className="flex justify-between gap-3 text-sm text-muted-foreground" aria-hidden="true">
+                  <div
+                    className="flex justify-between gap-3 text-sm text-muted-foreground"
+                    aria-hidden="true"
+                  >
                     <span>5 km</span>
                     <span>Celý svet</span>
                   </div>
@@ -345,8 +344,11 @@ export function Dashboard({
                 <fieldset className="min-w-0">
                   <legend className="mb-2 font-medium">Koho hľadáš</legend>
                   <div className="personal-segments discover-target-choices flex-wrap">
-                    {SEARCH_TARGETS.filter(({ value }) => profile.gender !== "other" || value === "all").map(({ value, label }) => {
-                      const orientation = value === "all" ? "bi" : profile.gender === value ? "homo" : "hetero";
+                    {SEARCH_TARGETS.filter(
+                      ({ value }) => profile.gender !== "other" || value === "all",
+                    ).map(({ value, label }) => {
+                      const orientation =
+                        value === "all" ? "bi" : profile.gender === value ? "homo" : "hetero";
                       return (
                         <button
                           key={value}

@@ -16,6 +16,12 @@ dist-ssr
 .nitro
 *.local
 
+.env
+.env.*
+!.env.example
+
+Lokalne/
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars
