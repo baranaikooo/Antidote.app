@@ -91,6 +91,11 @@ export function Landing({
           </div>
         )}
       </div>
+      <footer className="welcome-legal">
+        <a href="/privacy">Ochrana súkromia</a>
+        <span aria-hidden="true">·</span>
+        <a href="/terms">Podmienky</a>
+      </footer>
     </main>
   );
 }

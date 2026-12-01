@@ -47,4 +47,13 @@ describe("Landing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Prepnúť na tmavý režim" }));
     expect(onToggleTheme).toHaveBeenCalledOnce();
   });
+
+  it("links to public privacy policy and terms", () => {
+    render(<Landing onGoogle={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "Ochrana súkromia" })).toHaveAttribute(
+      "href",
+      "/privacy",
+    );
+    expect(screen.getByRole("link", { name: "Podmienky" })).toHaveAttribute("href", "/terms");
+  });
 });
