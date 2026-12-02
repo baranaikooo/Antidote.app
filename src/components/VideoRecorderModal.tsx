@@ -43,6 +43,10 @@ export function VideoRecorderModal({
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const sessionRef = useRef(0);
+  const phaseRef = useRef<RecorderPhase>(phase);
+  phaseRef.current = phase;
+  const streamRef = useRef<MediaStream | null>(null);
+  streamRef.current = stream;
   const recordingRef = useRef(false);
   const clipUrlRef = useRef<string | null>(null);
   const onCaptureRef = useRef(onCapture);
@@ -105,10 +109,17 @@ export function VideoRecorderModal({
             const caps = track.getCapabilities() as MediaTrackCapabilities & {
               zoom?: { min?: number; max?: number };
             };
-            if (caps.zoom && typeof caps.zoom.min === "number") {
-              await track.applyConstraints({
-                advanced: [{ zoom: caps.zoom.min } as MediaTrackConstraintSet],
-              });
+            const currentZoom =
+              typeof track.getSettings === "function"
+                ? (track.getSettings() as MediaTrackSettings & { zoom?: number }).zoom
+                : undefined;
+            if (caps.zoom && typeof caps.zoom.min === "number" && currentZoom !== caps.zoom.min) {
+              await Promise.race([
+                track.applyConstraints({
+                  advanced: [{ zoom: caps.zoom.min } as MediaTrackConstraintSet],
+                }),
+                new Promise<void>((resolve) => window.setTimeout(resolve, 1000)),
+              ]);
             }
           } catch {
             // Optional zoom reset is ignored on devices without zoom capability.
@@ -159,17 +170,26 @@ export function VideoRecorderModal({
     };
   }, [phase]);
 
-  // Cancel cleanly when backgrounded or pressing Escape.
+  // Interrupt only active capture when backgrounded; re-open camera if Android paused during permission prompt.
   useEffect(() => {
     if (slotIndex === null) return;
     const onVisibility = () => {
       if (document.visibilityState === "hidden") {
-        toast.info("Nahrávanie videa sa prerušilo pri prechode na pozadie.");
-        cancel();
+        if (phaseRef.current === "recording") {
+          toast.info("Nahrávanie videa sa prerušilo pri prechode na pozadie.");
+          cancel();
+        }
+        return;
+      }
+      if (document.visibilityState === "visible" && phaseRef.current === "preview") {
+        const activeTracks = streamRef.current?.getVideoTracks() ?? [];
+        if (activeTracks.some((track) => track.readyState === "ended")) {
+          setRetakeTick((t) => t + 1);
+        }
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") cancel();
+      if (e.key === "Escape" && phaseRef.current !== "saving") cancel();
     };
     document.addEventListener("visibilitychange", onVisibility);
     document.addEventListener("keydown", onKeyDown);
@@ -204,6 +224,9 @@ export function VideoRecorderModal({
       console.error("[camera] recordStreamForMs failed:", err);
       toast.error("Video sa nepodarilo nahrať. Skús to ešte raz.");
       setPhase("preview");
+      if (stream.getVideoTracks().some((track) => track.readyState === "ended")) {
+        setRetakeTick((t) => t + 1);
+      }
     } finally {
       recordingRef.current = false;
     }
@@ -242,7 +265,7 @@ export function VideoRecorderModal({
       aria-modal="true"
       aria-label={title}
       data-state="open"
-      className="fixed inset-0 z-[150] flex flex-col justify-between bg-background text-foreground select-none"
+      className="fixed inset-0 z-[150] pointer-events-auto flex flex-col justify-between bg-background text-foreground select-none"
     >
       {/* Top safe-area bar matching Antidote conversation header */}
       <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-2">
@@ -302,10 +325,12 @@ export function VideoRecorderModal({
             ) : (
               <video
                 ref={videoRef}
+                autoPlay
                 playsInline
                 muted
                 onLoadedData={() => setCameraReady(true)}
                 onCanPlay={() => setCameraReady(true)}
+                onPlaying={() => setCameraReady(true)}
                 className={`size-full object-contain ${
                   facingMode === "user" ? "-scale-x-100" : ""
                 }`}

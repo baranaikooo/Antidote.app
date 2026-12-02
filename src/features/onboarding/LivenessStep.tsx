@@ -76,6 +76,7 @@ export function LivenessStep({
   const challengeStepRef = useRef<"center" | "turn_right" | "turn_left" | "done" | "idle">("idle");
   const completedStepsRef = useRef<string[]>([]);
   const scanStartedAtRef = useRef(0);
+  const mountedRef = useRef(true);
 
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [phase, setPhase] = useState<
@@ -137,7 +138,9 @@ export function LivenessStep({
   }, [modelAttempt]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (streamRef.current) {
         stopStream(streamRef.current);
       }
@@ -184,13 +187,25 @@ export function LivenessStep({
         video: { facingMode: "user" },
         audio: false,
       });
+      if (!mountedRef.current) {
+        stopStream(s);
+        return;
+      }
       streamRef.current = s;
       setStream(s);
       await new Promise((r) => setTimeout(r, 150));
 
       for (let n = 3; n >= 1; n--) {
+        if (!mountedRef.current) {
+          stopStream(s);
+          return;
+        }
         setCountdown(n);
         await new Promise((r) => setTimeout(r, 800));
+        if (!mountedRef.current) {
+          stopStream(s);
+          return;
+        }
         haptic("tap");
       }
 
@@ -200,14 +215,27 @@ export function LivenessStep({
       const preferred = pickVideoMime();
       const mediaRecorder = createMediaRecorder(s, preferred, "video");
       const chunks: Blob[] = [];
+      let scanning = true;
+      let frameId = 0;
+      let clearScanTimeout = () => {};
+
       mediaRecorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) chunks.push(e.data);
       };
+      mediaRecorder.onerror = () => {
+        if (!mountedRef.current || !scanning) return;
+        scanning = false;
+        cancelAnimationFrame(frameId);
+        clearScanTimeout();
+        if (streamRef.current) stopStream(streamRef.current);
+        streamRef.current = null;
+        setStream(null);
+        setErrMsg("Nahrávanie videa sa prerušilo. Skús to znova.");
+        setPhase("error");
+        updateChallengeStep("idle");
+      };
       mediaRecorderRef.current = mediaRecorder;
       mediaRecorder.start(250);
-
-      let scanning = true;
-      let frameId = 0;
 
       const checkFrame = async () => {
         if (!scanning) return;
@@ -292,9 +320,10 @@ export function LivenessStep({
           updateChallengeStep("idle");
         }
       }, 25000);
+      clearScanTimeout = () => clearTimeout(timeoutId);
 
       function finishRecording() {
-        clearTimeout(timeoutId);
+        clearScanTimeout();
         cancelAnimationFrame(frameId);
         const durationMs = Math.max(1000, Math.round(performance.now() - scanStartedAtRef.current));
 
