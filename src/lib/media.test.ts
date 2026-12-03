@@ -67,6 +67,11 @@ describe("Media Helpers", () => {
       {},
       { mimeType: "video/webm;codecs=vp9", videoBitsPerSecond: 5_500_000 },
     );
+    createMediaRecorder({} as MediaStream, "video/webm;codecs=vp9", "video", 8_000_000);
+    expect(recorderCtor).toHaveBeenLastCalledWith(
+      {},
+      { mimeType: "video/webm;codecs=vp9", videoBitsPerSecond: 8_000_000 },
+    );
   });
 
   it("keeps uncropped facingMode constraints in openCamera and preserves facingMode on constraint fallback", async () => {
@@ -80,10 +85,17 @@ describe("Media Helpers", () => {
       configurable: true,
     });
 
-    const stream = await openCamera({ video: { facingMode: "environment" }, audio: false });
+    const video = {
+      facingMode: "environment",
+      width: { ideal: 1440 },
+      height: { ideal: 1080 },
+      frameRate: { ideal: 30 },
+      resizeMode: { exact: "none" },
+    };
+    const stream = await openCamera({ video, audio: false });
     expect(stream).toBe(fakeStream);
     expect(getUserMedia).toHaveBeenNthCalledWith(1, {
-      video: { facingMode: "environment" },
+      video,
       audio: false,
     });
     expect(getUserMedia).toHaveBeenNthCalledWith(2, {

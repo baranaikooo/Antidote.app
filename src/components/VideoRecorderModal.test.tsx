@@ -62,11 +62,41 @@ it("keeps one camera stream across preview -> recording without jumping and save
   // Moving to review confirms recordStreamForMs ran on the original uninterrupted stream.
   const useBtn = await screen.findByRole("button", { name: "Použiť video" });
   expect(mocks.openCamera).toHaveBeenCalledTimes(1);
-  expect(mocks.recordStreamForMs).toHaveBeenCalledWith(mockStream, 3000, "video");
+  expect(mocks.recordStreamForMs).toHaveBeenCalledWith(mockStream, 3000, "video", 8_000_000);
 
   fireEvent.click(useBtn);
   await waitFor(() => expect(onCapture).toHaveBeenCalledExactlyOnceWith(0, blob));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+});
+
+it("requests a higher native capture size and preserves it when applying focus and zoom", async () => {
+  const captureConstraints = {
+    facingMode: "user",
+    width: { ideal: 1440 },
+    height: { ideal: 1080 },
+    frameRate: { ideal: 30 },
+    resizeMode: { exact: "none" },
+  };
+  const track = {
+    getCapabilities: () => ({ zoom: { min: 1, max: 2 }, focusMode: ["continuous"] }),
+    getSettings: () => ({ zoom: 2 }),
+    getConstraints: () => captureConstraints,
+    applyConstraints: vi.fn().mockResolvedValue(undefined),
+  };
+  mocks.openCamera.mockResolvedValueOnce({ getVideoTracks: () => [track] });
+
+  render(<VideoRecorderModal slotIndex={0} onCapture={vi.fn()} onClose={vi.fn()} />);
+
+  await waitFor(() =>
+    expect(track.applyConstraints).toHaveBeenCalledExactlyOnceWith({
+      ...captureConstraints,
+      advanced: [{ zoom: 1 }, { focusMode: "continuous" }],
+    }),
+  );
+  expect(mocks.openCamera).toHaveBeenCalledExactlyOnceWith({
+    video: captureConstraints,
+    audio: false,
+  });
 });
 
 it("preserves the recorded clip in review and surfaces error if saving fails", async () => {

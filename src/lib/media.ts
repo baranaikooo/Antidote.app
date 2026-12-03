@@ -199,11 +199,12 @@ export function createMediaRecorder(
   stream: MediaStream,
   mime: string,
   kind?: "audio" | "video",
+  videoBitsPerSecond = 5_500_000,
 ): MediaRecorder {
   const options: MediaRecorderOptions = {};
   if (mime) options.mimeType = mime;
   if (kind === "video") {
-    options.videoBitsPerSecond = 5_500_000;
+    options.videoBitsPerSecond = videoBitsPerSecond;
   }
   try {
     return new MediaRecorder(stream, options);
@@ -221,11 +222,11 @@ export function recordStreamForMs(
   stream: MediaStream,
   durationMs: number,
   kind: "audio" | "video",
-  timesliceMs = 250,
+  videoBitsPerSecond?: number,
 ): Promise<{ blob: Blob; mimeType: string }> {
   const hasAudio = stream.getAudioTracks().length > 0;
   const preferred = kind === "audio" ? pickAudioMime() : pickVideoMime(hasAudio);
-  const rec = createMediaRecorder(stream, preferred, kind);
+  const rec = createMediaRecorder(stream, preferred, kind, videoBitsPerSecond);
   const mimeType = rec.mimeType || preferred || (kind === "audio" ? "audio/webm" : "video/webm");
   const chunks: Blob[] = [];
 
@@ -259,7 +260,7 @@ export function recordStreamForMs(
     };
 
     try {
-      rec.start(timesliceMs);
+      rec.start(250);
     } catch (err) {
       finishError(err);
       return;
