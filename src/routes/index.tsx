@@ -108,7 +108,7 @@ const Processing = lazy(() =>
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Antidote — Nájdi svoju kognitívnu rezonanciu" },
+      { title: "Antidote" },
       {
         name: "description",
         content:

@@ -81,7 +81,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
       },
-      { title: "Antidote — Nájdi svoju kognitívnu rezonanciu" },
+      { title: "Antidote" },
       {
         name: "description",
         content:
