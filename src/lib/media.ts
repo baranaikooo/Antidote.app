@@ -262,7 +262,13 @@ export function recordStreamForMs(
     const timerId = window.setTimeout(() => {
       try {
         if (rec.state !== "inactive") {
-          if (typeof rec.requestData === "function") rec.requestData();
+          if (typeof rec.requestData === "function") {
+            try {
+              rec.requestData();
+            } catch {
+              /* Optional flush: rec.stop() flushes final data per spec */
+            }
+          }
           rec.stop();
         }
       } catch (err) {
@@ -348,7 +354,7 @@ export function cameraErrorMessage(err: unknown): string {
   const e = err as DOMException;
   const map: Record<string, string> = {
     NotAllowedError: "Kamera je zablokovaná. Povoľ prístup v adresnom riadku prehliadača.",
-    PermissionDeniedError: "Kamera je zablokovaná. Povoľ prístup v adresnom riadku prehliadači.",
+    PermissionDeniedError: "Kamera je zablokovaná. Povoľ prístup v adresnom riadku prehliadača.",
     NotFoundError: "Kamera sa nenašla.",
     NotReadableError: "Kameru používa iná aplikácia.",
     NotSupportedError: "Tento prehliadač nepodporuje kameru.",

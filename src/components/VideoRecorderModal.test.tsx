@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { VideoRecorderModal } from "./VideoRecorderModal";
 
@@ -92,4 +92,50 @@ it("preserves the recorded clip in review and surfaces error if saving fails", a
 
   fireEvent.click(screen.getByRole("button", { name: "Použiť video" }));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+});
+
+it("does not cancel while opening camera when Android permission prompt backgrounds the webview", async () => {
+  let resolveCamera!: (stream: MediaStream) => void;
+  mocks.openCamera.mockReturnValueOnce(
+    new Promise<MediaStream>((resolve) => {
+      resolveCamera = resolve;
+    }),
+  );
+  const onClose = vi.fn();
+
+  render(<VideoRecorderModal slotIndex={0} onCapture={vi.fn()} onClose={onClose} />);
+
+  act(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(onClose).not.toHaveBeenCalled();
+
+  await act(async () => {
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    resolveCamera(mockStream);
+  });
+
+  const recordBtn = await screen.findByRole("button", { name: "Nahrať moment (3 s)" });
+  await waitFor(() => expect(recordBtn).toBeEnabled());
+});
+
+it("cancels if backgrounded during active 3s recording", async () => {
+  mocks.recordStreamForMs.mockReturnValueOnce(new Promise(() => {}));
+  const onClose = vi.fn();
+
+  render(<VideoRecorderModal slotIndex={0} onCapture={vi.fn()} onClose={onClose} />);
+
+  const recordBtn = await screen.findByRole("button", { name: "Nahrať moment (3 s)" });
+  await waitFor(() => expect(recordBtn).toBeEnabled());
+  fireEvent.click(recordBtn);
+
+  await screen.findByRole("button", { name: "Zrušiť nahrávanie" });
+  act(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+
+  expect(onClose).toHaveBeenCalledOnce();
 });

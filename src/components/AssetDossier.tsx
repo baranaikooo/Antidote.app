@@ -47,6 +47,7 @@ import {
 import { type UserProfile } from "@/lib/resonance";
 import { useHaptic } from "@/hooks/use-haptics";
 import type { ProfileCustomizationAutosave } from "@/hooks/use-profile-customization-autosave";
+import { createMediaRecorder, pickVideoMime, stopStream } from "@/lib/media";
 import { removeProfileVoiceIntro, saveProfileVoiceIntro, supabase } from "@/lib/supabase";
 import { readProfileCustomization } from "@/lib/profile-customization";
 
@@ -100,11 +101,14 @@ export function AssetDossier({
     section?: ProfileEditorSection;
   }>({ mode: "edit" });
   const [snippets, setSnippets] = useState<string[]>(user.videoUrls ?? []);
+  const snippetsRef = useRef(snippets);
+  snippetsRef.current = snippets;
   useEffect(() => {
     setSnippets(user.videoUrls ?? []);
   }, [user.videoUrls]);
 
   const [recordingIndex, setRecordingIndex] = useState<number | null>(null);
+  const restoreEditorSheetRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeUploadIndex, setActiveUploadIndex] = useState<number | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -252,13 +256,32 @@ export function AssetDossier({
     setActiveSheet("editor");
   }
 
-  function syncVideoUrls(urls: string[]) {
-    onUpdateUser((prev) => (prev ? { ...prev, videoUrls: urls } : null));
+  function updateSnippetSlot(index: number, videoUrl: string) {
+    const next = [...snippetsRef.current];
+    next[index] = videoUrl;
+    snippetsRef.current = next;
+    setSnippets(next);
+    onUpdateUser((prev) => (prev ? { ...prev, videoUrls: next } : null));
   }
 
   function startRecording(index: number) {
     haptic("tap");
+    // Close the modal profile Drawer first so its focus lock and body pointer-events: none never block the camera modal.
+    if (activeSheet === "editor") {
+      profileAutosave.flush();
+      restoreEditorSheetRef.current = true;
+      setActiveSheet(null);
+    }
     setRecordingIndex(index);
+  }
+
+  function closeRecorder() {
+    setRecordingIndex(null);
+    if (restoreEditorSheetRef.current) {
+      restoreEditorSheetRef.current = false;
+      setEditor({ mode: "edit", section: "moments" });
+      setActiveSheet("editor");
+    }
   }
 
   async function compressVideo(file: File): Promise<Blob> {
@@ -273,7 +296,14 @@ export function AssetDossier({
       video.style.top = "-9999px";
       document.body.appendChild(video);
 
+      let stream: MediaStream | null = null;
+      let animationFrameId = 0;
+      let stopTimer: number | undefined;
       const cleanup = () => {
+        if (stopTimer !== undefined) window.clearTimeout(stopTimer);
+        if (animationFrameId) cancelAnimationFrame(animationFrameId);
+        stopStream(stream);
+        stream = null;
         if (video.parentNode) document.body.removeChild(video);
         URL.revokeObjectURL(objectUrl);
       };
@@ -292,27 +322,20 @@ export function AssetDossier({
         video
           .play()
           .then(() => {
-            const stream = canvas.captureStream(30);
-            let options: MediaRecorderOptions = { mimeType: "video/webm;codecs=vp8" };
-            if (typeof MediaRecorder.isTypeSupported === "function") {
-              if (options.mimeType && !MediaRecorder.isTypeSupported(options.mimeType)) {
-                options = { mimeType: "video/mp4" };
-              }
-              if (options.mimeType && !MediaRecorder.isTypeSupported(options.mimeType)) {
-                options = { mimeType: "" };
-              }
-            } else {
-              options = { mimeType: "" };
-            }
-
-            const mediaRecorder = new MediaRecorder(stream, options);
+            stream = canvas.captureStream(30);
+            const preferredMime = pickVideoMime();
+            const mediaRecorder = createMediaRecorder(stream, preferredMime, "video");
             const chunks: Blob[] = [];
             mediaRecorder.ondataavailable = (event) => {
               if (event.data && event.data.size > 0) chunks.push(event.data);
             };
+            mediaRecorder.onerror = () => {
+              cleanup();
+              reject(new Error("MediaRecorder error during compression"));
+            };
             mediaRecorder.onstop = () => {
               const finalBlob = new Blob(chunks, {
-                type: mediaRecorder.mimeType || "video/webm",
+                type: mediaRecorder.mimeType || preferredMime || "video/webm",
               });
               cleanup();
               if (finalBlob.size < 128) {
@@ -322,11 +345,9 @@ export function AssetDossier({
               resolve(finalBlob);
             };
 
-            let animationFrameId: number;
             function drawFrame() {
               if (!ctx) return;
               if (video.paused || video.ended) {
-                cancelAnimationFrame(animationFrameId);
                 if (mediaRecorder.state === "recording") mediaRecorder.stop();
                 return;
               }
@@ -355,9 +376,12 @@ export function AssetDossier({
             drawFrame();
             const validDurationMs =
               Number.isFinite(video.duration) && video.duration > 0 ? video.duration * 1000 : 3000;
-            setTimeout(
+            stopTimer = window.setTimeout(
               () => {
-                if (mediaRecorder.state === "recording") video.pause();
+                if (mediaRecorder.state === "recording") {
+                  video.pause();
+                  mediaRecorder.stop();
+                }
               },
               Math.min(3000, validDurationMs),
             );
@@ -379,12 +403,7 @@ export function AssetDossier({
     const userId = user.id || "00000000-0000-0000-0000-000000000001";
     if (userId === "00000000-0000-0000-0000-000000000001") {
       const videoUrl = URL.createObjectURL(blob);
-      setSnippets((prev) => {
-        const next = [...prev];
-        next[index] = videoUrl;
-        syncVideoUrls(next);
-        return next;
-      });
+      updateSnippetSlot(index, videoUrl);
       return;
     }
 
@@ -419,12 +438,7 @@ export function AssetDossier({
       throw dbError;
     }
 
-    setSnippets((prev) => {
-      const next = [...prev];
-      next[index] = videoUrl;
-      syncVideoUrls(next);
-      return next;
-    });
+    updateSnippetSlot(index, videoUrl);
   }
 
   async function saveCapturedSnippet(index: number, blob: Blob) {
@@ -534,12 +548,7 @@ export function AssetDossier({
       }
     }
 
-    setSnippets((prev) => {
-      const next = [...prev];
-      next[index] = "";
-      syncVideoUrls(next);
-      return next;
-    });
+    updateSnippetSlot(index, "");
   }
 
   async function handleSaveVoiceIntro(blob: Blob, duration: number) {
@@ -1203,7 +1212,7 @@ export function AssetDossier({
         slotIndex={recordingIndex}
         title="Nahrať moment"
         onCapture={saveCapturedSnippet}
-        onClose={() => setRecordingIndex(null)}
+        onClose={closeRecorder}
       />
 
       <VoiceIntroDrawer
