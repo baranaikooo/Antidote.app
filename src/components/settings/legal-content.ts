@@ -9,10 +9,10 @@ export const TERMS_BODY: LegalSection[] = [
     ],
   },
   {
-    h: "2. Pravidlá správania a overenie",
+    h: "2. Pravidlá správania",
     p: [
       "Zaväzuješ sa nepoužívať aplikáciu na obťažovanie, spam, podvody, propagáciu nenávisti, vydávanie sa za inú osobu ani na nevyžiadané komerčné ponuky.",
-      "Overenie tváre pri registrácii slúži výlučne na potvrdenie, že ide o skutočného človeka. Obchádzanie overenia alebo zneužívanie identity iných osôb vedie k okamžitému zrušeniu účtu.",
+      "Registrácia prebieha cez Google účet. Prihlásenie cez Google nepotvrdzuje totožnosť osoby.",
     ],
   },
   {
@@ -56,7 +56,6 @@ export const PRIVACY_BODY: LegalSection[] = [
     h: "2. Aké údaje spracúvame",
     p: [
       "Prihlásenie a profil: údaje z prihlásenia cez Google (e-mailová adresa a identifikátor účtu), krstné meno alebo prezývka, dátum narodenia (na kontrolu veku 18+), pohlavie, orientácia, mesto a voliteľná geografická poloha pre výpočet vzdialenosti v km.",
-      "Overenie reality (liveness): kontrola prítomnosti živej tváre prebieha priamo v tvojom zariadení cez detekciu tváre (BlazeFace); overovací videozáznam sa nikam neukladá ani nezdieľa s inými používateľmi.",
       "Obsah profilu a správy: rozdelenie životných priorít, odpovede na profilové otázky, obľúbená skladba, voliteľná hlasová vizitka (do 10 s), 3-sekundové profilové videá, hlasové a textové správy, vybrané GIFy a odpovede na spoločné otázky.",
       "Notifikácie a technické údaje: token zariadenia pre Android push notifikácie (Firebase Cloud Messaging), predvoľba zobrazenia súkromných náhľadov notifikácií bez mena či textu správy a nastavenie vzhľadu aplikácie.",
     ],

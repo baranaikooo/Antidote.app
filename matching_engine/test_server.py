@@ -5,8 +5,6 @@ Uses httpx async test client with mocked Supabase responses.
 import pytest
 from unittest.mock import patch, MagicMock
 from httpx import AsyncClient, ASGITransport
-import hmac
-import hashlib
 # Patch supabase_client before importing server to avoid connection attempt
 with patch("matching_engine.server.supabase_client") as mock_sb:
     from matching_engine.server import app
@@ -443,102 +441,14 @@ async def test_submit_pressure_test_success(mock_supabase):
 
 
 @pytest.mark.anyio
-async def test_identity_webhook_missing_secret(monkeypatch):
-    """Identity webhook should return 500 when IDENTITY_WEBHOOK_SECRET is not configured."""
-    monkeypatch.delenv("IDENTITY_WEBHOOK_SECRET", raising=False)
+@pytest.mark.parametrize("route", ["/api/verify/liveness", "/api/webhooks/identity"])
+async def test_retired_liveness_endpoints_do_not_write_profiles(route, mock_supabase):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        response = await ac.post("/api/webhooks/identity", json={
-            "userId": "00000000-0000-0000-0000-000000000001",
-            "status": "success",
-            "provider": "FaceTec"
-        }, headers={"x-identity-signature": "some-signature"})
-    assert response.status_code == 500
-    assert "IDENTITY_WEBHOOK_SECRET" in response.json()["detail"]
+        response = await ac.post(route, json={"status": "success"})
 
-
-@pytest.mark.anyio
-async def test_identity_webhook_success(mock_supabase, monkeypatch):
-    """Identity webhook should verify the user and return 200 using raw body HMAC signature."""
-    secret = "production-test-secret"
-    monkeypatch.setenv("IDENTITY_WEBHOOK_SECRET", secret)
-
-    mock_table = MagicMock()
-    mock_supabase.table.return_value = mock_table
-    mock_table.update.return_value = mock_table
-    mock_table.eq.return_value = mock_table
-    mock_table.execute.return_value = MagicMock(data=[])
-
-    # Mock admin auth client
-    mock_auth = MagicMock()
-    mock_supabase.auth = mock_auth
-    mock_auth.admin = MagicMock()
-
-    transport = ASGITransport(app=app)
-
-    import json
-    payload = {
-        "userId": "00000000-0000-0000-0000-000000000001",
-        "status": "success",
-        "provider": "FaceTec",
-        "verifiedAt": "2026-07-01T12:00:00Z"
-    }
-    raw_payload = json.dumps(payload).encode("utf-8")
-    expected_sig = hmac.new(secret.encode(), raw_payload, hashlib.sha256).hexdigest()
-
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        response = await ac.post(
-            "/api/webhooks/identity",
-            content=raw_payload,
-            headers={
-                "Content-Type": "application/json",
-                "x-identity-signature": expected_sig
-            }
-        )
-
-    assert response.status_code == 200
-    assert response.json()["status"] == "ok"
-    assert response.json()["verified"] is True
-
-
-
-@pytest.mark.anyio
-async def test_verify_liveness_unauthorized():
-    """Liveness endpoint should reject requests without Authorization header."""
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        response = await ac.post("/api/verify/liveness", json={})
-    assert response.status_code == 401
-    assert "Authorization header" in response.json()["detail"]
-
-
-@pytest.mark.anyio
-async def test_verify_liveness_jwt_success(mock_supabase):
-    """Liveness endpoint should verify valid JWT and update profile via service role."""
-    import jwt
-    token = jwt.encode({"sub": "00000000-0000-0000-0000-000000000001", "role": "authenticated"}, "test-secret", algorithm="HS256")
-
-    mock_table = MagicMock()
-    mock_supabase.table.return_value = mock_table
-    mock_table.update.return_value = mock_table
-    mock_table.eq.return_value = mock_table
-    mock_table.execute.return_value = MagicMock(data=[])
-
-    mock_supabase.auth = MagicMock()
-    mock_supabase.auth.admin = MagicMock()
-
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        response = await ac.post(
-            "/api/verify/liveness",
-            json={"video_url": "https://example.com/test.webm"},
-            headers={"Authorization": f"Bearer {token}"}
-        )
-
-    assert response.status_code == 200
-    assert response.json()["status"] == "ok"
-    assert response.json()["liveness_verified"] is True
-    assert response.json()["user_id"] == "00000000-0000-0000-0000-000000000001"
+    assert response.status_code == 410
+    mock_supabase.table.assert_not_called()
 
 
 @pytest.mark.anyio
@@ -551,6 +461,7 @@ async def test_record_ledger_jwt_success(mock_supabase):
     mock_supabase.table.return_value = mock_table
     mock_table.upsert.return_value = mock_table
     mock_table.execute.return_value = MagicMock(data=[{"user_id": "00000000-0000-0000-0000-000000000001"}])
+    mock_supabase.auth.get_user.return_value.user.id = "00000000-0000-0000-0000-000000000001"
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:

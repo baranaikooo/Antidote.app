@@ -16,7 +16,6 @@ type RecorderPhase = "preview" | "recording" | "review" | "saving";
 type CapturedClip = {
   blob: Blob;
   url: string;
-  facingMode: "user" | "environment";
 };
 
 /** Fullscreen Antidote-styled 3s portrait camera modal shared across onboarding and profile. */
@@ -244,7 +243,7 @@ export function VideoRecorderModal({
       const url = URL.createObjectURL(blob);
       revokeClip();
       clipUrlRef.current = url;
-      setClip({ blob, url, facingMode });
+      setClip({ blob, url });
       stopStream(stream);
       setStream(null);
       haptic("success");
@@ -347,9 +346,7 @@ export function VideoRecorderModal({
                   loop
                   muted
                   playsInline
-                  className={`size-full object-contain ${
-                    clip.facingMode === "user" ? "-scale-x-100" : ""
-                  }`}
+                  className="size-full object-contain"
                 />
               )
             ) : (

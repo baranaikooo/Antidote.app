@@ -1,9 +1,6 @@
 import os
-import hmac
-import json
-import hashlib
 from collections import Counter
-from fastapi import FastAPI, HTTPException, status, Header, Request, Depends
+from fastapi import FastAPI, HTTPException, status, Header, Depends
 from pydantic import BaseModel
 from typing import List, Optional
 from uuid import UUID
@@ -88,17 +85,6 @@ class PressureSubmit(BaseModel):
     response_time: float
     hesitated: bool
 
-class IdentityWebhookPayload(BaseModel):
-    userId: str
-    status: str
-    provider: str
-    verifiedAt: Optional[str] = None
-    signature: Optional[str] = None
-
-class LivenessVerifyRequest(BaseModel):
-    video_url: Optional[str] = None
-    confidence: Optional[float] = None
-
 class PsychometricLedgerSubmit(BaseModel):
     attachment_style: str
     avg_response_time: float
@@ -155,44 +141,9 @@ async def get_current_user_id(authorization: Optional[str] = Header(None)) -> st
 # --- Endpoints ---
 
 @app.post("/api/verify/liveness")
-async def verify_liveness_jwt(
-    data: Optional[LivenessVerifyRequest] = None,
-    current_user_id: str = Depends(get_current_user_id)
-):
-    """
-    JWT-authenticated endpoint for recording verified liveness.
-    Uses backend service_role client to update public.profiles, bypassing client-side RLS restrictions.
-    """
-    if not supabase_client:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Supabase client not connected."
-        )
-
-    try:
-        supabase_client.table("profiles").update({
-            "liveness_verified": True,
-            "verified_at": "now()"
-        }).eq("id", current_user_id).execute()
-
-        try:
-            supabase_client.auth.admin.update_user_by_id(
-                current_user_id,
-                attributes={"user_metadata": {"liveness_verified": True}}
-            )
-        except Exception as meta_err:
-            print(f"[liveness] Auth metadata warning: {meta_err}")
-
-        return {
-            "status": "ok",
-            "liveness_verified": True,
-            "user_id": current_user_id
-        }
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database update failed: {e}"
-        )
+@app.post("/api/webhooks/identity")
+async def retired_liveness_verification():
+    raise HTTPException(status_code=status.HTTP_410_GONE, detail="Liveness verification is disabled.")
 
 @app.post("/api/ledger/record")
 async def record_ledger_jwt(
@@ -223,109 +174,6 @@ async def record_ledger_jwt(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Ledger record failed: {e}"
         )
-
-@app.post("/api/webhooks/identity")
-async def identity_webhook(
-    request: Request,
-    x_identity_signature: Optional[str] = Header(None)
-):
-    """
-    Secure webhook endpoint for async identity provider (FaceTec/Veriff/Stripe) callbacks.
-    Validates payload integrity using HMAC-SHA256 signature verification over raw request body.
-    """
-    if not supabase_client:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Supabase client not connected."
-        )
-
-    # Read Raw Request Body
-    body_bytes = await request.body()
-    body_str = body_bytes.decode("utf-8")
-
-    # Parse JSON after reading raw body
-    try:
-        data = json.loads(body_str) if body_bytes else {}
-    except Exception as e:
-        print(f"[webhook] JSON parse error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid JSON body."
-        )
-
-    user_id = data.get("userId") or data.get("user_id")
-    status_val = data.get("status", "unknown")
-    provider = data.get("provider", "unknown")
-    verified_at = data.get("verifiedAt") or data.get("verified_at")
-
-    # Add logging for local testing
-    print(f"WEBHOOK RECEIVED: {status_val}")
-
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Missing userId in webhook payload."
-        )
-
-    # Validate Webhook Signature (strictly requiring environment variable, no hardcoded fallback)
-    secret = os.getenv("IDENTITY_WEBHOOK_SECRET")
-    if not secret:
-        print("[webhook] Error: IDENTITY_WEBHOOK_SECRET is not configured on the server.")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Server misconfiguration: IDENTITY_WEBHOOK_SECRET is not configured."
-        )
-
-    if not x_identity_signature:
-        print("[webhook] Error: Missing X-Identity-Signature header.")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing webhook signature."
-        )
-
-    # Standard verification using exact raw body bytes (no alt_payload fallback)
-    expected_sig = hmac.new(
-        secret.encode(),
-        body_bytes,
-        hashlib.sha256
-    ).hexdigest()
-
-    if not hmac.compare_digest(expected_sig, x_identity_signature):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid webhook signature."
-        )
-
-    is_verified = (status_val == "success")
-    verified_time = verified_at or "now()" if is_verified else None
-
-    # Update public.profiles database table
-    try:
-        supabase_client.table("profiles").update({
-            "liveness_verified": is_verified,
-            "verified_at": verified_time
-        }).eq("id", user_id).execute()
-    except Exception as e:
-        print(f"[webhook] Database profiles update error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database update failed: {str(e)}"
-        )
-
-    # Update Supabase Auth user metadata
-    try:
-        supabase_client.auth.admin.update_user_by_id(
-            user_id,
-            attributes={"user_metadata": {"liveness_verified": is_verified}}
-        )
-    except Exception as auth_err:
-        print(f"[webhook] Auth metadata update warning: {auth_err}")
-
-    return {
-        "status": "ok",
-        "verified": is_verified,
-        "userId": user_id
-    }
 
 @app.post("/api/profile/submit", status_code=status.HTTP_201_CREATED)
 async def submit_profile(profile: ProfileSubmit):
