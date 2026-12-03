@@ -461,6 +461,7 @@ async def test_record_ledger_jwt_success(mock_supabase):
     mock_supabase.table.return_value = mock_table
     mock_table.upsert.return_value = mock_table
     mock_table.execute.return_value = MagicMock(data=[{"user_id": "00000000-0000-0000-0000-000000000001"}])
+    mock_supabase.auth.get_user.return_value.user.id = "00000000-0000-0000-0000-000000000001"
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
