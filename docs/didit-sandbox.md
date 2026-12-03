@@ -11,3 +11,11 @@ Testovacie overenie živosti v profile používa hostovaný sandbox Didit. Výsl
 Panel sa zobrazuje iba účtom, ktoré povolil server. Funkcia vyžaduje parameter `sandbox_scenario`, ktorý Didit pri živých workflow odmieta. Výsledky testu sa nikdy nezapisujú do overenia profilu ani do párovania.
 
 Organizácia Antidote je na pláne Free. Podľa kontroly z 3. decembra 2026 má zostatok 0 USD a kvôli registrácii osobným e-mailom nemá mesačný kredit. Produkčné overenie sa účtuje podľa spustených kontrol. [Cenník Didit](https://docs.didit.me/getting-started/pricing)
+
+## Živé overenie
+
+Produkčný workflow **Antidote – overenie živosti selfie** v novej organizácii Antidote na pracovnom účte používa iba Passive Liveness. Didit účtuje 0,10 USD za dokončenú kontrolu. Aplikácia sprístupní najviac jednu reláciu na účet za 24 hodín. Automatické dobíjanie v Didit je vypnuté.
+
+Nasaď migráciu pre súkromné stavy relácií a funkcie `didit-live` a `delete-account`. Do Supabase nastav `DIDIT_LIVE_API_KEY` so zápisom relácií a čítaním rozhodnutí výhradne pre tento workflow a `DIDIT_LIVE_WORKFLOW_ID` na jeho stabilné ID. V živej aplikácii Didit je nastavený jeden mesiac uchovávania a vždy vyžadovaný súhlas so selfie. Workflow má vypnuté vyhľadávanie tvárí.
+
+V Antidote otvor **Profil → Overenie živosti**. Po súhlase spusti reláciu, urob selfie na webe Didit a po návrate skontroluj výsledok. Antidote ukladá potvrdenie živosti pre majiteľa profilu. Po zaznamenaní výsledku odstraňuje reláciu v Didit aj so selfie.
