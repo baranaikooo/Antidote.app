@@ -702,9 +702,7 @@ export function AssetDossier({
         </article>
 
         <section className="profile-overview" aria-label="Obsah profilu">
-          {import.meta.env.VITE_DIDIT_SANDBOX === "true" && user.id && (
-            <DiditSandboxVerification key={user.id} userId={user.id} />
-          )}
+          {user.id && <DiditSandboxVerification key={user.id} userId={user.id} />}
           <section
             className="profile-panel profile-voice-intro"
             aria-labelledby="profile-voice-intro-heading"
