@@ -22,7 +22,7 @@ export function LegalPage({
           <ArrowLeft className="size-4" aria-hidden="true" /> {backLabel}
         </button>
         <h1 className="personal-title">{title}</h1>
-        <p className="personal-intro">Posledná aktualizácia: jún 2026</p>
+        <p className="personal-intro">Posledná aktualizácia: 3. december 2026</p>
       </header>
 
       <div>

@@ -57,7 +57,7 @@ jobs:
           else
             code=$((latest + 1))
             (( code > 0 && code <= 1000000000 ))
-            version="1.0.$((code - 1))"
+            version="1.0.$code"
             {
               echo "code=$code"
               echo "name=$version"
@@ -159,6 +159,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ASSET: ${{ steps.version.outputs.asset }}
           EXISTING: ${{ steps.version.outputs.existing }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
           if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
             echo "A newer change on main will publish the update."
@@ -174,8 +176,27 @@ jobs:
           cp "$apk" "$RUNNER_TEMP/Antidote-debug.apk"
           gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/Antidote-debug.apk#$GITHUB_SHA" --clobber
 
-          # Keep only the latest versioned APK and Antidote-debug.apk on the release
+          # Keep only the latest versioned APK and Antidote-debug.apk on the rolling OTA channel
           gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' \
             | grep -E '^Antidote-[0-9]+-[0-9]+\.[0-9]+\.[0-9]+\.apk$' \
             | grep -Fxv "$ASSET" \
             | xargs -r -I{} gh release delete-asset "$RELEASE_TAG" "{}" --yes
+
+          if [[ -n "$VERSION_CODE" && -n "$VERSION_NAME" ]]; then
+            gh release edit "$RELEASE_TAG" \
+              --prerelease \
+              --title "OTA aktualizačný kanál · v$VERSION_NAME (build $VERSION_CODE)" \
+              --notes "Priebežný OTA aktualizačný kanál pre nainštalované Android APK (aktuálne v$VERSION_NAME · build $VERSION_CODE). Prehľad jednotlivých vydaní nájdeš v najnovšom release."
+
+            TAG="v$VERSION_NAME"
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" "$apk#$GITHUB_SHA" "$RUNNER_TEMP/Antidote-debug.apk#$GITHUB_SHA" --clobber
+              gh release edit "$TAG" --latest --title "Antidote v$VERSION_NAME (build $VERSION_CODE)"
+            else
+              gh release create "$TAG" "$apk#$GITHUB_SHA" "$RUNNER_TEMP/Antidote-debug.apk#$GITHUB_SHA" \
+                --target "$GITHUB_SHA" \
+                --latest \
+                --title "Antidote v$VERSION_NAME (build $VERSION_CODE)" \
+                --generate-notes
+            fi
+          fi
