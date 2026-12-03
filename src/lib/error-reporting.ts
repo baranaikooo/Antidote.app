@@ -1,3 +1,5 @@
+import { captureException } from "@sentry/react";
+
 type LovableErrorOptions = {
   mechanism?: "manual" | "onerror" | "unhandledrejection" | "react_error_boundary";
   handled?: boolean;
@@ -20,6 +22,7 @@ declare global {
 
 export function reportAppError(error: unknown, context: Record<string, unknown> = {}) {
   if (typeof window === "undefined") return;
+  captureException(error);
   window.__lovableEvents?.captureException?.(
     error,
     {
