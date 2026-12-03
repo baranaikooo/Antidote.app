@@ -93,8 +93,16 @@ export function VideoRecorderModal({
     setCameraReady(false);
 
     let localStream: MediaStream | null = null;
+    // Chromium lists native camera sizes in sensor orientation.
+    const video = {
+      facingMode,
+      width: { ideal: 1440 },
+      height: { ideal: 1080 },
+      frameRate: { ideal: 30 },
+      resizeMode: { exact: "none" },
+    };
     void openCamera({
-      video: { facingMode },
+      video,
       audio: false,
     })
       .then(async (acquired) => {
@@ -105,11 +113,6 @@ export function VideoRecorderModal({
         // Reset sensor zoom to widest FOV and prefer continuous autofocus on Android Camera2.
         const track = acquired.getVideoTracks()[0];
         if (track && typeof track.getCapabilities === "function") {
-          const applyOptional = (constraint: MediaTrackConstraintSet) =>
-            Promise.race([
-              track.applyConstraints({ advanced: [constraint] }),
-              new Promise<void>((resolve) => window.setTimeout(resolve, 1000)),
-            ]);
           try {
             const caps = track.getCapabilities() as MediaTrackCapabilities & {
               zoom?: { min?: number; max?: number };
@@ -122,19 +125,31 @@ export function VideoRecorderModal({
                     focusMode?: string;
                   })
                 : undefined;
+            const advanced: (MediaTrackConstraintSet & { zoom?: number; focusMode?: string })[] =
+              [];
             if (
               caps.zoom &&
               typeof caps.zoom.min === "number" &&
               settings?.zoom !== caps.zoom.min
             ) {
-              await applyOptional({ zoom: caps.zoom.min } as MediaTrackConstraintSet);
+              advanced.push({ zoom: caps.zoom.min });
             }
             if (
               Array.isArray(caps.focusMode) &&
               caps.focusMode.includes("continuous") &&
               settings?.focusMode !== "continuous"
             ) {
-              await applyOptional({ focusMode: "continuous" } as MediaTrackConstraintSet);
+              advanced.push({ focusMode: "continuous" });
+            }
+            if (advanced.length) {
+              const constraints = track.getConstraints();
+              await Promise.race([
+                track.applyConstraints({
+                  ...constraints,
+                  advanced: [...(constraints.advanced ?? []), ...advanced],
+                }),
+                new Promise<void>((resolve) => window.setTimeout(resolve, 1000)),
+              ]);
             }
           } catch {
             // Optional zoom / continuous focus is ignored on devices without support.
@@ -223,7 +238,7 @@ export function VideoRecorderModal({
     setPhase("recording");
 
     try {
-      const { blob } = await recordStreamForMs(stream, 3000, "video");
+      const { blob } = await recordStreamForMs(stream, 3000, "video", 8_000_000);
       if (sessionRef.current !== session) return;
 
       const url = URL.createObjectURL(blob);

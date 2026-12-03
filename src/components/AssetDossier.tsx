@@ -286,7 +286,7 @@ export function AssetDossier({
     }
   }
 
-  async function compressVideo(file: File): Promise<Blob> {
+  async function compressVideo(file: Blob): Promise<Blob> {
     return new Promise((resolve, reject) => {
       const objectUrl = URL.createObjectURL(file);
       const video = document.createElement("video");
@@ -447,14 +447,12 @@ export function AssetDossier({
     let uploadBlob: Blob = blob;
     const maxLimit = 5 * 1024 * 1024;
     if (
-      uploadBlob.size > 4.5 * 1024 * 1024 &&
+      blob.size > maxLimit &&
       typeof HTMLCanvasElement.prototype.captureStream === "function" &&
       typeof window.MediaRecorder === "function"
     ) {
       try {
-        uploadBlob = await compressVideo(
-          new File([blob], "moment.webm", { type: blob.type || "video/webm" }),
-        );
+        uploadBlob = await compressVideo(blob);
       } catch (compressErr) {
         console.warn("[dossier] camera compression skipped:", compressErr);
       }

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   saveProfileVoiceIntro: vi.fn(),
   removeProfileVoiceIntro: vi.fn(),
   fetchSharedProfileVideos: vi.fn(),
+  capturedVideo: vi.fn<() => Blob>(),
 }));
 
 vi.mock("@/lib/favorite-song", async (importOriginal) => {
@@ -37,9 +38,11 @@ vi.mock("@/hooks/use-haptics", () => ({ useHaptic: () => () => {} }));
 vi.mock("@/components/VideoRecorderModal", () => ({
   VideoRecorderModal: ({
     slotIndex,
+    onCapture,
     onClose,
   }: {
     slotIndex: number | null;
+    onCapture: (index: number, video: Blob) => Promise<void>;
     onClose: () => void;
   }) =>
     slotIndex === null
@@ -48,6 +51,9 @@ vi.mock("@/components/VideoRecorderModal", () => ({
           <div role="dialog" aria-modal="true" aria-label="Mock kamera">
             <button type="button" onClick={onClose}>
               Zavrieť mock kameru
+            </button>
+            <button type="button" onClick={() => void onCapture(slotIndex, mocks.capturedVideo())}>
+              Uložiť mock video
             </button>
           </div>,
           document.body,
@@ -109,6 +115,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 describe("AssetDossier Bento Profile", () => {
@@ -337,5 +344,38 @@ describe("AssetDossier Bento Profile", () => {
         "open",
       ),
     );
+  });
+
+  it("uses the original camera clip when it fits the profile upload limit", async () => {
+    const blob = new Blob([new Uint8Array(4.75 * 1024 * 1024)], { type: "video/webm" });
+    const createObjectURL = vi.fn().mockReturnValue("blob:original-video");
+    mocks.capturedVideo.mockReturnValue(blob);
+    vi.stubGlobal(
+      "URL",
+      class extends URL {
+        static createObjectURL = createObjectURL;
+      },
+    );
+    vi.stubGlobal(
+      "HTMLCanvasElement",
+      class extends HTMLCanvasElement {
+        captureStream() {}
+      },
+    );
+    vi.stubGlobal("MediaRecorder", vi.fn());
+
+    render(
+      <AssetDossier
+        user={{ ...baseUser, id: "00000000-0000-0000-0000-000000000001" }}
+        onUpdateUser={vi.fn()}
+        onBack={vi.fn()}
+        onSettings={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Upraviť videomomenty" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Nahrať video 2 kamerou" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Uložiť mock video" }));
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledExactlyOnceWith(blob));
   });
 });
