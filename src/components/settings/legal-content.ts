@@ -76,7 +76,7 @@ export const PRIVACY_BODY: LegalSection[] = [
       "Pri prihlásení sa využíva Google OAuth a pre doručovanie notifikácií na Androide Firebase Cloud Messaging. Webová časť beží na platforme Vercel.",
       "Na diagnostiku chýb vo webovej a Android aplikácii používame Sentry. Hlásenia obsahujú technické údaje, napríklad verziu aplikácie a miesto chyby v kóde. Sentry nepoužívame na nahrávanie obrazovky ani rozhovorov.",
       "Pri overení živosti sníma a analyzuje selfie služba Didit. Didit dostáva náhodný identifikátor pokusu. Antidote ukladá stav overenia a identifikátor rozpracovanej relácie. Didit tieto údaje spracúva v EÚ a má pre tento postup vypnuté porovnávanie s databázou tvárí.",
-      "Pri živom vyhľadávaní GIFov posiela serverová funkcia službe KLIPY iba hľadaný výraz a pseudonymný jednosmerný hash identifikátora. Vyhľadávanie hudby používa verejné vyhľadávanie skladieb (Apple iTunes) s odkazom na Spotify; inštalátor Android aktualizácií overuje nové vydania cez GitHub Releases a antidotesk.vercel.app.",
+      "Pri živom vyhľadávaní GIFov posiela serverová funkcia službe KLIPY iba hľadaný výraz a pseudonymný jednosmerný hash identifikátora. Vyhľadávanie hudby používa verejné vyhľadávanie skladieb (Apple iTunes) s odkazom na Spotify; inštalátor Android aktualizácií overuje nové vydania cez GitHub Releases a službu Antidote.",
     ],
   },
   {

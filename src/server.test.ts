@@ -34,6 +34,14 @@ describe("Google sign-in return", () => {
       "https://antidotesk.vercel.app/?code=test-code_123",
     );
   });
+
+  it("returns users who signed in on the new domain to that domain", async () => {
+    const response = await relay(
+      "web_auth=primary&code=test-code_123&redirect_to=https://example.org",
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe("https://antidotes.software/?code=test-code_123");
+  });
 });
 
 describe("Android update endpoint", () => {
