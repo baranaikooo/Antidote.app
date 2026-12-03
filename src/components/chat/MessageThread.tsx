@@ -1027,7 +1027,7 @@ export function MessageThread({
               >
                 <button
                   type="button"
-                  className="conversation-header-action"
+                  className="conversation-header-action conversation-voice-action shrink-0"
                   aria-label="Nahrať hlasovú správu"
                   onClick={() => setRecorder("message")}
                   disabled={sending}

@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { VideoRecorderModal } from "@/components/VideoRecorderModal";
+import { AntidoteLogo } from "@/components/AntidoteLogo";
 import { MatchCardIdentity } from "@/components/MatchCardIdentity";
 import { ProfileEditor, type ProfileEditorSection } from "@/components/ProfileEditor";
 import { ProfileOverview } from "@/components/ProfileOverview";
@@ -620,29 +621,34 @@ export function AssetDossier({
     <>
       <div className="personal-screen profile-page">
         <header ref={profileHeader} className="profile-header">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <h1 tabIndex={-1} className="profile-heading">
-              Môj profil
-            </h1>
-            <span className="settings-status-pill" data-ok="true">
-              Aktívny
-            </span>
+          <div className="discover-topline">
+            <AntidoteLogo markClassName="h-6" />
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {onToggleTheme && (
-              <ThemeToggleButton isDark={Boolean(isDark)} onToggle={onToggleTheme} />
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                haptic("tap");
-                onSettings();
-              }}
-              aria-label="Nastavenia"
-              className="profile-settings-button"
-            >
-              <Settings className="size-5" aria-hidden="true" />
-            </button>
+          <div className="profile-title-row">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <h1 tabIndex={-1} className="profile-heading">
+                Môj profil
+              </h1>
+              <span className="settings-status-pill" data-ok="true">
+                Aktívny
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {onToggleTheme && (
+                <ThemeToggleButton isDark={Boolean(isDark)} onToggle={onToggleTheme} />
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  haptic("tap");
+                  onSettings();
+                }}
+                aria-label="Nastavenia"
+                className="profile-settings-button"
+              >
+                <Settings className="size-5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </header>
 

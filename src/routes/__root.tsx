@@ -97,6 +97,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@AntidoteApp" },
       { name: "color-scheme", content: "light dark" },
+      { name: "theme-color", content: "#f3f1ee" },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
@@ -123,12 +124,10 @@ function RootShell({ children }: { children: ReactNode }) {
     (function(){
       try {
         var t = localStorage.getItem('reson:theme') || 'system';
-        if (t === 'light' || t === 'dark') {
-          document.documentElement.classList.add(t);
-        } else {
-          var isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          document.documentElement.classList.add(isDark ? 'dark' : 'light');
-        }
+        var dark = t === 'dark' || (t !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.add(dark ? 'dark' : 'light');
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', dark ? '#151214' : '#f3f1ee');
       } catch(e) {
         document.documentElement.classList.add('dark');
       }

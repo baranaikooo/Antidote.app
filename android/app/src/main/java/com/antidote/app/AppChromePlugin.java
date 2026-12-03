@@ -91,8 +91,8 @@ public class AppChromePlugin extends Plugin {
     }
 
     private void applyTheme(boolean dark) {
-        // Match the application's light and dark page backgrounds.
-        int color = dark ? Color.BLACK : 0xfff6f4f0;
+        // Match the application's light (--light-canvas: #f3f1ee) and dark (--dark-canvas: #151214) backgrounds.
+        int color = dark ? 0xff151214 : 0xfff3f1ee;
         Window window = getActivity().getWindow();
         window.getDecorView().setBackgroundColor(color);
         View webView = getBridge().getWebView();

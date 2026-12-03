@@ -3,6 +3,7 @@ import { ChevronRight, MessageCircle } from "lucide-react";
 import { AntidoteLogo } from "@/components/AntidoteLogo";
 import { ResonanceAvatar } from "@/components/ResonanceAvatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { inboxMessageLabel, type InboxConversation } from "@/lib/conversation-inbox";
 import type { ConversationPartner } from "@/lib/conversations";
 
@@ -36,6 +37,7 @@ export function MessagesList({
   onOpen: (id: string) => void;
   onFindNew: () => void;
 }) {
+  const showSkeleton = useDelayedFlag(loading && conversations.length === 0, 120);
   const orderedConversations = [
     ...conversations.filter((conversation) => conversation.hasVoiceDraft),
     ...conversations.filter(
@@ -52,7 +54,12 @@ export function MessagesList({
         <AntidoteLogo markClassName="h-6" />
         <div className="messages-title-row">
           <h1 className="personal-title">Správy</h1>
-          <button type="button" onClick={onFindNew} className="personal-action">
+          <button
+            type="button"
+            onClick={onFindNew}
+            className="personal-action"
+            data-secondary={conversations.length > 0}
+          >
             Nájsť spojenie
           </button>
         </div>
@@ -67,17 +74,19 @@ export function MessagesList({
         </p>
       )}
       {loading && conversations.length === 0 ? (
-        <div className="message-list" role="status" aria-label="Načítavam rozhovory">
-          {[0, 1, 2].map((item) => (
-            <div key={item} className="message-list-row pointer-events-none">
-              <Skeleton className="size-12 shrink-0 rounded-full" />
-              <div className="min-w-0 flex-1 space-y-2">
-                <Skeleton className="h-4 w-40 max-w-full rounded-full" />
-                <Skeleton className="h-3.5 w-56 max-w-full rounded-full" />
+        showSkeleton ? (
+          <div className="message-list" role="status" aria-label="Načítavam rozhovory">
+            {[0, 1, 2].map((item) => (
+              <div key={item} className="message-list-row pointer-events-none">
+                <Skeleton className="size-12 shrink-0 rounded-full" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-4 w-40 max-w-full rounded-full" />
+                  <Skeleton className="h-3.5 w-56 max-w-full rounded-full" />
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : null
       ) : conversations.length === 0 && !failed ? (
         <div className="app-empty">
           <MessageCircle className="size-6" aria-hidden="true" />

@@ -133,8 +133,13 @@ it("keeps the opener with the voice intro and puts secondary profile details beh
     />,
   );
 
+  const reflection = screen.getByText(/Pokojné nedele pri káve\./);
   const action = screen.getByRole("button", { name: "Otvoriť spoločnú otázku" });
   const summary = screen.getByText("Viac o profile", { selector: "summary" });
+  expect(reflection).toBeVisible();
+  expect(
+    reflection.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   expect(action).toBeVisible();
   expect(action.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByText(/Zhoda hodnôt 90 %/)).not.toBeVisible();
