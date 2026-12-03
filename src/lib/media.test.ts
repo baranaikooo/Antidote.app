@@ -70,7 +70,7 @@ describe("Media Helpers", () => {
     );
   });
 
-  it("requests 1080p 30fps defaults in openCamera and preserves facingMode on constraint fallback", async () => {
+  it("requests native 3:4 HD 30fps defaults in openCamera and preserves facingMode on constraint fallback", async () => {
     const fakeStream = {} as MediaStream;
     const getUserMedia = vi
       .fn()
