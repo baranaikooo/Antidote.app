@@ -32,7 +32,7 @@ export function ProfileCardDetails({
 
   const reflection = answer?.trim();
   const excerpt = reflection && Array.from(reflection).slice(0, 112).join("");
-  const canExpand = !opener && Boolean(reflection && excerpt !== reflection);
+  const canExpand = Boolean(reflection && excerpt !== reflection);
   const question = profilePromptQuestion(prompt);
 
   useEffect(() => {
@@ -66,29 +66,27 @@ export function ProfileCardDetails({
     }
   }
 
-  const details = (
-    <>
-      {reflection && (
-        <div className="match-card-reflection">
-          {question && (
-            <p className="mb-1.5 text-sm font-medium text-muted-foreground">{question}</p>
-          )}
-          <blockquote className="[overflow-wrap:anywhere]">
-            „{expanded || !canExpand ? reflection : `${excerpt}…`}“
-          </blockquote>
-          {canExpand && (
-            <button
-              type="button"
-              className="match-card-more"
-              aria-expanded={expanded}
-              onClick={() => setExpanded((open) => !open)}
-            >
-              {expanded ? "Zobraziť menej" : "Čítať ďalej"}
-            </button>
-          )}
-        </div>
+  const reflectionBlock = reflection ? (
+    <div className="match-card-reflection">
+      {question && <p className="mb-1.5 text-sm font-medium text-muted-foreground">{question}</p>}
+      <blockquote className="[overflow-wrap:anywhere]">
+        „{expanded || !canExpand ? reflection : `${excerpt}…`}“
+      </blockquote>
+      {canExpand && (
+        <button
+          type="button"
+          className="match-card-more"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {expanded ? "Zobraziť menej" : "Čítať ďalej"}
+        </button>
       )}
+    </div>
+  ) : null;
 
+  const secondaryDetails = (
+    <>
       {compatibility && (
         <section className="match-card-compat" aria-label="Spoločná kompatibilita">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -204,9 +202,10 @@ export function ProfileCardDetails({
           }}
         />
       )}
+      {reflectionBlock}
       {opener}
       {opener
-        ? (reflection || compatibility || favoriteSong) && (
+        ? (compatibility || favoriteSong) && (
             <details
               className="match-card-detail"
               onToggle={(event) => {
@@ -214,10 +213,10 @@ export function ProfileCardDetails({
               }}
             >
               <DisclosureSummary>Viac o profile</DisclosureSummary>
-              <div className="grid gap-3">{details}</div>
+              <div className="grid gap-3">{secondaryDetails}</div>
             </details>
           )
-        : details}
+        : secondaryDetails}
     </>
   );
 }

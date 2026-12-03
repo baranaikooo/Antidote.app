@@ -78,6 +78,7 @@ export function Landing({
       </header>
       <div className="welcome-intro">
         <h1>{sampleQuestion}</h1>
+        <p className="welcome-tagline">Žiadne swipovanie · spojenia cez hodnoty a hlas</p>
       </div>
       <div className="welcome-actions">
         {questionOptions}

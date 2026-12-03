@@ -1,6 +1,6 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
-/** Accessible 44px+ touch-friendly audio waveform scrubber with pointer drag and keyboard seek. */
+/** Accessible 44px+ touch-friendly audio waveform scrubber with pointer drag, playhead pin, and keyboard seek. */
 export function VoiceWaveformScrubber({
   peaks,
   progress,
@@ -17,6 +17,7 @@ export function VoiceWaveformScrubber({
   onSeek: (ratio: number) => void;
 }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const [scrubbing, setScrubbing] = useState(false);
   const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
 
   function seekAtClientX(clientX: number) {
@@ -38,11 +39,12 @@ export function VoiceWaveformScrubber({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(clamped * 100)}
-      className={`flex min-h-12 flex-1 touch-none items-center gap-[3px] rounded-lg px-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-        disabled ? "cursor-default opacity-60" : "cursor-pointer"
+      className={`relative flex min-h-12 flex-1 touch-none items-center gap-[3px] rounded-lg px-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+        disabled ? "cursor-default opacity-60" : scrubbing ? "cursor-grabbing" : "cursor-pointer"
       }`}
       onPointerDown={(event) => {
         if (disabled) return;
+        setScrubbing(true);
         event.currentTarget.setPointerCapture(event.pointerId);
         seekAtClientX(event.clientX);
       }}
@@ -50,6 +52,8 @@ export function VoiceWaveformScrubber({
         if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
         seekAtClientX(event.clientX);
       }}
+      onPointerUp={() => setScrubbing(false)}
+      onPointerCancel={() => setScrubbing(false)}
       onKeyDown={(event) => {
         if (disabled) return;
         const step = 0.05;
@@ -82,6 +86,15 @@ export function VoiceWaveformScrubber({
           />
         );
       })}
+      {(clamped > 0 || scrubbing) && !disabled && (
+        <span
+          aria-hidden="true"
+          className="voice-scrubber-pin"
+          data-tone={tone}
+          data-scrubbing={scrubbing}
+          style={{ left: `${(clamped * 100).toFixed(2)}%` }}
+        />
+      )}
     </div>
   );
 }
