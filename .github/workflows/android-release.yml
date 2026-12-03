@@ -20,7 +20,7 @@ jobs:
     environment: android-release
     env:
       RELEASE_TAG: v1.0.0-alpha
-      UPDATE_ORIGIN: https://antidotesk.vercel.app
+      UPDATE_ORIGIN: https://antidotes.software
       SIGNER_SHA256: 7b3f663a8110e01bfa201891b393e33ae0f6eecb309502394bec15bf65df84e2
     steps:
       - uses: actions/checkout@v6

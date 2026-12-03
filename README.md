@@ -14,6 +14,7 @@ Antidote is a Slovak dating app. It recommends people using questionnaire answer
 - React, TanStack Start, Vite and Tailwind CSS power the web app. Capacitor packages it for Android.
 - Supabase handles sign-in, profile data, recommendations, private media and conversation rules. The app calls the `get_recommended_matches` RPC for live recommendations. The [Python matching engine](matching_engine/) has its own model and tests.
 - See [Setup](SETUP.md) for local development and [Android pilot](docs/android-pilot.md) for device checks.
-- Verify the current design in the [live app](https://antidotesk.vercel.app). The source is in [the stylesheet](src/styles.css), [the application route](src/routes/index.tsx) and [the chat components](src/components/chat/).
+- Verify the current design in the [live app](https://antidotes.software). The source is in [the stylesheet](src/styles.css), [the application route](src/routes/index.tsx) and [the chat components](src/components/chat/).
+- Keep the legacy web origin available during the Android domain transition. Existing installations use it for sign-in state, local drafts and updates.
 
 Copyright © 2026 baranaikooo. All rights reserved.

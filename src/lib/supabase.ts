@@ -2,6 +2,7 @@ import { createClient, type AuthChangeEvent, type Session } from "@supabase/supa
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
+import { APP_ORIGIN, GOOGLE_AUTH_RELAY_ORIGIN, LEGACY_APP_ORIGIN } from "./app-origins";
 import { ChatMessage, type UserProfile } from "./resonance";
 import { readPriorityDistribution } from "./priority-distribution";
 import { readSituationScores } from "./situation-scores";
@@ -87,17 +88,14 @@ export type AuthError = {
 
 export async function signInWithGoogle() {
   const origin = window.location.origin;
-  const needsRelay = isNative || origin === "https://antidotesk.vercel.app";
-  // Supabase's configured Site URL is the legacy alias of the production deployment.
-  const redirectTo = new URL(
-    "/",
-    needsRelay ? "https://reson-analytical-composer.vercel.app" : origin,
-  );
+  const isProductionOrigin = origin === APP_ORIGIN || origin === LEGACY_APP_ORIGIN;
+  const needsRelay = isNative || isProductionOrigin;
+  const redirectTo = new URL("/", needsRelay ? GOOGLE_AUTH_RELAY_ORIGIN : origin);
   if (isNative) {
     if (!Capacitor.isPluginAvailable("Browser")) throw new Error("System browser unavailable");
     redirectTo.searchParams.set("native_auth", "1");
-  } else if (needsRelay) {
-    redirectTo.searchParams.set("web_auth", "1");
+  } else if (isProductionOrigin) {
+    redirectTo.searchParams.set("web_auth", origin === APP_ORIGIN ? "primary" : "1");
   }
 
   const { data, error } = await supabase.auth.signInWithOAuth({

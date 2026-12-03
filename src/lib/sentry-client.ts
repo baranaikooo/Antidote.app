@@ -2,12 +2,13 @@ import { Capacitor } from "@capacitor/core";
 import * as SentryCapacitor from "@sentry/capacitor";
 import * as SentryReact from "@sentry/react";
 
-const isAndroid = Capacitor.getPlatform() === "android";
-const dsn = isAndroid
-  ? import.meta.env.VITE_SENTRY_ANDROID_DSN
-  : import.meta.env.VITE_SENTRY_WEB_DSN;
+export function initSentry() {
+  const isAndroid = Capacitor.getPlatform() === "android";
+  const dsn = isAndroid
+    ? import.meta.env.VITE_SENTRY_ANDROID_DSN
+    : import.meta.env.VITE_SENTRY_WEB_DSN;
+  if (!dsn) return;
 
-if (dsn) {
   SentryCapacitor.init(
     {
       dsn,

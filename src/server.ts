@@ -2,12 +2,17 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { APP_ORIGIN, LEGACY_APP_ORIGIN } from "./lib/app-origins";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
+const webAuthOrigins = new Map([
+  ["1", LEGACY_APP_ORIGIN],
+  ["primary", APP_ORIGIN],
+]);
 
 async function getServerEntry(): Promise<ServerEntry> {
   if (!serverEntryPromise) {
@@ -54,12 +59,12 @@ export default {
     try {
       const url = new URL(request.url);
       const nativeCallback = url.searchParams.get("native_auth") === "1";
-      const webCallback = url.searchParams.get("web_auth") === "1";
+      const webCallback = webAuthOrigins.get(url.searchParams.get("web_auth") ?? "");
       if (request.method === "GET" && url.pathname === "/" && (nativeCallback || webCallback)) {
         const code = url.searchParams.get("code");
         const validCode = code && /^[A-Za-z0-9_-]{1,256}$/.test(code);
-        if (!nativeCallback) {
-          const target = new URL("https://antidotesk.vercel.app/");
+        if (!nativeCallback && webCallback) {
+          const target = new URL("/", webCallback);
           if (validCode) target.searchParams.set("code", code);
           return new Response(null, {
             status: 303,
