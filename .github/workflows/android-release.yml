@@ -40,51 +40,82 @@ jobs:
 
           release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG")
           pattern='^Antidote-(?<code>[1-9][0-9]{0,9})-(?<name>[0-9]+\.[0-9]+\.[0-9]+)\.apk$'
-          assets=$(jq --arg pattern "$pattern" '[
-            .assets[] | select(.state == "uploaded") |
-            . as $asset | .name | capture($pattern) |
-            {code: (.code | tonumber), name, asset: $asset.name, label: $asset.label}
-          ]' <<< "$release")
-          latest=$(jq '[.[].code, 34] | max' <<< "$assets")
-          current=$(jq -r --arg sha "$GITHUB_SHA" '.[] | select(.label == $sha) | .asset' <<< "$assets")
-          if [[ -n "$current" ]]; then
-            if jq -e --arg sha "$GITHUB_SHA" '.assets | any(.name == "Antidote-debug.apk" and .label == $sha and .state == "uploaded")' <<< "$release" > /dev/null; then
-              echo "This commit is already published."
-              exit 0
+          latest=$(jq --arg pattern "$pattern" \
+            '[34, (.assets[] | select(.state == "uploaded") | .name | capture($pattern) | .code | tonumber)] | max' <<< "$release")
+          previous_tag=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          existing=
+          ota_asset_ready=false
+          ota_alias_ready=false
+          if [[ "$previous_tag" =~ ^v1\.0\.([1-9][0-9]{0,9})$ ]]; then
+            previous_code=${BASH_REMATCH[1]}
+            if (( previous_code > latest )); then
+              latest=$previous_code
             fi
-            echo "existing=$current" >> "$GITHUB_OUTPUT"
-            echo "asset=$current" >> "$GITHUB_OUTPUT"
-          else
+
+            # The public tag identifies the commit. Matching digests prove both channels have the same APK.
+            tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$previous_tag" --jq .object.sha)
+            if [[ "$tag_sha" == "$GITHUB_SHA" ]]; then
+              version=${previous_tag#v}
+              code=$previous_code
+              asset="Antidote-$code-$version.apk"
+              existing="Antidote-$previous_tag.apk"
+              digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$previous_tag" \
+                | jq -r --arg name "$existing" '.assets[] | select(.name == $name and .state == "uploaded") | .digest // empty')
+              if [[ -z "$digest" ]]; then
+                existing=
+              else
+                if jq -e --arg name "$asset" --arg digest "$digest" \
+                    '.assets | any(.name == $name and .state == "uploaded" and .digest == $digest)' <<< "$release" > /dev/null; then
+                  ota_asset_ready=true
+                fi
+                if jq -e --arg digest "$digest" \
+                    '.assets | any(.name == "Antidote-debug.apk" and .state == "uploaded" and .digest == $digest)' <<< "$release" > /dev/null; then
+                  ota_alias_ready=true
+                fi
+                if [[ "$ota_asset_ready" == true && "$ota_alias_ready" == true ]] &&
+                    jq -e --arg title "OTA aktualizačný kanál · v$version (build $code)" '.name == $title' <<< "$release" > /dev/null; then
+                  echo "This commit is already published."
+                  exit 0
+                fi
+              fi
+            fi
+          fi
+
+          if [[ -z "$existing" ]]; then
             code=$((latest + 1))
             (( code > 0 && code <= 1000000000 ))
             version="1.0.$code"
-            {
-              echo "code=$code"
-              echo "name=$version"
-              echo "asset=Antidote-$code-$version.apk"
-            } >> "$GITHUB_OUTPUT"
+            asset="Antidote-$code-$version.apk"
           fi
+          {
+            echo "code=$code"
+            echo "name=$version"
+            echo "asset=$asset"
+            echo "existing=$existing"
+            echo "ota_asset_ready=$ota_asset_ready"
+            echo "ota_alias_ready=$ota_alias_ready"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v6
-        if: steps.version.outputs.code != ''
+        if: steps.version.outputs.code != '' && steps.version.outputs.existing == ''
         with:
           node-version: 24
           cache: npm
 
       - uses: actions/setup-java@v5
-        if: steps.version.outputs.code != ''
+        if: steps.version.outputs.code != '' && steps.version.outputs.existing == ''
         with:
           distribution: temurin
           java-version: 21
           cache: gradle
 
       - uses: android-actions/setup-android@v3
-        if: steps.version.outputs.code != ''
+        if: steps.version.outputs.code != '' && steps.version.outputs.existing == ''
         with:
           packages: platform-tools platforms;android-36 build-tools;36.0.0
 
       - name: Test and build
-        if: steps.version.outputs.code != ''
+        if: steps.version.outputs.code != '' && steps.version.outputs.existing == ''
         shell: bash
         run: |
           if [[ -n "$FIREBASE_ANDROID_CONFIG" ]]; then
@@ -126,7 +157,7 @@ jobs:
           exit 1
 
       - name: Sign and verify the APK
-        if: steps.deployment.outputs.ready == 'true' && steps.version.outputs.code != ''
+        if: steps.deployment.outputs.ready == 'true' && steps.version.outputs.existing == ''
         shell: bash
         env:
           SIGNING_KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}
@@ -152,13 +183,15 @@ jobs:
           package=$("$tools/aapt" dump badging "$apk" | sed -n '1p')
           [[ "$package" == "package: name='com.antidote.app' versionCode='$VERSION_CODE' versionName='$VERSION_NAME' "* ]]
 
-      - name: Publish on the existing GitHub release
+      - name: Publish the versioned release and update channel
         if: steps.deployment.outputs.ready == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           ASSET: ${{ steps.version.outputs.asset }}
           EXISTING: ${{ steps.version.outputs.existing }}
+          OTA_ASSET_READY: ${{ steps.version.outputs.ota_asset_ready }}
+          OTA_ALIAS_READY: ${{ steps.version.outputs.ota_alias_ready }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
@@ -168,35 +201,39 @@ jobs:
           fi
 
           apk="$RUNNER_TEMP/$ASSET"
+          tag="v$VERSION_NAME"
+          public_asset="Antidote-$tag.apk"
           if [[ -n "$EXISTING" ]]; then
-            gh release download "$RELEASE_TAG" --pattern "$EXISTING" --dir "$RUNNER_TEMP"
+            gh release download "$tag" --pattern "$EXISTING" --output "$apk"
           else
-            gh release upload "$RELEASE_TAG" "$apk#$GITHUB_SHA"
+            cp "$apk" "$RUNNER_TEMP/$public_asset"
+            notes=$(printf '%s\n' \
+              "Vydanie Android aplikácie **Antidote $tag** (build $VERSION_CODE)." \
+              "" "### Inštalácia" \
+              "- Stiahni a nainštaluj súbor \`$public_asset\`." \
+              "- Ak už aplikáciu máš nainštalovanú, aktualizácia je dostupná aj priamo cez Nastavenia.")
+            gh release create "$tag" "$RUNNER_TEMP/$public_asset" \
+              --target "$GITHUB_SHA" \
+              --latest \
+              --title "Antidote $tag" \
+              --notes "$notes"
           fi
-          cp "$apk" "$RUNNER_TEMP/Antidote-debug.apk"
-          gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/Antidote-debug.apk#$GITHUB_SHA" --clobber
+
+          if [[ "$OTA_ALIAS_READY" != true ]]; then
+            cp "$apk" "$RUNNER_TEMP/Antidote-debug.apk"
+            gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/Antidote-debug.apk#$public_asset (automatické aktualizácie)" --clobber
+          fi
+          if [[ "$OTA_ASSET_READY" != true ]]; then
+            gh release upload "$RELEASE_TAG" "$apk#$public_asset" --clobber
+          fi
 
           # Keep only the latest versioned APK and Antidote-debug.apk on the rolling OTA channel
-          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' \
-            | grep -E '^Antidote-[0-9]+-[0-9]+\.[0-9]+\.[0-9]+\.apk$' \
-            | grep -Fxv "$ASSET" \
+          gh release view "$RELEASE_TAG" --json assets \
+            | jq -r --arg current "$ASSET" '.assets[].name | select(. != $current and test("^Antidote-[0-9]+-[0-9]+\\.[0-9]+\\.[0-9]+\\.apk$"))' \
             | xargs -r -I{} gh release delete-asset "$RELEASE_TAG" "{}" --yes
 
-          if [[ -n "$VERSION_CODE" && -n "$VERSION_NAME" ]]; then
-            gh release edit "$RELEASE_TAG" \
-              --prerelease \
-              --title "OTA aktualizačný kanál · v$VERSION_NAME (build $VERSION_CODE)" \
-              --notes "Priebežný OTA aktualizačný kanál pre nainštalované Android APK (aktuálne v$VERSION_NAME · build $VERSION_CODE). Prehľad jednotlivých vydaní nájdeš v najnovšom release."
+          gh release edit "$RELEASE_TAG" \
+            --prerelease \
+            --title "OTA aktualizačný kanál · v$VERSION_NAME (build $VERSION_CODE)" \
+            --notes "Priebežný OTA aktualizačný kanál pre nainštalované Android APK (aktuálne v$VERSION_NAME · build $VERSION_CODE). Prehľad jednotlivých vydaní nájdeš v najnovšom release."
 
-            TAG="v$VERSION_NAME"
-            if gh release view "$TAG" >/dev/null 2>&1; then
-              gh release upload "$TAG" "$apk#$GITHUB_SHA" "$RUNNER_TEMP/Antidote-debug.apk#$GITHUB_SHA" --clobber
-              gh release edit "$TAG" --latest --title "Antidote v$VERSION_NAME (build $VERSION_CODE)"
-            else
-              gh release create "$TAG" "$apk#$GITHUB_SHA" "$RUNNER_TEMP/Antidote-debug.apk#$GITHUB_SHA" \
-                --target "$GITHUB_SHA" \
-                --latest \
-                --title "Antidote v$VERSION_NAME (build $VERSION_CODE)" \
-                --generate-notes
-            fi
-          fi
