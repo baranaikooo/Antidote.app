@@ -5,7 +5,6 @@ import {
   canPlayMime,
   createMediaRecorder,
   openCamera,
-  VIDEO_CAPTURE_DEFAULTS,
 } from "./media";
 
 describe("Media Helpers", () => {
@@ -70,11 +69,11 @@ describe("Media Helpers", () => {
     );
   });
 
-  it("requests native 3:4 HD 30fps defaults in openCamera and preserves facingMode on constraint fallback", async () => {
+  it("keeps uncropped facingMode constraints in openCamera and preserves facingMode on constraint fallback", async () => {
     const fakeStream = {} as MediaStream;
     const getUserMedia = vi
       .fn()
-      .mockRejectedValueOnce(new DOMException("Too high", "OverconstrainedError"))
+      .mockRejectedValueOnce(new DOMException("Too strict", "OverconstrainedError"))
       .mockResolvedValueOnce(fakeStream);
     Object.defineProperty(window.navigator, "mediaDevices", {
       value: { getUserMedia },
@@ -84,7 +83,7 @@ describe("Media Helpers", () => {
     const stream = await openCamera({ video: { facingMode: "environment" }, audio: false });
     expect(stream).toBe(fakeStream);
     expect(getUserMedia).toHaveBeenNthCalledWith(1, {
-      video: { ...VIDEO_CAPTURE_DEFAULTS, facingMode: "environment" },
+      video: { facingMode: "environment" },
       audio: false,
     });
     expect(getUserMedia).toHaveBeenNthCalledWith(2, {

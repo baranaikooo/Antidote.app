@@ -45,6 +45,7 @@ import {
   type FavoriteSong,
   type MusicSearchResult,
 } from "@/lib/favorite-song";
+import { PRIORITY_CATEGORIES } from "@/lib/priority-categories";
 import { type UserProfile } from "@/lib/resonance";
 import { useHaptic } from "@/hooks/use-haptics";
 import type { ProfileCustomizationAutosave } from "@/hooks/use-profile-customization-autosave";
@@ -597,6 +598,9 @@ export function AssetDossier({
   const extraversionPct = Math.round((user.extraversion ?? 0.5) * 100);
   const customization =
     user.customization ?? readProfileCustomization(null, null, null, user.sharedReflection);
+  const filledVideosCount = snippets.filter(Boolean).length;
+  const topPriorityLabel = PRIORITY_CATEGORIES.find((c) => c.id === user.topPriority)?.label;
+  const hasVoiceIntro = Boolean(user.voiceIntroUrl);
   const song = user.favoriteSong ?? null;
   const saveStatus = profileAutosave.status;
   const saveFeedback = (
@@ -664,6 +668,21 @@ export function AssetDossier({
             orbSeed={user.id || user.name}
             heading="h2"
           />
+
+          <div className="profile-identity-meta" aria-label="Súhrn profilu">
+            {topPriorityLabel && (
+              <span className="match-card-compat-badge">Priorita: {topPriorityLabel}</span>
+            )}
+            <span className="match-card-compat-chip" data-shared={hasVoiceIntro || undefined}>
+              {hasVoiceIntro ? "Hlasovka nahratá" : "Hlasovka chýba"}
+            </span>
+            <span
+              className="match-card-compat-chip"
+              data-shared={filledVideosCount > 0 || undefined}
+            >
+              Videá {filledVideosCount}/4
+            </span>
+          </div>
 
           <div className="profile-card-actions">
             <button

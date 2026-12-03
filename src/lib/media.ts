@@ -195,13 +195,6 @@ export async function blobToPlayableAudioUrl(blob: Blob, fallbackSeconds: number
   }
 }
 
-export const VIDEO_CAPTURE_DEFAULTS: MediaTrackConstraints = {
-  width: { ideal: 960 },
-  height: { ideal: 1280 },
-  aspectRatio: { ideal: 3 / 4 },
-  frameRate: { ideal: 30 },
-};
-
 export function createMediaRecorder(
   stream: MediaStream,
   mime: string,
@@ -308,29 +301,21 @@ export async function attachStreamToVideo(
 
 export async function openCamera(
   constraints: MediaStreamConstraints = {
-    video: { facingMode: "user", ...VIDEO_CAPTURE_DEFAULTS },
+    video: { facingMode: "user" },
     audio: false,
   },
 ): Promise<MediaStream> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new DOMException("getUserMedia unavailable", "NotSupportedError");
   }
-  const normalizedVideo =
-    constraints.video && typeof constraints.video === "object"
-      ? { ...VIDEO_CAPTURE_DEFAULTS, ...constraints.video }
-      : constraints.video;
-  const normalized: MediaStreamConstraints = {
-    ...constraints,
-    video: normalizedVideo,
-  };
   try {
-    return await navigator.mediaDevices.getUserMedia(normalized);
+    return await navigator.mediaDevices.getUserMedia(constraints);
   } catch (err) {
     const name = (err as DOMException)?.name;
     if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") {
       const facing =
-        normalizedVideo && typeof normalizedVideo === "object"
-          ? normalizedVideo.facingMode
+        constraints.video && typeof constraints.video === "object"
+          ? constraints.video.facingMode
           : undefined;
       if (facing) {
         try {
