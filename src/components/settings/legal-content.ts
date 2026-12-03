@@ -65,6 +65,7 @@ export const PRIVACY_BODY: LegalSection[] = [
     p: [
       "Plnenie zmluvy (čl. 6 ods. 1 písm. b) GDPR): vytvorenie účtu, párovanie, zobrazovanie kompatibility, zdieľanie videí po vzájomnom súhlase a doručovanie správ.",
       "Súhlas (čl. 6 ods. 1 písm. a) GDPR): prístup k polohe, kamere, mikrofónu a push notifikáciám v systéme Android či prehliadači, ktorý môžeš kedykoľvek odvolať v nastaveniach zariadenia.",
+      "Výslovný súhlas (čl. 6 ods. 1 písm. a) a čl. 9 ods. 2 písm. a) GDPR): dobrovoľné overenie živosti podľa selfie. Súhlas môžeš odvolať v sekcii Profil bez obmedzenia prístupu k párovaniu a správam.",
       "Oprávnený záujem (čl. 6 ods. 1 písm. f) GDPR): ochrana pred zneužívaním, nahlasovanie nevhodného správania, diagnostika chýb a technická bezpečnosť služby.",
     ],
   },
@@ -73,6 +74,7 @@ export const PRIVACY_BODY: LegalSection[] = [
     p: [
       "Databáza, prihlásenie a súkromné úložiská médií (media-snippets, voice-messages, question-voices, voice-intros) bežia na infraštruktúre Supabase s časovo obmedzenými podpísanými URL adresami a prísnymi pravidlami prístupu (RLS).",
       "Pri prihlásení sa využíva Google OAuth a pre doručovanie notifikácií na Androide Firebase Cloud Messaging. Webová časť beží na platforme Vercel.",
+      "Pri overení živosti sníma a analyzuje selfie služba Didit. Didit dostáva náhodný identifikátor pokusu. Antidote ukladá stav overenia a identifikátor rozpracovanej relácie. Didit tieto údaje spracúva v EÚ a má pre tento postup vypnuté porovnávanie s databázou tvárí.",
       "Pri živom vyhľadávaní GIFov posiela serverová funkcia službe KLIPY iba hľadaný výraz a pseudonymný jednosmerný hash identifikátora. Vyhľadávanie hudby používa verejné vyhľadávanie skladieb (Apple iTunes) s odkazom na Spotify; inštalátor Android aktualizácií overuje nové vydania cez GitHub Releases a antidotesk.vercel.app.",
     ],
   },
@@ -80,6 +82,7 @@ export const PRIVACY_BODY: LegalSection[] = [
     h: "5. Doba uchovania a vymazanie",
     p: [
       "Profilové údaje a konverzácie uchovávame len počas existencie tvojho účtu. Po ukončení rozhovoru alebo stiahnutí odpovede na spoločnú otázku pred jej odhalením už nie sú druhej strane prístupné.",
+      "Po načítaní konečného výsledku, odvolaní súhlasu alebo odstránení účtu požiadame Didit o vymazanie relácie vrátane selfie. Po odvolaní súhlasu zrušíme aj stav overenej živosti. Relácie, ktoré zostanú v Didit, Didit automaticky vymaže po jednom mesiaci.",
       "Keď si účet odstrániš v Nastaveniach, funkcia zmazania účtu kaskádovo odstráni tvoj profil, zhody, správy aj nahrané hlasovky a videá.",
     ],
   },

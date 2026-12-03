@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.108.2";
+import { withdrawDiditLiveness } from "../_shared/didit-liveness.ts";
 import { deleteAccountMedia } from "./cleanup.ts";
 
 const corsHeaders = {
@@ -42,6 +43,7 @@ Deno.serve(async (request) => {
         if (error) throw error;
       },
       async () => {
+        await withdrawDiditLiveness(supabase, user.id);
         const { error } = await supabase.rpc("finish_account_deletion", caller);
         if (error) throw error;
       },
