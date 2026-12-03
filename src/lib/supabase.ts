@@ -814,7 +814,11 @@ export async function fetchChatMessages(
       from: m.sender_id === myUserId ? "me" : "them",
       text:
         m.message_text ||
-        (m.media_url && !media ? "Staršia obrazová príloha už nie je dostupná." : ""),
+        (m.media_url && !media
+          ? m.duration
+            ? "Hlasová správa už nie je dostupná."
+            : "Staršia obrazová príloha už nie je dostupná."
+          : ""),
       replyContext: m.reply_context || undefined,
       ts: new Date(m.created_at).getTime(),
       createdAt: m.created_at,

@@ -131,6 +131,7 @@ export function VoiceIntroDrawer({
           (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         if (AudioCtx) {
           const ctx = new AudioCtx();
+          void ctx.resume().catch(() => {});
           audioCtxRef.current = ctx;
           const src = ctx.createMediaStreamSource(stream);
           const analyser = ctx.createAnalyser();
@@ -206,6 +207,15 @@ export function VoiceIntroDrawer({
       rec.start(100);
       startedAtRef.current = performance.now();
       setRecording(true);
+      (stream.getAudioTracks?.() ?? stream.getTracks?.() ?? []).forEach((track) => {
+        track.addEventListener?.(
+          "ended",
+          () => {
+            if (mediaRecRef.current?.state === "recording") stopRecording();
+          },
+          { once: true },
+        );
+      });
       tickRef.current = setInterval(() => {
         const sec = (performance.now() - startedAtRef.current) / 1000;
         setElapsed(Math.min(MAX_INTRO_SECONDS, sec));

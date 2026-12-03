@@ -179,6 +179,7 @@ export function Chamber({
           (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (AudioCtx) {
           const ctx = new AudioCtx();
+          void ctx.resume().catch(() => {});
           audioCtxRef.current = ctx;
           const source = ctx.createMediaStreamSource(stream);
           const analyser = ctx.createAnalyser();
@@ -272,6 +273,15 @@ export function Chamber({
       rec.start(100);
       recStartRef.current = performance.now();
       setRecording(true);
+      (stream.getAudioTracks?.() ?? stream.getTracks?.() ?? []).forEach((track) => {
+        track.addEventListener?.(
+          "ended",
+          () => {
+            if (mediaRecRef.current?.state === "recording") stopRec(true);
+          },
+          { once: true },
+        );
+      });
 
       tickRef.current = setInterval(() => {
         const sec = (performance.now() - recStartRef.current) / 1000;

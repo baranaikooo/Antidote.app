@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Pause, Play } from "lucide-react";
-import { buildDeterministicWaveform } from "@/lib/voice-waveform";
+import { buildDeterministicWaveform, decodeAudioWaveform } from "@/lib/voice-waveform";
 import { VoiceWaveformScrubber } from "./VoiceWaveformScrubber";
 
 export type VoiceMsg = {
@@ -42,6 +42,8 @@ export function VoiceBubble({
   const [speed, setSpeed] = useState<1 | 1.25>(1);
   const [listened, setListened] = useState(Boolean(msg.read));
   const [decodedPeaks, setDecodedPeaks] = useState<number[] | null>(null);
+  const [decodedDuration, setDecodedDuration] = useState<number | null>(null);
+  const [playError, setPlayError] = useState(false);
 
   useEffect(() => {
     try {
@@ -55,36 +57,16 @@ export function VoiceBubble({
 
   useEffect(() => {
     setDecodedPeaks(null);
+    setDecodedDuration(null);
+    setPlayError(false);
     if (msg.peaks?.length || !msg.audioUrl) return;
-    const AudioContextClass = window.AudioContext;
-    if (!AudioContextClass) return;
     const controller = new AbortController();
-    const context = new AudioContextClass();
-
-    async function readWaveform() {
-      try {
-        const response = await fetch(msg.audioUrl!, { signal: controller.signal });
-        if (!response.ok) return;
-        const buffer = await context.decodeAudioData(await response.arrayBuffer());
-        if (controller.signal.aborted) return;
-        const samples = buffer.getChannelData(0);
-        const peaks = Array.from({ length: BAR_COUNT }, (_, index) => {
-          const start = Math.floor((index * samples.length) / BAR_COUNT);
-          const end = Math.floor(((index + 1) * samples.length) / BAR_COUNT);
-          let peak = 0;
-          for (let i = start; i < end; i++) peak = Math.max(peak, Math.abs(samples[i]));
-          return peak;
-        });
-        const maximum = Math.max(0.08, ...peaks);
-        setDecodedPeaks(peaks.map((peak) => Math.max(0.16, peak / maximum)));
-      } catch {
-        // Keep the existing fallback waveform when decoding is unavailable.
-      } finally {
-        void context.close().catch(() => {});
+    void decodeAudioWaveform(msg.audioUrl, BAR_COUNT, controller.signal).then((result) => {
+      if (!controller.signal.aborted && result) {
+        setDecodedPeaks(result.peaks);
+        if (result.duration > 0) setDecodedDuration(result.duration);
       }
-    }
-
-    void readWaveform();
+    });
     return () => controller.abort();
   }, [msg.audioUrl, msg.peaks]);
 
@@ -107,12 +89,16 @@ export function VoiceBubble({
     if (!el) return;
     el.playbackRate = speed;
     if (playing) {
+      setPlayError(false);
       if (el.ended || (el.duration && el.currentTime >= el.duration - 0.05)) {
         el.currentTime = 0;
         setProgress(0);
         setCurrentSec(0);
       }
-      void el.play().catch(() => onEndedRef.current());
+      void el.play().catch(() => {
+        setPlayError(true);
+        onEndedRef.current();
+      });
     } else {
       el.pause();
     }
@@ -120,11 +106,18 @@ export function VoiceBubble({
 
   const canPlay = Boolean(msg.audioUrl);
 
+  function getEffectiveDuration(el: HTMLAudioElement | null): number {
+    if (el && el.duration && Number.isFinite(el.duration) && el.duration > 0) return el.duration;
+    if (decodedDuration && decodedDuration > 0) return decodedDuration;
+    return msg.duration > 0 ? msg.duration : 0;
+  }
+
   function handleSeekRatio(ratio: number) {
     if (!canPlay) return;
     const el = audioRef.current;
-    if (el && el.duration && Number.isFinite(el.duration)) {
-      el.currentTime = ratio * el.duration;
+    const total = getEffectiveDuration(el);
+    if (el && total > 0) {
+      el.currentTime = ratio * total;
       setCurrentSec(el.currentTime);
     }
     setProgress(ratio);
@@ -204,6 +197,12 @@ export function VoiceBubble({
           </span>
         </div>
 
+        {playError && (
+          <p role="alert" className="mt-1.5 text-xs text-destructive">
+            Hlasovú správu sa nepodarilo prehrať. Skús to znova.
+          </p>
+        )}
+
         {canPlay && (
           <audio
             ref={audioRef}
@@ -213,8 +212,9 @@ export function VoiceBubble({
             onTimeUpdate={(e) => {
               const a = e.currentTarget;
               setCurrentSec(a.currentTime);
-              if (a.duration && Number.isFinite(a.duration)) {
-                setProgress(a.currentTime / a.duration);
+              const total = getEffectiveDuration(a);
+              if (total > 0) {
+                setProgress(Math.min(1, a.currentTime / total));
               }
             }}
             onEnded={() => {
@@ -233,7 +233,10 @@ export function VoiceBubble({
               }
               onEndedRef.current();
             }}
-            onError={() => onEndedRef.current()}
+            onError={() => {
+              setPlayError(true);
+              onEndedRef.current();
+            }}
           />
         )}
       </div>
