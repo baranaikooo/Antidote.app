@@ -49,6 +49,7 @@ jobs:
           deno test --node-modules-dir=none --no-lock supabase/functions/send-voice-reply/notification-copy_test.ts
           deno check --node-modules-dir=none --no-lock supabase/functions/send-voice-reply/index.ts
           deno check --node-modules-dir=none --no-lock supabase/functions/verify-liveness/index.ts
+          deno check --node-modules-dir=none --no-lock supabase/functions/didit-sandbox/index.ts
           deno check --node-modules-dir=none --no-lock supabase/functions/delete-account/index.ts
           deno test --node-modules-dir=none --no-lock supabase/functions/delete-account/cleanup_test.ts
           deno check --node-modules-dir=none --no-lock supabase/functions/submit-psychometrics/index.ts
