@@ -236,4 +236,3 @@ jobs:
             --prerelease \
             --title "OTA aktualizačný kanál · v$VERSION_NAME (build $VERSION_CODE)" \
             --notes "Priebežný OTA aktualizačný kanál pre nainštalované Android APK (aktuálne v$VERSION_NAME · build $VERSION_CODE). Prehľad jednotlivých vydaní nájdeš v najnovšom release."
-
