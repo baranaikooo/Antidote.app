@@ -108,8 +108,12 @@ export function RecordButton({
                 label="Priebeh nahratej ukážky"
                 onSeek={(ratio) => {
                   const el = previewAudioRef.current;
-                  if (el && el.duration && Number.isFinite(el.duration)) {
-                    el.currentTime = ratio * el.duration;
+                  const total =
+                    el && el.duration && Number.isFinite(el.duration)
+                      ? el.duration
+                      : (draft?.duration ?? 0);
+                  if (el && total > 0) {
+                    el.currentTime = ratio * total;
                   }
                   setPreviewProgress(ratio);
                 }}
@@ -122,10 +126,14 @@ export function RecordButton({
                 playsInline
                 onTimeUpdate={(e) => {
                   const a = e.currentTarget;
-                  if (a.duration && Number.isFinite(a.duration)) {
-                    setPreviewProgress(a.currentTime / a.duration);
+                  const total =
+                    a.duration && Number.isFinite(a.duration) ? a.duration : (draft?.duration ?? 0);
+                  if (total > 0) {
+                    setPreviewProgress(Math.min(1, a.currentTime / total));
                   }
                 }}
+                onPause={() => setPreviewPlaying(false)}
+                onError={() => setPreviewPlaying(false)}
                 onEnded={() => {
                   setPreviewPlaying(false);
                   setPreviewProgress(1);

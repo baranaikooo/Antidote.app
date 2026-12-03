@@ -33,8 +33,9 @@ export async function respondToSharedQuestion(matchId: string, answer: string | 
 
 export async function submitQuestionVoice(matchId: string, userId: string, id: string, blob: Blob) {
   const path = `${userId}/${matchId}_${id}`;
+  const contentType = (blob.type || "audio/webm").split(";")[0].trim() || "audio/webm";
   const { error } = await supabase.storage.from(QUESTION_VOICE_BUCKET).upload(path, blob, {
-    contentType: blob.type.split(";")[0],
+    contentType,
     upsert: false,
   });
   if (error && String(error.statusCode) !== "409") {

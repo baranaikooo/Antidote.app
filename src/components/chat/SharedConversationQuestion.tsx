@@ -7,7 +7,7 @@ import {
   withdrawQuestionVoice,
   type SharedQuestion,
 } from "@/lib/shared-question";
-import { buildDeterministicWaveform } from "@/lib/voice-waveform";
+import { buildDeterministicWaveform, decodeAudioWaveform } from "@/lib/voice-waveform";
 import { VoiceWaveformScrubber } from "./VoiceWaveformScrubber";
 
 export function SharedVoiceQuestion({
@@ -110,6 +110,7 @@ function QuestionVoicePlayer({
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
+  const [decodedPeaks, setDecodedPeaks] = useState<number[] | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -117,6 +118,7 @@ function QuestionVoicePlayer({
     setPlaying(false);
     setDuration(0);
     setCurrentTime(0);
+    setDecodedPeaks(null);
     signQuestionVoice(path)
       .then((signedUrl) => {
         if (active) setUrl(signedUrl);
@@ -128,6 +130,19 @@ function QuestionVoicePlayer({
       active = false;
     };
   }, [path, attempt]);
+
+  useEffect(() => {
+    if (!url) return;
+    const controller = new AbortController();
+    void decodeAudioWaveform(url, 22, controller.signal).then((result) => {
+      if (controller.signal.aborted || !result) return;
+      setDecodedPeaks(result.peaks);
+      if (result.duration > 0) {
+        setDuration((current) => (current > 0 ? current : result.duration));
+      }
+    });
+    return () => controller.abort();
+  }, [url]);
 
   function togglePlayback() {
     const audio = audioRef.current;
@@ -145,12 +160,15 @@ function QuestionVoicePlayer({
   }
 
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
-  const peaks = useMemo(() => buildDeterministicWaveform(path, 22), [path]);
+  const fallbackPeaks = useMemo(() => buildDeterministicWaveform(path, 22), [path]);
+  const peaks = decodedPeaks ?? fallbackPeaks;
 
   function handleSeek(ratio: number) {
     const audio = audioRef.current;
-    if (audio && audio.duration && Number.isFinite(audio.duration)) {
-      audio.currentTime = ratio * audio.duration;
+    const total =
+      audio && audio.duration && Number.isFinite(audio.duration) ? audio.duration : duration;
+    if (audio && total > 0) {
+      audio.currentTime = ratio * total;
       setCurrentTime(audio.currentTime);
     }
     if (!playing) togglePlayback();
@@ -209,12 +227,18 @@ function QuestionVoicePlayer({
             <audio
               ref={audioRef}
               aria-label={label}
-              preload="none"
+              preload="metadata"
               playsInline
               src={url}
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
               onLoadedMetadata={(event) => {
                 const dur = event.currentTarget.duration;
-                if (Number.isFinite(dur)) setDuration(dur);
+                if (Number.isFinite(dur) && dur > 0) setDuration(dur);
+              }}
+              onDurationChange={(event) => {
+                const dur = event.currentTarget.duration;
+                if (Number.isFinite(dur) && dur > 0) setDuration(dur);
               }}
               onTimeUpdate={(event) => {
                 setCurrentTime(event.currentTarget.currentTime);

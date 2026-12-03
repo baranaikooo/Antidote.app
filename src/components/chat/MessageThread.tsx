@@ -292,6 +292,22 @@ export function MessageThread({
   }, [conversation.messages, olderCursor]);
 
   useEffect(() => {
+    const list = viewport.current;
+    if (!list) return;
+    const keepPinnedToBottom = () => {
+      if (pinned.current) list.scrollTop = list.scrollHeight;
+    };
+    const observer =
+      typeof ResizeObserver === "function" ? new ResizeObserver(keepPinnedToBottom) : null;
+    observer?.observe(list);
+    window.visualViewport?.addEventListener("resize", keepPinnedToBottom);
+    return () => {
+      observer?.disconnect();
+      window.visualViewport?.removeEventListener("resize", keepPinnedToBottom);
+    };
+  }, [recorder]);
+
+  useEffect(() => {
     if (!seenMessageId || !atLatest) return;
     const messageId = seenMessageId;
     let listening = true;
@@ -454,13 +470,21 @@ export function MessageThread({
     let active = true;
     void readVoiceDraft([userId, conversation.id, canRecord])
       .then((saved) => {
-        if (active && saved) setRecorder((current) => current ?? canRecord);
+        if (!active || !saved) return;
+        if (
+          canRecord === "message" &&
+          conversation.messages.some((message) => message.id === saved.id)
+        ) {
+          void deleteVoiceDraft([userId, conversation.id, "message"]).catch(() => {});
+          return;
+        }
+        setRecorder((current) => current ?? canRecord);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [canRecord, conversation.id, recorder, userId]);
+  }, [canRecord, conversation.id, conversation.messages, recorder, userId]);
 
   const savedVoicePath = sharedQuestion?.own_voice_path;
   useEffect(() => {
@@ -1026,6 +1050,7 @@ export function MessageThread({
                   className="conversation-input"
                   aria-label="Správa"
                   aria-describedby={replyContext ? "conversation-reply-context" : undefined}
+                  enterKeyHint="send"
                   rows={1}
                   maxLength={2000}
                   value={input}

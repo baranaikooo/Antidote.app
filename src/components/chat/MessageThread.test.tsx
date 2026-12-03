@@ -6,6 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChatMessage, Conversation } from "@/lib/resonance";
 import type { ChatMessageCursor } from "@/lib/supabase";
 import { clearVoiceDrafts, readVoiceDraft } from "@/lib/voice-drafts";
+import { saveVoiceDraft } from "@/lib/voice-drafts";
+import { VoiceBubble } from "./VoiceBubble";
+import { RecordButton } from "./RecordButton";
 import { MessageThread } from "./MessageThread";
 
 const mocks = vi.hoisted(() => ({
@@ -571,4 +574,103 @@ it("requires a voice answer only for the first question and opens chat after bot
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Vziať odpoveď späť" })).not.toBeInTheDocument();
+});
+
+it("falls back to known duration for progress/seek when WebM audio duration is Infinity and reports playback error", async () => {
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  const playFail = vi
+    .spyOn(HTMLMediaElement.prototype, "play")
+    .mockRejectedValueOnce(new Error("Audio failed"));
+  const onToggle = vi.fn();
+
+  const { rerender } = render(
+    <VoiceBubble
+      msg={{ id: "v1", from: "them", duration: 10, audioUrl: "https://example.test/voice.webm" }}
+      playing={false}
+      onToggle={onToggle}
+      onEnded={vi.fn()}
+    />,
+  );
+
+  const audio = document.querySelector("audio")!;
+  Object.defineProperty(audio, "duration", { value: Number.POSITIVE_INFINITY, configurable: true });
+  Object.defineProperty(audio, "currentTime", { value: 5, writable: true, configurable: true });
+  fireEvent.timeUpdate(audio);
+
+  const slider = screen.getByRole("slider", { name: "Priebeh hlasovej správy" });
+  expect(slider).toHaveAttribute("aria-valuenow", "50");
+
+  fireEvent.keyDown(slider, { key: "End" });
+  expect(audio.currentTime).toBe(10);
+  expect(onToggle).toHaveBeenCalledOnce();
+
+  rerender(
+    <VoiceBubble
+      msg={{ id: "v1", from: "them", duration: 10, audioUrl: "https://example.test/voice.webm" }}
+      playing
+      onToggle={onToggle}
+      onEnded={vi.fn()}
+    />,
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Hlasovú správu sa nepodarilo prehrať",
+  );
+  expect(playFail).toHaveBeenCalledOnce();
+
+  render(
+    <RecordButton
+      recording={false}
+      recLen={0}
+      draft={{ url: "blob:preview", duration: 8, peaks: [0.3, 0.7] }}
+      disabled={false}
+      maxSeconds={60}
+      onStart={vi.fn()}
+      onCommit={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  const previewAudio = document.querySelectorAll("audio")[1]!;
+  Object.defineProperty(previewAudio, "duration", {
+    value: Number.POSITIVE_INFINITY,
+    configurable: true,
+  });
+  Object.defineProperty(previewAudio, "currentTime", {
+    value: 4,
+    writable: true,
+    configurable: true,
+  });
+  fireEvent.timeUpdate(previewAudio);
+  expect(screen.getByRole("slider", { name: "Priebeh nahratej ukážky" })).toHaveAttribute(
+    "aria-valuenow",
+    "50",
+  );
+});
+
+it("cleans up an already-sent message voice draft instead of reopening the recorder", async () => {
+  vi.stubGlobal("Blob", NodeBlob);
+  await saveVoiceDraft(["me", "match", "message"], {
+    id: "already-sent-voice",
+    blob: new NodeBlob(["audio"], { type: "audio/webm" }) as unknown as Blob,
+    duration: 3,
+    peaks: [0.4, 0.8],
+  });
+  mocks.messages.mockResolvedValue(
+    page([
+      {
+        id: "already-sent-voice",
+        from: "me",
+        text: "",
+        ts: 1,
+        media: { kind: "audio", url: "https://example.test/v.webm", duration: 3 },
+      },
+    ]),
+  );
+
+  render(<Thread />);
+
+  expect(await screen.findByRole("button", { name: "Prehrať hlasovku" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Hlasová správa" })).not.toBeInTheDocument();
+  await waitFor(async () => {
+    expect(await readVoiceDraft(["me", "match", "message"])).toBeUndefined();
+  });
 });
