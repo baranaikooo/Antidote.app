@@ -359,7 +359,9 @@ describe("AssetDossier Bento Profile", () => {
     vi.stubGlobal(
       "HTMLCanvasElement",
       class extends HTMLCanvasElement {
-        captureStream() {}
+        captureStream(): MediaStream {
+          throw new Error("A clip within the limit must not be re-encoded");
+        }
       },
     );
     vi.stubGlobal("MediaRecorder", vi.fn());
