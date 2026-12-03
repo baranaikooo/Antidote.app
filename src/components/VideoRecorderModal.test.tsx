@@ -61,6 +61,7 @@ it("keeps one camera stream across preview -> recording without jumping and save
 
   // Moving to review confirms recordStreamForMs ran on the original uninterrupted stream.
   const useBtn = await screen.findByRole("button", { name: "Použiť video" });
+  expect(document.querySelector('video[src="blob:captured-moment"]')).not.toHaveClass("-scale-x-100");
   expect(mocks.openCamera).toHaveBeenCalledTimes(1);
   expect(mocks.recordStreamForMs).toHaveBeenCalledWith(mockStream, 3000, "video", 8_000_000);
 

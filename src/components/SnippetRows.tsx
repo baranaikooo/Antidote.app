@@ -40,7 +40,7 @@ export function SnippetRows({
                       v.currentTime = 0;
                     }
                   }}
-                  className={`size-full bg-black object-cover -scale-x-100 ${blurred ? "blur-[10px]" : ""}`}
+                  className={`size-full bg-black object-cover ${blurred ? "blur-[10px]" : ""}`}
                 />
               ) : (
                 <Film className="size-7 text-muted-foreground/65" />

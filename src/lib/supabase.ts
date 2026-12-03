@@ -291,75 +291,6 @@ export async function getSignedMediaUrls(
   });
 }
 
-export type LivenessProof = {
-  blob: Blob;
-  challengeSteps: string[];
-  durationMs: number;
-};
-
-export async function recordLivenessVerified(
-  proof?: LivenessProof,
-): Promise<{ success: boolean; error?: string }> {
-  try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData.session?.access_token;
-    const userId = sessionData.session?.user?.id;
-    if (!token || !userId) {
-      return { success: false, error: "No active session" };
-    }
-
-    if (!proof || proof.blob.size < 1024) {
-      return { success: false, error: "Chýba platný videozáznam overenia." };
-    }
-
-    const baseMime = (proof.blob.type || "video/webm").split(";")[0].trim() || "video/webm";
-    const ext = baseMime.includes("mp4")
-      ? "mp4"
-      : baseMime.includes("quicktime")
-        ? "mov"
-        : baseMime.includes("matroska")
-          ? "mkv"
-          : "webm";
-    const storagePath = `${userId}/liveness_${Date.now()}_${crypto.randomUUID().toLowerCase()}.${ext}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("media-snippets")
-      .upload(storagePath, proof.blob, {
-        contentType: baseMime,
-        upsert: false,
-      });
-
-    if (uploadError) {
-      console.warn("[Supabase] Liveness video upload failed:", uploadError);
-      return { success: false, error: uploadError.message };
-    }
-
-    const { error } = await supabase.functions.invoke("verify-liveness", {
-      body: {
-        storage_path: storagePath,
-        challenge_steps: proof.challengeSteps,
-        duration_ms: Math.round(proof.durationMs),
-      },
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    if (error) {
-      await supabase.storage
-        .from("media-snippets")
-        .remove([storagePath])
-        .catch(() => {});
-      console.warn("[Supabase] Edge function verify-liveness failed:", error);
-      return { success: false, error: error.message };
-    }
-    return { success: true };
-  } catch (err) {
-    console.error("[Supabase] recordLivenessVerified error:", err);
-    return { success: false, error: err instanceof Error ? err.message : String(err) };
-  }
-}
-
 export async function submitPsychometricsToLedger(
   profileData: Partial<UserProfile>,
 ): Promise<{ success: boolean; error?: string }> {
@@ -507,7 +438,6 @@ export async function saveUserProfile(
   }
 
   // 1. Update Profile (pre-created by auth trigger)
-  // Note: liveness_verified is locked by DB trigger and set by verify-liveness Edge Function
   const baseProfile = {
     name: profileData.name || "Používateľ",
     age: profileData.age || 18,
@@ -689,7 +619,6 @@ export async function fetchUserProfile(
     directive_goal: data.directive_goal,
     directive_redflags: data.directive_redflags,
     directive_lifestyle: data.directive_lifestyle,
-    livenessVerified: data.liveness_verified ?? false,
   };
 }
 
@@ -740,16 +669,12 @@ export async function saveChatMessage(
   return data;
 }
 
-export async function removeOwnChatAttachments(userId: string, bucketId: string) {
-  const bucket = supabase.storage.from(bucketId);
-  for (;;) {
-    const { data, error } = await bucket.list(userId, { limit: 100 });
-    if (error) throw error;
-    if (!data?.length) return;
-    const removed = await bucket.remove(data.map(({ name }) => `${userId}/${name}`));
-    if (removed.error || !removed.data?.length)
-      throw removed.error ?? new Error("Attachment removal did not finish");
-  }
+export async function deleteOwnAccount(): Promise<void> {
+  const { data, error } = await supabase.functions.invoke<{ deleted: boolean }>("delete-account", {
+    method: "POST",
+  });
+  if (error) throw error;
+  if (!data?.deleted) throw new Error("Account deletion did not finish");
 }
 
 const CHAT_PAGE_SIZE = 30;

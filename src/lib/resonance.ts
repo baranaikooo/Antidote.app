@@ -866,7 +866,6 @@ export type UserProfile = {
   voiceIntroPath?: string | null;
   voiceIntroUrl?: string | null;
   voiceIntroDuration?: number | null;
-  livenessVerified?: boolean; // Biometric verified tier
   verifiedAt?: string; // ISO timestamp of verification
   status?: "ACTIVE" | "FROZEN" | "BANNED";
   haptic_profile?: "STEALTH" | "TACTILE" | "MECHANICAL";

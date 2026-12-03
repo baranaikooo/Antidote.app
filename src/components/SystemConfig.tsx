@@ -28,9 +28,8 @@ import {
 } from "lucide-react";
 import { UserProfile, ThemeMode } from "@/lib/resonance";
 import { useHaptic } from "@/hooks/use-haptics";
-import { removeOwnChatAttachments, supabase } from "@/lib/supabase";
+import { deleteOwnAccount, supabase } from "@/lib/supabase";
 import { clearVoiceDrafts } from "@/lib/voice-drafts";
-import { QUESTION_VOICE_BUCKET } from "@/lib/shared-question";
 import { BackgroundGeoEngine } from "@/lib/geo";
 
 interface SystemConfigProps {
@@ -92,6 +91,7 @@ export function SystemConfig({
 
   // Confirmation states to avoid native blocking alerts/confirms (which Capacitor can ignore)
   const [showWipeConfirm, setShowWipeConfirm] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [freezeMessage, setFreezeMessage] = useState<string | null>(null);
 
@@ -263,6 +263,10 @@ export function SystemConfig({
       toast.error("Odhlásenie sa nepodarilo. Skús to znova.");
       return;
     }
+    await clearLocalAccount();
+  }
+
+  async function clearLocalAccount() {
     await clearVoiceDrafts().catch(() => {});
     try {
       localStorage.clear();
@@ -273,34 +277,23 @@ export function SystemConfig({
   }
 
   async function executeDataWipe() {
+    if (deletingAccount) return;
+    setDeletingAccount(true);
     if (user.id && user.id !== "00000000-0000-0000-0000-000000000001") {
       try {
-        await Promise.all([
-          removeOwnChatAttachments(user.id, "chat-images"),
-          removeOwnChatAttachments(user.id, QUESTION_VOICE_BUCKET),
-          removeOwnChatAttachments(user.id, "media-snippets"),
-          removeOwnChatAttachments(user.id, "voice-intros"),
-        ]);
+        await deleteOwnAccount();
       } catch (error) {
-        console.error("[settings] failed to delete user storage files:", error);
-        setFreezeMessage("Prílohy z účtu sa nepodarilo zmazať. Skús to znova.");
+        console.error("[settings] failed to delete account:", error);
+        setFreezeMessage("Účet sa zatiaľ nepodarilo zmazať. Skús to znova.");
         setShowWipeConfirm(false);
-        return;
-      }
-      const { error } = await supabase.rpc("delete_own_user");
-
-      if (error) {
-        console.error("[settings] failed to delete account from database:", error);
-        setFreezeMessage(
-          "Chyba: Nepodarilo sa zmazať účet z databázy. Detail: " +
-            (error.message || JSON.stringify(error)),
-        );
-        setShowWipeConfirm(false);
+        setDeletingAccount(false);
         return;
       }
     }
 
-    await executeLogout();
+    // The server already deleted the account and its sessions.
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+    await clearLocalAccount();
   }
 
   return (
@@ -521,7 +514,7 @@ export function SystemConfig({
       <Drawer
         open={showWipeConfirm || showLogoutConfirm}
         onOpenChange={(open) => {
-          if (!open) {
+          if (!open && !deletingAccount) {
             setShowWipeConfirm(false);
             setShowLogoutConfirm(false);
           }
@@ -544,10 +537,11 @@ export function SystemConfig({
             {showWipeConfirm ? (
               <button
                 type="button"
+                disabled={deletingAccount}
                 onClick={executeDataWipe}
                 className="personal-action personal-danger w-full justify-center rounded-full"
               >
-                Vymazať účet
+                {deletingAccount ? "Mažem účet…" : "Vymazať účet"}
               </button>
             ) : (
               <button
@@ -561,6 +555,7 @@ export function SystemConfig({
             <DrawerClose asChild>
               <button
                 type="button"
+                disabled={deletingAccount}
                 onClick={() => {
                   haptic("tap");
                   setShowWipeConfirm(false);

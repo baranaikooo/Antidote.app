@@ -1,0 +1,1 @@
+alter extension vector update;

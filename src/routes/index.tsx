@@ -32,7 +32,6 @@ import {
   uploadSnippetVideo,
   saveUserProfile,
   fetchUserProfile,
-  recordLivenessVerified,
   getOrCreateMatch,
 } from "@/lib/supabase";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -65,9 +64,6 @@ import {
 } from "@/lib/android-voice-alerts";
 import { introductionFor, toConversationPartner } from "@/lib/match-intro";
 
-const LivenessStep = lazy(() =>
-  import("@/features/onboarding/LivenessStep").then((m) => ({ default: m.LivenessStep })),
-);
 const ProfileForm = lazy(() =>
   import("@/features/onboarding/ProfileForm").then((m) => ({ default: m.ProfileForm })),
 );
@@ -116,7 +112,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Zoznamovacia aplikácia bez swipovania. Overenie tváre a telefónom, párovanie cez 6-otázkový psychologický test, komunikácia výhradne cez hlasovky.",
+          "Slovenská zoznamovacia aplikácia bez swipovania. Prihlásenie cez Google, párovanie podľa hodnôt a spoločná otázka na začiatku rozhovoru.",
       },
       { property: "og:title", content: "Antidote — Nájdi svoju kognitívnu rezonanciu" },
       { property: "og:description", content: "Žiadne swipovanie. Iba psychológia." },
@@ -201,7 +197,6 @@ function AppSplash() {
 // ============ Screens ============
 type Screen =
   | "landing"
-  | "liveness"
   | "profile"
   | "snippets-onboarding"
   | "briefing"
@@ -223,13 +218,11 @@ type Screen =
   | "profile-dossier";
 
 const ONBOARDING_STAGES: { label: string; screens: Screen[] }[] = [
-  { label: "Overenie", screens: ["liveness"] },
   { label: "Profil", screens: ["profile", "snippets-onboarding"] },
   { label: "Dotazník", screens: ["briefing", "mirror", "bankroll", "pressure", "processing"] },
 ];
 
 const ONBOARDING_STEP_LABELS: Partial<Record<Screen, string>> = {
-  liveness: "Overenie kamerou",
   profile: "Základné údaje",
   "snippets-onboarding": "Krátke video do profilu",
   briefing: "Úvod do dotazníka",
@@ -327,7 +320,6 @@ function AntidoteApp() {
   const [conversations, setConversations] = useState<InboxConversation[]>([]);
   const [conversationPartners, setConversationPartners] = useState<ConversationPartner[]>([]);
   const [openingMatch, setOpeningMatch] = useState(false);
-  const [verifyingLiveness, setVerifyingLiveness] = useState(false);
   const [openError, setOpenError] = useState(false);
   const openingRef = useRef<string | null>(null);
   const [inboxFailed, setInboxFailed] = useState(false);
@@ -471,7 +463,8 @@ function AntidoteApp() {
         setAuthUserId(user.id);
         const existingProfile = await fetchUserProfile(user.id);
         if (!isCurrent()) return;
-        const savedScreen = localStorage.getItem("reson:active_screen") as Screen;
+        const storedScreen = localStorage.getItem("reson:active_screen");
+        const savedScreen = (storedScreen === "liveness" ? "profile" : storedScreen) as Screen;
         if (existingProfile?.topPriority) {
           setProfile(existingProfile);
           const validMainScreens: Screen[] = ["noOne", "messages", "settings", "profile-dossier"];
@@ -493,10 +486,7 @@ function AntidoteApp() {
           const canResume =
             draftOwner === user.id &&
             draftStage >= 0 &&
-            (existingProfile ||
-              hasLocalProfile ||
-              savedScreen === "liveness" ||
-              savedScreen === "profile");
+            (existingProfile || hasLocalProfile || savedScreen === "profile");
 
           if (existingProfile) {
             const pendingProfile = canResume && hasLocalProfile ? localProfile : null;
@@ -519,7 +509,7 @@ function AntidoteApp() {
               existingProfile.videoUrls?.some(Boolean) ? "briefing" : "snippets-onboarding",
             );
           } else {
-            setScreen("liveness");
+            setScreen("profile");
           }
         }
       } catch (error) {
@@ -1275,8 +1265,6 @@ function AntidoteApp() {
         setScreen("profile-dossier");
       } else if (screen === "messages") {
         setScreen("noOne");
-      } else if (screen === "profile") {
-        setScreen("liveness");
       } else if (screen === "snippets-onboarding") {
         setScreen("profile");
       } else if (screen === "mirror" || screen === "bankroll" || screen === "pressure") {
@@ -1379,34 +1367,7 @@ function AntidoteApp() {
               onGoogle={(profile) => {
                 haptic("success");
                 setGoogleProfile(profile);
-                setScreen("liveness");
-              }}
-            />
-          )}
-          {screen === "liveness" && (
-            <LivenessStep
-              busy={verifyingLiveness}
-              onDone={async (capture) => {
-                if (verifyingLiveness) return;
-                setVerifyingLiveness(true);
-                try {
-                  const targetId = authUserId || (await supabase.auth.getUser()).data.user?.id;
-                  if (targetId && targetId !== "00000000-0000-0000-0000-000000000001") {
-                    const res = await recordLivenessVerified({
-                      blob: capture.blob,
-                      challengeSteps: capture.challengeSteps,
-                      durationMs: capture.durationMs,
-                    });
-                    if (!res.success) {
-                      toast.error("Overenie sa nepodarilo uložiť. Skús to znova.");
-                      return;
-                    }
-                  }
-                  haptic("success");
-                  setScreen("profile");
-                } finally {
-                  setVerifyingLiveness(false);
-                }
+                setScreen("profile");
               }}
             />
           )}
@@ -1419,7 +1380,7 @@ function AntidoteApp() {
                   authUserId ||
                   (await supabase.auth.getUser()).data.user?.id ||
                   "00000000-0000-0000-0000-000000000001";
-                const newProfile: UserProfile = { ...p, id: targetId, livenessVerified: true };
+                const newProfile: UserProfile = { ...p, id: targetId };
                 setProfile(newProfile);
 
                 // Persist profile to Supabase immediately so account is never lost on refresh
