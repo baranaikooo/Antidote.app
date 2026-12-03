@@ -50,7 +50,19 @@ export function DiditSandboxVerification({ userId }: { userId: string }) {
   const queryKey = ["didit-sandbox", userId];
   const queryClient = useQueryClient();
   const [openFailed, setOpenFailed] = useState(false);
+  const availability = useQuery({
+    queryKey: ["didit-sandbox-availability", userId],
+    gcTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const { data } = await supabase.functions.invoke<{ enabled: boolean }>("didit-sandbox", {
+        body: { action: "availability" },
+      });
+      return data?.enabled === true;
+    },
+  });
   const status = useQuery({
+    enabled: availability.data === true,
     queryKey,
     gcTime: 0,
     retry: false,
@@ -72,6 +84,8 @@ export function DiditSandboxVerification({ userId }: { userId: string }) {
     },
     onSuccess: (session) => queryClient.setQueryData(queryKey, session),
   });
+
+  if (!availability.data) return null;
 
   const session = status.data;
   const busy = status.isFetching || start.isPending;

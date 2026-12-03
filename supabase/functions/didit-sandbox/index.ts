@@ -85,6 +85,7 @@ Deno.serve(async (request) => {
   }
 
   const body = await request.json().catch(() => null);
+  if (body?.action === "availability") return json({ enabled: true });
   if (body?.action !== "start" && body?.action !== "status") {
     return json({ error: "Invalid action" }, 400);
   }
