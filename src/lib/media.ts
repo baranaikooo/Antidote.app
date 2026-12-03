@@ -34,33 +34,39 @@ export function pickVideoMime(hasAudio = false): string {
   const candidates = isAppleDevice()
     ? hasAudio
       ? [
+          "video/mp4;codecs=avc1.640028,mp4a.40.2",
           "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
           "video/mp4",
-          "video/webm;codecs=vp8,opus",
           "video/webm;codecs=vp9,opus",
+          "video/webm;codecs=vp8,opus",
           "video/webm",
         ]
       : [
+          "video/mp4;codecs=avc1.640028",
           "video/mp4;codecs=avc1.42E01E",
           "video/mp4",
-          "video/webm;codecs=vp8",
           "video/webm;codecs=vp9",
+          "video/webm;codecs=vp8",
           "video/webm",
         ]
     : hasAudio
       ? [
-          "video/webm;codecs=vp8,opus",
-          "video/webm;codecs=vp9,opus",
-          "video/webm",
+          "video/mp4;codecs=avc1.640028,mp4a.40.2",
           "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
           "video/mp4",
+          "video/webm;codecs=h264,opus",
+          "video/webm;codecs=vp9,opus",
+          "video/webm;codecs=vp8,opus",
+          "video/webm",
         ]
       : [
-          "video/webm;codecs=vp8",
-          "video/webm;codecs=vp9",
-          "video/webm",
+          "video/mp4;codecs=avc1.640028",
           "video/mp4;codecs=avc1.42E01E",
           "video/mp4",
+          "video/webm;codecs=h264",
+          "video/webm;codecs=vp9",
+          "video/webm;codecs=vp8",
+          "video/webm",
         ];
   return pickSupportedMime(candidates);
 }
@@ -189,6 +195,12 @@ export async function blobToPlayableAudioUrl(blob: Blob, fallbackSeconds: number
   }
 }
 
+export const VIDEO_CAPTURE_DEFAULTS: MediaTrackConstraints = {
+  width: { ideal: 1080 },
+  height: { ideal: 1440 },
+  frameRate: { ideal: 30, max: 60 },
+};
+
 export function createMediaRecorder(
   stream: MediaStream,
   mime: string,
@@ -197,7 +209,7 @@ export function createMediaRecorder(
   const options: MediaRecorderOptions = {};
   if (mime) options.mimeType = mime;
   if (kind === "video") {
-    options.videoBitsPerSecond = 2000000;
+    options.videoBitsPerSecond = 5_500_000;
   }
   try {
     return new MediaRecorder(stream, options);
@@ -295,18 +307,40 @@ export async function attachStreamToVideo(
 
 export async function openCamera(
   constraints: MediaStreamConstraints = {
-    video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 960 } },
+    video: { facingMode: "user", ...VIDEO_CAPTURE_DEFAULTS },
     audio: false,
   },
 ): Promise<MediaStream> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new DOMException("getUserMedia unavailable", "NotSupportedError");
   }
+  const normalizedVideo =
+    constraints.video && typeof constraints.video === "object"
+      ? { ...VIDEO_CAPTURE_DEFAULTS, ...constraints.video }
+      : constraints.video;
+  const normalized: MediaStreamConstraints = {
+    ...constraints,
+    video: normalizedVideo,
+  };
   try {
-    return await navigator.mediaDevices.getUserMedia(constraints);
+    return await navigator.mediaDevices.getUserMedia(normalized);
   } catch (err) {
     const name = (err as DOMException)?.name;
     if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") {
+      const facing =
+        normalizedVideo && typeof normalizedVideo === "object"
+          ? normalizedVideo.facingMode
+          : undefined;
+      if (facing) {
+        try {
+          return await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: facing },
+            audio: Boolean(constraints.audio),
+          });
+        } catch {
+          /* fall through to bare { video: true } */
+        }
+      }
       return navigator.mediaDevices.getUserMedia({
         video: true,
         audio: Boolean(constraints.audio),

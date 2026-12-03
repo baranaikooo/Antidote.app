@@ -102,27 +102,42 @@ export function VideoRecorderModal({
           stopStream(acquired);
           return;
         }
-        // Explicitly reset hardware/sensor zoom to widest FOV when supported by Android Camera2.
+        // Reset sensor zoom to widest FOV and prefer continuous autofocus on Android Camera2.
         const track = acquired.getVideoTracks()[0];
         if (track && typeof track.getCapabilities === "function") {
+          const applyOptional = (constraint: MediaTrackConstraintSet) =>
+            Promise.race([
+              track.applyConstraints({ advanced: [constraint] }),
+              new Promise<void>((resolve) => window.setTimeout(resolve, 1000)),
+            ]);
           try {
             const caps = track.getCapabilities() as MediaTrackCapabilities & {
               zoom?: { min?: number; max?: number };
+              focusMode?: string[];
             };
-            const currentZoom =
+            const settings =
               typeof track.getSettings === "function"
-                ? (track.getSettings() as MediaTrackSettings & { zoom?: number }).zoom
+                ? (track.getSettings() as MediaTrackSettings & {
+                    zoom?: number;
+                    focusMode?: string;
+                  })
                 : undefined;
-            if (caps.zoom && typeof caps.zoom.min === "number" && currentZoom !== caps.zoom.min) {
-              await Promise.race([
-                track.applyConstraints({
-                  advanced: [{ zoom: caps.zoom.min } as MediaTrackConstraintSet],
-                }),
-                new Promise<void>((resolve) => window.setTimeout(resolve, 1000)),
-              ]);
+            if (
+              caps.zoom &&
+              typeof caps.zoom.min === "number" &&
+              settings?.zoom !== caps.zoom.min
+            ) {
+              await applyOptional({ zoom: caps.zoom.min } as MediaTrackConstraintSet);
+            }
+            if (
+              Array.isArray(caps.focusMode) &&
+              caps.focusMode.includes("continuous") &&
+              settings?.focusMode !== "continuous"
+            ) {
+              await applyOptional({ focusMode: "continuous" } as MediaTrackConstraintSet);
             }
           } catch {
-            // Optional zoom reset is ignored on devices without zoom capability.
+            // Optional zoom / continuous focus is ignored on devices without support.
           }
         }
         if (sessionRef.current !== session) {
