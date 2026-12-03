@@ -35,6 +35,7 @@ export function VideoRecorderModal({
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
   const [phase, setPhase] = useState<RecorderPhase>("preview");
   const [cameraReady, setCameraReady] = useState(false);
+  const [frameAspectRatio, setFrameAspectRatio] = useState(0.75);
   const [secondsLeft, setSecondsLeft] = useState(3);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [clip, setClip] = useState<CapturedClip | null>(null);
@@ -80,6 +81,7 @@ export function VideoRecorderModal({
   useEffect(() => {
     if (slotIndex === null) return;
     setPhase("preview");
+    setFrameAspectRatio(0.75);
     setSecondsLeft(3);
     setSaveError("");
     revokeClip();
@@ -272,6 +274,13 @@ export function VideoRecorderModal({
     setRetakeTick((t) => t + 1);
   }
 
+  function syncFrameAspect(event: React.SyntheticEvent<HTMLVideoElement>) {
+    const { videoWidth, videoHeight } = event.currentTarget;
+    if (videoWidth > 0 && videoHeight > 0) {
+      setFrameAspectRatio(videoWidth / videoHeight);
+    }
+  }
+
   if (slotIndex === null || typeof document === "undefined") return null;
 
   return createPortal(
@@ -319,10 +328,16 @@ export function VideoRecorderModal({
         </button>
       </header>
 
-      {/* Center framed 3:4 Antidote card viewfinder (object-contain avoids any zoom crop) */}
+      {/* Center framed Antidote card viewfinder matching camera aspect ratio cleanly without black bars or zoom crop */}
       <div className="mx-auto flex w-full max-w-[23rem] flex-1 items-center justify-center px-4 py-2 min-h-0">
-        <div className="w-full rounded-[1.5rem] bg-card p-2.5 shadow-sm">
-          <div className="relative aspect-[3/4] max-h-[58dvh] w-full overflow-hidden rounded-[1.125rem] bg-[#151214]">
+        <div className="mx-auto w-fit max-w-full rounded-[1.5rem] bg-card p-2.5 shadow-sm">
+          <div
+            className="relative overflow-hidden rounded-[1.125rem] bg-[#151214]"
+            style={{
+              width: `min(20.5rem, calc(100vw - 3.25rem), calc(58dvh * ${frameAspectRatio}))`,
+              aspectRatio: String(frameAspectRatio),
+            }}
+          >
             {phase === "review" || phase === "saving" ? (
               clip && (
                 <video
@@ -332,6 +347,7 @@ export function VideoRecorderModal({
                   loop
                   muted
                   playsInline
+                  onLoadedMetadata={syncFrameAspect}
                   className={`size-full object-contain ${
                     clip.facingMode === "user" ? "-scale-x-100" : ""
                   }`}
@@ -343,6 +359,7 @@ export function VideoRecorderModal({
                 autoPlay
                 playsInline
                 muted
+                onLoadedMetadata={syncFrameAspect}
                 onLoadedData={() => setCameraReady(true)}
                 onCanPlay={() => setCameraReady(true)}
                 onPlaying={() => setCameraReady(true)}

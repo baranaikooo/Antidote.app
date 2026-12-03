@@ -196,9 +196,10 @@ export async function blobToPlayableAudioUrl(blob: Blob, fallbackSeconds: number
 }
 
 export const VIDEO_CAPTURE_DEFAULTS: MediaTrackConstraints = {
-  width: { ideal: 1080 },
-  height: { ideal: 1440 },
-  frameRate: { ideal: 30, max: 60 },
+  width: { ideal: 960 },
+  height: { ideal: 1280 },
+  aspectRatio: { ideal: 3 / 4 },
+  frameRate: { ideal: 30 },
 };
 
 export function createMediaRecorder(
