@@ -561,7 +561,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
       <ScrollView
         contentContainerStyle={{
           paddingTop: insets.top + 12,
-          paddingBottom: 28,
+          paddingBottom: 96 + insets.bottom,
           paddingHorizontal: 18,
           gap: 12,
         }}

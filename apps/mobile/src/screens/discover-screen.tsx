@@ -42,6 +42,8 @@ import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
 const WORLDWIDE_RADIUS = 500;
+const MIN_SEARCH_RADIUS = 5;
+const SEARCH_RADIUS_STEP = 5;
 const SEARCH_TARGETS = [
   { value: "male", label: "Mužov" },
   { value: "female", label: "Ženy" },
@@ -52,6 +54,12 @@ function formatSearchRange(radius: number) {
   return radius >= WORLDWIDE_RADIUS ? "Celý svet" : `Do ${radius} km`;
 }
 
+function normalizeSearchRadius(radius: number) {
+  if (!Number.isFinite(radius)) return WORLDWIDE_RADIUS;
+  const steppedRadius = Math.round(radius / SEARCH_RADIUS_STEP) * SEARCH_RADIUS_STEP;
+  return Math.min(WORLDWIDE_RADIUS, Math.max(MIN_SEARCH_RADIUS, steppedRadius));
+}
+
 export function DiscoverScreen() {
   const { palette } = useAppTheme();
   const { user, profile, setProfile } = useAuth();
@@ -59,7 +67,7 @@ export function DiscoverScreen() {
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const savedRadius = Math.min(profile?.radiusKm ?? WORLDWIDE_RADIUS, WORLDWIDE_RADIUS);
+  const savedRadius = normalizeSearchRadius(profile?.radiusKm ?? WORLDWIDE_RADIUS);
   const savedOrientation = profile?.orientation ?? "bi";
 
   const [index, setIndex] = useState(0);
@@ -477,25 +485,29 @@ export function DiscoverScreen() {
               V Spojeniach uvidíš iba ľudí v nastavenej vzdialenosti.
             </Text>
             <View style={{ backgroundColor: palette.background, borderRadius: 14, padding: 12 }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  justifyContent: "space-between",
-                  gap: 4,
-                }}
-              >
-                <Text style={{ color: palette.mutedForeground }}>Maximálna vzdialenosť</Text>
-                <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
-                  {formatSearchRange(draftRadius)}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Text style={{ color: palette.mutedForeground, flex: 1 }}>
+                  Maximálna vzdialenosť
                 </Text>
+                <View
+                  style={{
+                    backgroundColor: palette.muted,
+                    borderRadius: 999,
+                    paddingHorizontal: 9,
+                    paddingVertical: 5,
+                  }}
+                >
+                  <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
+                    {formatSearchRange(draftRadius)}
+                  </Text>
+                </View>
               </View>
               <Slider
                 value={draftRadius}
-                minimumValue={5}
+                minimumValue={MIN_SEARCH_RADIUS}
                 maximumValue={WORLDWIDE_RADIUS}
-                step={5}
-                onValueChange={setDraftRadius}
+                step={SEARCH_RADIUS_STEP}
+                onValueChange={(radius) => setDraftRadius(normalizeSearchRadius(radius))}
                 disabled={savingFilters}
                 minimumTrackTintColor={palette.accent}
                 thumbTintColor={palette.accent}
