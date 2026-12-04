@@ -29,14 +29,6 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 21
-          cache: gradle
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools platforms;android-36 build-tools;36.0.0
       - run: npm ci
       - name: Verify web application
         run: |
@@ -54,7 +46,13 @@ jobs:
           deno check --node-modules-dir=none --no-lock supabase/functions/delete-account/index.ts
           deno test --node-modules-dir=none --no-lock supabase/functions/delete-account/cleanup_test.ts
           deno check --node-modules-dir=none --no-lock supabase/functions/submit-psychometrics/index.ts
-      - name: Assemble Android app
+      - name: Verify Expo mobile app
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
         run: |
-          npm exec -- cap sync android
-          bash android/gradlew -p android assembleDebug
+          npx tsc --noEmit
+          npm run lint
+          npx expo export --platform android --output-dir .expo/verify-android

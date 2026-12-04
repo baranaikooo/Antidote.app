@@ -1,0 +1,12 @@
+node_modules/
+.expo/
+.agents/
+.claude/
+.grok/
+/android/
+/ios/
+/modules/**/android/build/
+dist/
+.env
+.env*.local
+google-services.json

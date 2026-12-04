@@ -18,6 +18,7 @@ export default tseslint.config(
       "supabase/**",
       "Lokalne/**",
       "matching_engine/**",
+      "apps/**",
       "src/routeTree.gen.ts",
     ],
   },

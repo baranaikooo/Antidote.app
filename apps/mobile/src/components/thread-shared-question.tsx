@@ -1,0 +1,412 @@
+import { QUESTION_VOICE_MAX_SECONDS } from "@antidote/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, Mic, Reply } from "lucide-react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { ThreadVoicePlayer } from "@/components/thread-voice-player";
+import { VoiceRecorderBox } from "@/components/voice-recorder-box";
+import { useHaptic } from "@/lib/haptics";
+import {
+  respondToSharedQuestion,
+  signQuestionVoice,
+  withdrawQuestionVoice,
+  type SharedQuestion,
+} from "@/lib/shared-question";
+import { deleteLocalVoiceDraft, readLocalVoiceDraft, saveLocalVoiceDraft } from "@/lib/storage";
+import { submitQuestionVoiceFile } from "@/lib/supabase";
+import { useAppTheme } from "@/lib/theme-context";
+import { createUuid } from "@/lib/uuid";
+
+export function ThreadAction({
+  label,
+  onPress,
+  disabled,
+  primary,
+  destructive,
+  icon,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  primary?: boolean;
+  destructive?: boolean;
+  icon?: React.ReactNode;
+}) {
+  const { palette } = useAppTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        minHeight: 44,
+        alignSelf: "flex-start",
+        alignItems: "center",
+        justifyContent: "center",
+        flexDirection: "row",
+        gap: 7,
+        paddingHorizontal: 15,
+        paddingVertical: 8,
+        borderRadius: 999,
+        backgroundColor: primary ? palette.accent : palette.muted,
+        opacity: disabled ? 0.6 : 1,
+      }}
+    >
+      {icon}
+      <Text
+        style={{
+          color: primary
+            ? palette.accentForeground
+            : destructive
+              ? palette.destructive
+              : palette.foreground,
+          fontWeight: "700",
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function QuestionRecording({
+  path,
+  userId,
+  label,
+  playingId,
+  onPlay,
+}: {
+  path: string;
+  userId: string;
+  label: string;
+  playingId: string | null;
+  onPlay: (id: string) => void;
+}) {
+  const { palette } = useAppTheme();
+  const url = useQuery({
+    queryKey: ["question-recording", userId, path],
+    queryFn: () => signQuestionVoice(path),
+    staleTime: 8 * 60_000,
+    refetchInterval: 8 * 60_000,
+    gcTime: 8 * 60_000,
+  });
+  if (url.isError) {
+    return <ThreadAction label="Načítať nahrávku znova" onPress={() => void url.refetch()} />;
+  }
+  if (!url.data)
+    return <ActivityIndicator accessibilityLabel="Načítavam nahrávku…" color={palette.accent} />;
+  return (
+    <ThreadVoicePlayer
+      id={path}
+      url={url.data}
+      label={label}
+      active={playingId === path}
+      onActivate={onPlay}
+      onReload={() => void url.refetch()}
+    />
+  );
+}
+
+export function ThreadSharedQuestion({
+  question,
+  matchId,
+  userId,
+  name,
+  playingId,
+  onPlay,
+  onReply,
+}: {
+  question: SharedQuestion;
+  matchId: string;
+  userId: string;
+  name: string;
+  playingId: string | null;
+  onPlay: (id: string) => void;
+  onReply: (answer: string) => void;
+}) {
+  const { palette } = useAppTheme();
+  const haptic = useHaptic();
+  const client = useQueryClient();
+  const [draft, setDraft] = useState(() => readLocalVoiceDraft(userId, matchId, "answer"));
+  const [recording, setRecording] = useState(() => Boolean(draft));
+  const [showOwn, setShowOwn] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pendingRef = useRef(false);
+  const answerId = useRef<string | null>(draft?.id ?? null);
+  const own = question.own_voice_path;
+  const partner = question.partner_voice_path;
+  const legacyPartnerAnswer = question.partner_answer;
+  const showEditor = question.required || editing;
+
+  useEffect(() => {
+    if (!own || !draft) return;
+    try {
+      deleteLocalVoiceDraft(userId, matchId, "answer");
+    } catch {
+      // The already submitted answer is available from the conversation.
+    }
+    answerId.current = null;
+    setDraft(null);
+    setRecording(false);
+    void client.invalidateQueries({ queryKey: ["inbox", userId] });
+  }, [client, draft, matchId, own, userId]);
+
+  async function save(change: () => Promise<SharedQuestion>, fallback: string) {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    setPending(true);
+    setError(null);
+    try {
+      const next = await change();
+      const key = ["shared-question", matchId, userId] as const;
+      await client.cancelQueries({ queryKey: key });
+      client.setQueryData(key, next);
+      void client.invalidateQueries({ queryKey: ["inbox", userId] });
+      haptic("success");
+    } catch {
+      setError(fallback);
+      haptic("warning");
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
+    }
+  }
+
+  const respond = (value: string | null) =>
+    save(async () => {
+      const next = await respondToSharedQuestion(matchId, value);
+      setEditing(false);
+      setAnswer("");
+      return next;
+    }, "Zmenu sa nepodarilo uložiť. Skús to znova.");
+
+  if (question.skipped && !question.voice_required) return null;
+
+  return (
+    <View
+      style={{
+        backgroundColor: palette.surface,
+        borderRadius: 24,
+        borderCurve: "continuous",
+        borderWidth: 1.5,
+        borderColor: palette.inkBorder,
+        padding: 18,
+        gap: 12,
+      }}
+    >
+      <Text style={{ color: palette.accentInk, fontSize: 13, fontWeight: "700" }}>
+        Spoločná otázka
+      </Text>
+      <Text
+        selectable
+        style={{ color: palette.foreground, fontSize: 21, fontWeight: "700", lineHeight: 27 }}
+      >
+        {question.question}
+      </Text>
+      {question.voice_required ? (
+        own ? (
+          <>
+            {partner ? (
+              <QuestionRecording
+                key={partner}
+                path={partner}
+                userId={userId}
+                label={name}
+                playingId={playingId}
+                onPlay={onPlay}
+              />
+            ) : (
+              <>
+                <Text
+                  accessibilityRole="header"
+                  style={{ color: palette.foreground, fontSize: 17, fontWeight: "700" }}
+                >
+                  Čakáš na odpoveď
+                </Text>
+                <Text style={{ color: palette.mutedForeground }}>Tvoja nahrávka je uložená.</Text>
+              </>
+            )}
+            <ThreadAction
+              label="Tvoja nahrávka"
+              onPress={() => setShowOwn(!showOwn)}
+              icon={<ChevronDown size={16} color={palette.foreground} />}
+            />
+            {showOwn && (
+              <>
+                <QuestionRecording
+                  key={own}
+                  path={own}
+                  userId={userId}
+                  label="Tvoja odpoveď"
+                  playingId={playingId}
+                  onPlay={onPlay}
+                />
+                {!partner && (
+                  <ThreadAction
+                    label="Vziať odpoveď späť"
+                    disabled={pending}
+                    onPress={() =>
+                      void save(async () => {
+                        const next = await withdrawQuestionVoice(matchId, own);
+                        setShowOwn(false);
+                        return next;
+                      }, "Odpoveď sa nepodarilo stiahnuť. Skús to znova.")
+                    }
+                  />
+                )}
+              </>
+            )}
+          </>
+        ) : recording ? (
+          <VoiceRecorderBox
+            maxSeconds={QUESTION_VOICE_MAX_SECONDS}
+            initialUri={draft ? draft.uri : undefined}
+            initialDuration={draft ? draft.duration : undefined}
+            sending={pending}
+            submitLabel={error ? "Skúsiť znova" : "Odoslať odpoveď"}
+            onCancel={() => setRecording(false)}
+            onDraftChange={(value) => {
+              const id = value ? createUuid() : null;
+              answerId.current = id;
+              setError(null);
+              if (!value || !id) {
+                deleteLocalVoiceDraft(userId, matchId, "answer");
+                setDraft(null);
+                void client.invalidateQueries({ queryKey: ["inbox", userId] });
+                return;
+              }
+              setDraft(
+                saveLocalVoiceDraft({
+                  userId,
+                  matchId,
+                  kind: "answer",
+                  id,
+                  sourceUri: value.uri,
+                  duration: value.duration,
+                  updatedAt: Date.now(),
+                }),
+              );
+              void client.invalidateQueries({ queryKey: ["inbox", userId] });
+            }}
+            onSubmit={(uri) =>
+              save(async () => {
+                const id = (answerId.current ??= createUuid());
+                const next = await submitQuestionVoiceFile(
+                  matchId,
+                  userId,
+                  id,
+                  draft?.id === id ? draft.uri : uri,
+                );
+                answerId.current = null;
+                setDraft(null);
+                setRecording(false);
+                try {
+                  deleteLocalVoiceDraft(userId, matchId, "answer");
+                } catch {
+                  // The response is already saved on the server.
+                }
+                return next;
+              }, "Odpoveď sa nepodarilo odoslať. Skús to znova.")
+            }
+          />
+        ) : (
+          <>
+            <Text style={{ color: palette.mutedForeground, lineHeight: 20 }}>
+              Do {QUESTION_VOICE_MAX_SECONDS} sekúnd. Nahrávky si vypočujete, keď odpoviete obaja.
+            </Text>
+            <ThreadAction
+              label="Nahrať odpoveď"
+              primary
+              onPress={() => setRecording(true)}
+              icon={<Mic size={17} color={palette.accentForeground} />}
+            />
+          </>
+        )
+      ) : (
+        <>
+          {question.own_answer && (
+            <View style={{ backgroundColor: palette.muted, borderRadius: 16, padding: 12, gap: 4 }}>
+              <Text style={{ color: palette.foreground, fontWeight: "700" }}>Ty</Text>
+              <Text selectable style={{ color: palette.foreground }}>
+                {question.own_answer}
+              </Text>
+            </View>
+          )}
+          {legacyPartnerAnswer ? (
+            <>
+              <View
+                style={{ backgroundColor: palette.muted, borderRadius: 16, padding: 12, gap: 4 }}
+              >
+                <Text style={{ color: palette.foreground, fontWeight: "700" }}>{name}</Text>
+                <Text selectable style={{ color: palette.foreground }}>
+                  {legacyPartnerAnswer}
+                </Text>
+              </View>
+              <ThreadAction
+                label="Nadviazať na odpoveď"
+                onPress={() => onReply(legacyPartnerAnswer)}
+                icon={<Reply size={17} color={palette.foreground} />}
+              />
+            </>
+          ) : (
+            <>
+              <Text style={{ color: palette.mutedForeground }}>
+                {question.own_answer
+                  ? question.required
+                    ? "Odpoveď je uložená. Chat sa otvorí, keď odpovie aj druhý človek."
+                    : "Odpoveď je uložená. Obaja ich uvidíte, keď odpovie aj druhý človek."
+                  : question.required
+                    ? "Keď odpoviete obaja, uvidíte svoje odpovede a otvorí sa chat."
+                    : "Odpovede sa zobrazia, keď odpoviete obaja."}
+              </Text>
+              {!question.own_answer && showEditor && (
+                <TextInput
+                  accessibilityLabel="Tvoja odpoveď"
+                  placeholder="Tvoja odpoveď"
+                  placeholderTextColor={palette.mutedForeground}
+                  editable={!pending}
+                  multiline
+                  maxLength={400}
+                  value={answer}
+                  onChangeText={setAnswer}
+                  style={{
+                    color: palette.foreground,
+                    minHeight: 64,
+                    backgroundColor: palette.muted,
+                    borderRadius: 15,
+                    padding: 12,
+                  }}
+                />
+              )}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {!question.own_answer && (
+                  <ThreadAction
+                    label={showEditor ? "Odoslať odpoveď" : "Odpovedať"}
+                    disabled={pending || (showEditor && !answer.trim())}
+                    onPress={() => (showEditor ? void respond(answer.trim()) : setEditing(true))}
+                  />
+                )}
+                {(!question.required || question.own_answer) && (
+                  <ThreadAction
+                    label={question.own_answer ? "Stiahnuť odpoveď" : "Preskočiť"}
+                    disabled={pending}
+                    onPress={() => void respond(null)}
+                  />
+                )}
+              </View>
+            </>
+          )}
+        </>
+      )}
+      {error && (
+        <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+          {error}
+        </Text>
+      )}
+    </View>
+  );
+}

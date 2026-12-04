@@ -1,0 +1,172 @@
+import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import type { BottomTabBarProps } from "expo-router/js-tabs";
+import { AudioLines, CircleUserRound, MessagesSquare } from "lucide-react-native";
+import React from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { useHaptic } from "@/lib/haptics";
+import { useAppTheme } from "@/lib/theme-context";
+import { typography } from "@/typography";
+
+const TABS = {
+  index: { label: "Spojenia", icon: AudioLines },
+  messages: { label: "Správy", icon: MessagesSquare },
+  profile: { label: "Profil", icon: CircleUserRound },
+} as const;
+
+export function GlassDock({
+  state,
+  emitter,
+  navigateToTab,
+  insets,
+  unread,
+}: BottomTabBarProps & { unread: number }) {
+  const { palette, isDark } = useAppTheme();
+  const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
+  const haptic = useHaptic();
+  const nativeGlass = process.env.EXPO_OS === "ios" && isLiquidGlassAvailable();
+
+  if (keyboardVisible) return null;
+
+  return (
+    <View
+      accessibilityRole="tablist"
+      accessibilityLabel="Hlavná navigácia"
+      style={{
+        backgroundColor: palette.background,
+        paddingLeft: Math.max(insets.left, 20),
+        paddingRight: Math.max(insets.right, 20),
+        paddingBottom: Math.max(12, insets.bottom + 6),
+        alignItems: "center",
+      }}
+    >
+      <View
+        style={{
+          width: "100%",
+          maxWidth: 360,
+          padding: 3,
+          gap: 2,
+          flexDirection: "row",
+          alignItems: "stretch",
+          borderWidth: 1,
+          borderColor: palette.glassBorder,
+          borderRadius: 999,
+          boxShadow: isDark ? "0 4px 16px -8px #000c" : "0 4px 16px -8px #1d191645",
+        }}
+      >
+        {nativeGlass ? (
+          <GlassView
+            pointerEvents="none"
+            glassEffectStyle="regular"
+            colorScheme={isDark ? "dark" : "light"}
+            style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+          />
+        ) : (
+          <View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, { borderRadius: 999, overflow: "hidden" }]}
+          >
+            <Svg width="100%" height="100%">
+              <Defs>
+                <LinearGradient id="glass" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <Stop offset="0%" stopColor={isDark ? "#201b1e" : "#fdfcfa"} stopOpacity={0.88} />
+                  <Stop
+                    offset="100%"
+                    stopColor={isDark ? "#1a1619" : "#f8f5f1"}
+                    stopOpacity={0.84}
+                  />
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill="url(#glass)" />
+            </Svg>
+          </View>
+        )}
+        {state.routes.map((route, index) => {
+          const tab = TABS[route.name as keyof typeof TABS];
+          if (!tab) return null;
+          const { label, icon: Icon } = tab;
+          const active = state.index === index;
+          const color = active && !isDark ? palette.accent : palette.foreground;
+          const badge = route.name === "messages" ? unread : 0;
+          return (
+            <Pressable
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={badge ? label + ", neprečítané: " + badge : label}
+              onPress={() => {
+                const event = emitter.emit({
+                  type: "tabPress",
+                  target: route.key,
+                  canPreventDefault: true,
+                });
+                if (!active && !event.defaultPrevented) {
+                  haptic("tap");
+                  navigateToTab(route.key);
+                }
+              }}
+              onLongPress={() => emitter.emit({ type: "tabLongPress", target: route.key })}
+              style={({ pressed }) => ({
+                flex: 1,
+                minHeight: 68,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: active || pressed ? palette.glassBorder : "transparent",
+                backgroundColor: active || pressed ? palette.muted : "transparent",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 3,
+                paddingHorizontal: 4,
+                transform: [{ scale: pressed ? 0.97 : 1 }],
+              })}
+            >
+              <View
+                style={{ width: 32, height: 24, alignItems: "center", justifyContent: "center" }}
+              >
+                <Icon size={22} strokeWidth={2.25} color={color} />
+                {badge > 0 && (
+                  <View
+                    style={{
+                      position: "absolute",
+                      top: -4,
+                      right: -9,
+                      minWidth: 19,
+                      borderWidth: 1.5,
+                      borderColor: palette.card,
+                      borderRadius: 999,
+                      backgroundColor: palette.accent,
+                      paddingHorizontal: 4,
+                      alignItems: "center",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: palette.accentForeground,
+                        fontFamily: typography.title,
+                        fontSize: 12,
+                        lineHeight: 16,
+                      }}
+                    >
+                      {badge}
+                    </Text>
+                  </View>
+                )}
+              </View>
+              <Text
+                style={{
+                  color,
+                  fontSize: 12.5,
+                  fontFamily: typography.strong,
+                  textAlign: "center",
+                }}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}

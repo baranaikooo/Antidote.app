@@ -1,0 +1,21 @@
+# Exclude large/web-only/agent symlink folders from EAS Build upload archive
+node_modules/
+**/node_modules/
+.git/
+.vercel/
+.output/
+.tanstack/
+.playwright-mcp/
+.codex-attachments/
+.pytest_cache/
+Lokalne/
+/android/
+/apps/mobile/android/
+/apps/mobile/ios/
+/apps/mobile/modules/**/android/build/
+apps/mobile/.expo/
+apps/mobile/.agents/
+apps/mobile/.claude/
+apps/mobile/.grok/
+apps/mobile/.env
+apps/mobile/google-services.json

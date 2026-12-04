@@ -1,34 +1,24 @@
+import {
+  QUESTION_VOICE_BUCKET,
+  readSharedQuestionWithClient,
+  respondToSharedQuestionWithClient,
+  signQuestionVoiceWithClient,
+  withdrawQuestionVoiceWithClient,
+} from "@antidote/shared/shared-question";
 import { supabase } from "./supabase";
 
-export type SharedQuestion = {
-  question: string;
-  own_answer: string | null;
-  partner_answer: string | null;
-  skipped: boolean;
-  required?: boolean;
-  voice_required?: boolean;
-  own_voice_path?: string | null;
-  partner_voice_path?: string | null;
-};
+export {
+  QUESTION_VOICE_BUCKET,
+  QUESTION_VOICE_MAX_SECONDS,
+  type SharedQuestion,
+} from "@antidote/shared/shared-question";
 
-export const QUESTION_VOICE_MAX_SECONDS = 20;
-export const QUESTION_VOICE_BUCKET = "question-voices";
-
-export async function readSharedQuestion(matchId: string): Promise<SharedQuestion | null> {
-  const { data, error } = await supabase.rpc("get_shared_conversation_question", {
-    p_match_id: matchId,
-  });
-  if (error) throw error;
-  return data as SharedQuestion | null;
+export function readSharedQuestion(matchId: string) {
+  return readSharedQuestionWithClient(supabase, matchId);
 }
 
-export async function respondToSharedQuestion(matchId: string, answer: string | null) {
-  const { data, error } = await supabase.rpc("respond_shared_conversation_question", {
-    p_match_id: matchId,
-    p_answer: answer,
-  });
-  if (error || !data) throw error ?? new Error("Shared question unavailable");
-  return data as SharedQuestion;
+export function respondToSharedQuestion(matchId: string, answer: string | null) {
+  return respondToSharedQuestionWithClient(supabase, matchId, answer);
 }
 
 export async function submitQuestionVoice(matchId: string, userId: string, id: string, blob: Blob) {
@@ -51,20 +41,10 @@ export async function submitQuestionVoice(matchId: string, userId: string, id: s
   return updated;
 }
 
-export async function withdrawQuestionVoice(matchId: string, path: string) {
-  const updated = await respondToSharedQuestion(matchId, null);
-  if (!updated.own_voice_path) {
-    // A partner answer can win the race with withdrawal. Keep the clip in that case.
-    const { error } = await supabase.storage.from(QUESTION_VOICE_BUCKET).remove([path]);
-    if (error) console.warn("[question voice] Could not remove a withdrawn recording", error);
-  }
-  return updated;
+export function withdrawQuestionVoice(matchId: string, path: string) {
+  return withdrawQuestionVoiceWithClient(supabase, matchId, path);
 }
 
-export async function signQuestionVoice(path: string) {
-  const { data, error } = await supabase.storage
-    .from(QUESTION_VOICE_BUCKET)
-    .createSignedUrl(path, 600);
-  if (error || !data) throw error ?? new Error("Recording unavailable");
-  return data.signedUrl;
+export function signQuestionVoice(path: string) {
+  return signQuestionVoiceWithClient(supabase, path);
 }

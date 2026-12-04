@@ -1,0 +1,407 @@
+import { CameraView, useCameraPermissions, useMicrophonePermissions } from "expo-camera";
+import { File } from "expo-file-system";
+import { useVideoPlayer, VideoView } from "expo-video";
+import { Check, RotateCcw, SwitchCamera, Video, X } from "lucide-react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Modal, Platform, Pressable, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHaptic } from "@/lib/haptics";
+import { useAppTheme } from "@/lib/theme-context";
+
+const MAX_SNIPPET_BYTES = 5 * 1024 * 1024;
+const SNIPPET_BITRATE = 8_000_000;
+
+type Props = {
+  slotIndex: number | null;
+  title?: string;
+  onCapture: (slotIndex: number, uri: string) => Promise<void> | void;
+  onClose: () => void;
+};
+
+export function VideoRecorderModal({
+  slotIndex,
+  title = "Moment do profilu",
+  onCapture,
+  onClose,
+}: Props) {
+  const { palette } = useAppTheme();
+  const haptic = useHaptic();
+  const insets = useSafeAreaInsets();
+  const [cameraPerm, requestCameraPerm] = useCameraPermissions();
+  const [micPerm, requestMicPerm] = useMicrophonePermissions();
+  const cameraRef = useRef<CameraView>(null);
+
+  const [facing, setFacing] = useState<"front" | "back">("front");
+  const [phase, setPhase] = useState<"preview" | "recording" | "review" | "saving">("preview");
+  const [secondsLeft, setSecondsLeft] = useState(3);
+  const [recordedUri, setRecordedUri] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const player = useVideoPlayer(recordedUri, (p) => {
+    p.loop = true;
+    if (recordedUri) p.play();
+  });
+
+  useEffect(() => {
+    if (slotIndex === null) {
+      setPhase("preview");
+      setRecordedUri(null);
+      setErrorMsg(null);
+      setSecondsLeft(3);
+    }
+  }, [slotIndex]);
+
+  useEffect(() => {
+    if (phase !== "recording") return;
+    setSecondsLeft(3);
+    const interval = setInterval(() => {
+      setSecondsLeft((prev) => Math.max(1, prev - 1));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [phase]);
+
+  const hasPermissions = Boolean(cameraPerm?.granted && micPerm?.granted);
+
+  const askPermissions = async () => {
+    haptic("tap");
+    const cam = await requestCameraPerm();
+    const mic = await requestMicPerm();
+    if (!cam.granted || !mic.granted) {
+      setErrorMsg("Na nahranie 3-sekundového videa je potrebný prístup ku kamere aj mikrofónu.");
+    } else {
+      setErrorMsg(null);
+    }
+  };
+
+  const startRecording = async () => {
+    if (!cameraRef.current || phase !== "preview") return;
+    haptic("medium");
+    setErrorMsg(null);
+    setPhase("recording");
+    try {
+      const result = await cameraRef.current.recordAsync({
+        maxDuration: 3,
+        ...(Platform.OS === "ios" && { codec: "avc1" as const }),
+      });
+      if (result?.uri) {
+        const recording = new File(result.uri);
+        if (recording.size > MAX_SNIPPET_BYTES) {
+          recording.delete();
+          setPhase("preview");
+          setErrorMsg("Video je príliš veľké. Limit je 5 MB.");
+          return;
+        }
+        setRecordedUri(result.uri);
+        setPhase("review");
+      } else {
+        setPhase("preview");
+      }
+    } catch {
+      setPhase("preview");
+      setErrorMsg("Nepodarilo sa nahrať video. Skús to znova.");
+    }
+  };
+
+  const stopRecording = () => {
+    if (phase !== "recording") return;
+    cameraRef.current?.stopRecording();
+  };
+
+  const acceptClip = async () => {
+    if (slotIndex === null || !recordedUri || phase === "saving") return;
+    haptic("success");
+    setPhase("saving");
+    setErrorMsg(null);
+    try {
+      await onCapture(slotIndex, recordedUri);
+      onClose();
+    } catch (err) {
+      setPhase("review");
+      setErrorMsg(err instanceof Error ? err.message : "Video sa nepodarilo uložiť.");
+    }
+  };
+
+  return (
+    <Modal visible={slotIndex !== null} animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: "#0c0a0b" }}>
+        <View
+          style={{
+            paddingTop: insets.top + 12,
+            paddingHorizontal: 18,
+            paddingBottom: 12,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            zIndex: 10,
+          }}
+        >
+          <Pressable
+            onPress={onClose}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 999,
+              backgroundColor: "rgba(255,255,255,0.14)",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <X size={20} color="#ffffff" />
+          </Pressable>
+          <Text style={{ color: "#ffffff", fontSize: 16, fontWeight: "700" }}>{title}</Text>
+          {phase === "preview" ? (
+            <Pressable
+              onPress={() => {
+                haptic("tap");
+                setFacing((f) => (f === "front" ? "back" : "front"));
+              }}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 999,
+                backgroundColor: "rgba(255,255,255,0.14)",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <SwitchCamera size={20} color="#ffffff" />
+            </Pressable>
+          ) : (
+            <View style={{ width: 40 }} />
+          )}
+        </View>
+
+        <View style={{ flex: 1, paddingHorizontal: 16, justifyContent: "center" }}>
+          {!hasPermissions ? (
+            <View
+              style={{
+                backgroundColor: palette.surface,
+                borderRadius: 24,
+                borderCurve: "continuous",
+                padding: 24,
+                gap: 16,
+                alignItems: "center",
+              }}
+            >
+              <Video size={32} color={palette.accent} />
+              <Text
+                style={{
+                  color: palette.foreground,
+                  fontSize: 18,
+                  fontWeight: "700",
+                  textAlign: "center",
+                }}
+              >
+                Povoliť kameru a mikrofón
+              </Text>
+              <Text
+                style={{
+                  color: palette.mutedForeground,
+                  fontSize: 14,
+                  lineHeight: 20,
+                  textAlign: "center",
+                }}
+              >
+                Videomomenty majú dĺžku najviac 3 sekundy a zobrazujú sa len po vzájomnom súhlase v
+                rozhovore.
+              </Text>
+              {errorMsg && (
+                <Text style={{ color: palette.destructive, fontSize: 13, textAlign: "center" }}>
+                  {errorMsg}
+                </Text>
+              )}
+              <Pressable
+                onPress={() => void askPermissions()}
+                style={{
+                  backgroundColor: palette.accent,
+                  borderRadius: 999,
+                  paddingVertical: 14,
+                  paddingHorizontal: 24,
+                }}
+              >
+                <Text style={{ color: "#ffffff", fontWeight: "700", fontSize: 15 }}>
+                  Povoliť prístup
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View
+              style={{
+                flex: 1,
+                borderRadius: 28,
+                borderCurve: "continuous",
+                overflow: "hidden",
+                backgroundColor: "#000",
+              }}
+            >
+              {phase === "review" || phase === "saving" ? (
+                <VideoView
+                  player={player}
+                  style={{ flex: 1 }}
+                  contentFit="cover"
+                  nativeControls={false}
+                />
+              ) : (
+                <CameraView
+                  ref={cameraRef}
+                  style={{ flex: 1 }}
+                  mode="video"
+                  facing={facing}
+                  mirror={facing === "front"}
+                  videoQuality="720p"
+                  videoBitrate={SNIPPET_BITRATE}
+                />
+              )}
+
+              {phase === "recording" && (
+                <View
+                  style={{
+                    position: "absolute",
+                    top: 16,
+                    alignSelf: "center",
+                    backgroundColor: palette.accent,
+                    paddingHorizontal: 14,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                  }}
+                >
+                  <Text style={{ color: "#ffffff", fontWeight: "800", fontSize: 14 }}>
+                    Nahrávam · {secondsLeft}s
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+
+        {errorMsg && hasPermissions && (
+          <Text
+            style={{
+              color: "#ff8187",
+              textAlign: "center",
+              paddingHorizontal: 20,
+              paddingTop: 10,
+              fontSize: 13,
+            }}
+          >
+            {errorMsg}
+          </Text>
+        )}
+
+        <View
+          style={{
+            paddingTop: 18,
+            paddingBottom: insets.bottom + 20,
+            paddingHorizontal: 24,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 20,
+          }}
+        >
+          {hasPermissions && phase === "preview" && (
+            <Pressable
+              onPress={() => void startRecording()}
+              accessibilityLabel="Spustiť nahrávanie"
+              style={{
+                width: 76,
+                height: 76,
+                borderRadius: 999,
+                borderWidth: 4,
+                borderColor: "#ffffff",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <View
+                style={{
+                  width: 58,
+                  height: 58,
+                  borderRadius: 999,
+                  backgroundColor: palette.accent,
+                }}
+              />
+            </Pressable>
+          )}
+
+          {hasPermissions && phase === "recording" && (
+            <Pressable
+              onPress={stopRecording}
+              accessibilityLabel="Zastaviť nahrávanie"
+              style={{
+                width: 76,
+                height: 76,
+                borderRadius: 999,
+                borderWidth: 4,
+                borderColor: palette.accent,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <View
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 6,
+                  backgroundColor: palette.accent,
+                }}
+              />
+            </Pressable>
+          )}
+
+          {(phase === "review" || phase === "saving") && (
+            <>
+              <Pressable
+                onPress={() => {
+                  haptic("tap");
+                  setRecordedUri(null);
+                  setPhase("preview");
+                }}
+                disabled={phase === "saving"}
+                style={{
+                  flex: 1,
+                  minHeight: 50,
+                  borderRadius: 999,
+                  backgroundColor: "rgba(255,255,255,0.14)",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                }}
+              >
+                <RotateCcw size={18} color="#ffffff" />
+                <Text style={{ color: "#ffffff", fontWeight: "700", fontSize: 15 }}>Znova</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => void acceptClip()}
+                disabled={phase === "saving"}
+                style={{
+                  flex: 1,
+                  minHeight: 50,
+                  borderRadius: 999,
+                  backgroundColor: palette.accent,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                }}
+              >
+                {phase === "saving" ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <>
+                    <Check size={18} color="#ffffff" />
+                    <Text style={{ color: "#ffffff", fontWeight: "700", fontSize: 15 }}>
+                      Použiť
+                    </Text>
+                  </>
+                )}
+              </Pressable>
+            </>
+          )}
+        </View>
+      </View>
+    </Modal>
+  );
+}

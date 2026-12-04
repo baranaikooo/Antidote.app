@@ -16,7 +16,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     environment: android-release
     env:
       RELEASE_TAG: v1.0.0-alpha
@@ -112,24 +112,38 @@ jobs:
       - uses: android-actions/setup-android@v3
         if: steps.version.outputs.code != '' && steps.version.outputs.existing == ''
         with:
-          packages: platform-tools platforms;android-36 build-tools;36.0.0
+          packages: platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.1.12297006 cmake;3.22.1
 
-      - name: Test and build
+      - name: Test and build Expo Android APK
         if: steps.version.outputs.code != '' && steps.version.outputs.existing == ''
         shell: bash
         run: |
-          if [[ -n "$FIREBASE_ANDROID_CONFIG" ]]; then
-            printf '%s' "$FIREBASE_ANDROID_CONFIG" | base64 --decode > android/app/google-services.json
-          fi
+          : "${FIREBASE_ANDROID_CONFIG:?Firebase Android config is missing}"
+          : "${EXPO_PUBLIC_SUPABASE_URL:?EXPO_PUBLIC_SUPABASE_URL is missing}"
+          : "${EXPO_PUBLIC_SUPABASE_ANON_KEY:?EXPO_PUBLIC_SUPABASE_ANON_KEY is missing}"
+          printf '%s' "$FIREBASE_ANDROID_CONFIG" | base64 --decode > apps/mobile/google-services.json
           npm ci
           npm exec -- tsc --noEmit
           npm test -- --run
           npm run build
-          npm exec -- cap sync android
-          bash android/gradlew -p android assembleDebug \
-            -PantidoteVersionCode="$VERSION_CODE" -PantidoteVersionName="$VERSION_NAME"
+          (
+            cd apps/mobile
+            npx tsc --noEmit
+            npm run lint
+            npx expo prebuild --platform android --no-install --clean
+            bash android/gradlew -p android assembleRelease --no-daemon
+          )
         env:
           FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+          ANTIDOTE_VERSION_CODE: ${{ steps.version.outputs.code }}
+          ANTIDOTE_VERSION_NAME: ${{ steps.version.outputs.name }}
+          EAS_BUILD_PROFILE: preview
+          CMAKE_BUILD_PARALLEL_LEVEL: 2
+          SENTRY_DISABLE_AUTO_UPLOAD: "true"
+          SENTRY_DISABLE_NATIVE_DEBUG_UPLOAD: "true"
           VERSION_CODE: ${{ steps.version.outputs.code }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
 
@@ -176,7 +190,7 @@ jobs:
           apk="$RUNNER_TEMP/$ASSET"
           "$tools/apksigner" sign --ks "$keystore" --ks-key-alias androiddebugkey \
             --ks-pass pass:android --key-pass pass:android --v4-signing-enabled false \
-            --out "$apk" android/app/build/outputs/apk/debug/app-debug.apk
+            --out "$apk" apps/mobile/android/app/build/outputs/apk/release/app-release.apk
 
           certificate=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #[0-9]\+ certificate SHA-256 digest: //p')
           [[ "$certificate" == "$SIGNER_SHA256" ]]
