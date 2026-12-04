@@ -58,11 +58,7 @@ import {
   VoiceIntroPlayer,
 } from "@/components/profile-card-details";
 import { ProfileAction, ProfileSheet } from "@/components/profile-sheet";
-import {
-  ProfileClip,
-  ProfileVideoGrid,
-  ProfileVisibilityPreview,
-} from "@/components/profile-visibility-preview";
+import { ProfileClip, ProfileVideoGrid } from "@/components/profile-visibility-preview";
 import { VideoRecorderModal } from "@/components/video-recorder-modal";
 import { VoiceIntroDrawer } from "@/components/voice-intro-drawer";
 import { useAuth, type AuthUserProfile } from "@/lib/auth-context";
@@ -777,7 +773,6 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
           </View>
           <Text style={mutedText}>{filled.length} zo 4 videomomentov · Po vzájomnom súhlase</Text>
         </View>
-        <ProfileVisibilityPreview user={profile} />
         {sheet !== "editor" && (saveStatus === "error" || saveStatus === "waiting") && saveFeedback}
 
         <View style={panel}>

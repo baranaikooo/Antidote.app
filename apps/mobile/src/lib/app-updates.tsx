@@ -20,6 +20,7 @@ import {
 import {
   AUTO_CHECK_COOLDOWN_MS,
   SEEN_UPDATE_ID_KEY,
+  canCheckForOtaUpdates,
   didJustApplyOtaUpdate,
   formatInstalledUpdateDetail,
   resolveUpdateNoticeKind,
@@ -48,7 +49,12 @@ type AppUpdatesContextValue = {
 const AppUpdatesContext = createContext<AppUpdatesContextValue | null>(null);
 
 export function AppUpdatesProvider({ children }: { children: React.ReactNode }) {
-  const otaEnabled = !__DEV__ && Platform.OS !== "web" && Updates.isEnabled;
+  const otaEnabled = canCheckForOtaUpdates({
+    isDev: __DEV__,
+    platform: Platform.OS,
+    updatesEnabled: Updates.isEnabled,
+    channel: Updates.channel,
+  });
   const { currentlyRunning, downloadedUpdate, isChecking, isDownloading, isUpdatePending } =
     Updates.useUpdates();
 
@@ -154,7 +160,7 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
   }, [otaEnabled, runAutoCheck]);
 
   const checkNow = useCallback(async () => {
-    if (manualBusy || isChecking || isDownloading) return;
+    if (manualBusy || (otaEnabled && (isChecking || isDownloading))) return;
     setManualBusy(true);
     setStatusMessage("Kontrolujem aktualizácie…");
     try {
@@ -257,7 +263,7 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
       otaEnabled,
       installedVersion,
       installedDetail,
-      busy: manualBusy || isChecking || isDownloading,
+      busy: manualBusy || (otaEnabled && (isChecking || isDownloading)),
       readyToReload: isUpdatePending,
       noticeKind,
       statusMessage,
