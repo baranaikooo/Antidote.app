@@ -1,0 +1,49 @@
+name: Publish mobile OTA update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "packages/shared/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ota-production
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment: android-release
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Restore Firebase configuration for runtime fingerprint
+        env:
+          FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
+        run: |
+          : "${FIREBASE_ANDROID_CONFIG:?Firebase Android config is missing}"
+          printf '%s' "$FIREBASE_ANDROID_CONFIG" | base64 --decode > apps/mobile/google-services.json
+
+      - name: Publish Android update
+        working-directory: apps/mobile
+        env:
+          ANTIDOTE_UPDATE_CHANNEL: production
+        run: eas update --branch production --platform android --environment production --message "$GITHUB_SHA" --non-interactive

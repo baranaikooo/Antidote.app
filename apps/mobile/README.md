@@ -12,4 +12,4 @@ Scenáre pre dva testovacie účty sú v [Android pilote](../../docs/android-pil
 
 EAS profily `preview` a `production` používajú rovnomenné kanály. Pred prvým OTA testom nainštaluj nové natívne zostavenie z daného profilu. Pri publikovaní používaj EAS prostredie s rovnakým názvom ako kanál.
 
-Politika `appVersion` páruje balíky podľa hodnoty `expo.version`. Pri zmene natívnych závislostí alebo konfigurácie zvýš `expo.version` a vytvor nové zostavenie. Over OTA na kanáli `preview` dvoma úplnými štartmi aplikácie.
+Politika `fingerprint` páruje OTA s kompatibilným natívnym zostavením. Natívne zmeny vyžadujú nové APK; zmeny iba v JavaScripte a assetoch sa po mergi publikujú do produkčného kanála. Android release aj OTA workflow potrebujú rovnaký Firebase konfiguračný súbor a produkčný kanál na výpočet rovnakého fingerprintu. Lokálny release workflow vkladá do APK kanál `production`, zatiaľ čo EAS profily používajú vlastné kanály. Pri zmene natívnych závislostí cez lockfile bez zmeny `package.json` spusti Android release manuálne. Over OTA na kanáli `preview` dvoma úplnými štartmi aplikácie.
