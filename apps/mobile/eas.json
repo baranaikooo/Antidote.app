@@ -1,0 +1,36 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "channel": "development",
+      "env": {
+        "CMAKE_BUILD_PARALLEL_LEVEL": "2"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "channel": "preview",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "CMAKE_BUILD_PARALLEL_LEVEL": "2"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "channel": "production",
+      "env": {
+        "CMAKE_BUILD_PARALLEL_LEVEL": "2"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

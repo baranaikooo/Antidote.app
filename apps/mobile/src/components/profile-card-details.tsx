@@ -1,0 +1,468 @@
+import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { Image } from "expo-image";
+import { ChevronDown, ChevronUp, Disc3, ExternalLink, Mic, Pause, Play } from "lucide-react-native";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import {
+  profilePromptQuestion,
+  type FavoriteSong,
+  type MatchCompatibility,
+} from "@antidote/shared";
+import { ResonanceAvatar } from "@/components/resonance-avatar";
+import { useAppTheme } from "@/lib/theme-context";
+import { typography } from "@/typography";
+
+export function MatchCardIdentity({
+  name,
+  age,
+  city,
+  distanceKm,
+  seed,
+}: {
+  name: string;
+  age: number;
+  city?: string | null;
+  distanceKm?: number;
+  seed?: string;
+}) {
+  const { palette } = useAppTheme();
+  const details = [
+    age > 0 ? `${age} rokov` : null,
+    city,
+    distanceKm === undefined ? null : `${Math.round(distanceKm)} km`,
+  ].filter(Boolean);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
+      <ResonanceAvatar name={name} seed={seed || name} />
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text
+          accessibilityRole="header"
+          style={{ color: palette.foreground, fontSize: 24, fontFamily: typography.title }}
+        >
+          {name}
+        </Text>
+        {!!details.length && (
+          <Text style={{ color: palette.mutedForeground }}>{details.join(" · ")}</Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
+export function ProfileDisclosure({
+  title,
+  open,
+  onPress,
+}: {
+  title: string;
+  open: boolean;
+  onPress: () => void;
+}) {
+  const { palette } = useAppTheme();
+  const Icon = open ? ChevronUp : ChevronDown;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      onPress={onPress}
+      style={{
+        minHeight: 44,
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: 8,
+      }}
+    >
+      <Text style={{ flex: 1, color: palette.foreground, fontSize: 15, fontWeight: "700" }}>
+        {title}
+      </Text>
+      <Icon size={18} color={palette.mutedForeground} />
+    </Pressable>
+  );
+}
+
+const WAVE_BARS = [0.42, 0.78, 0.56, 0.96, 0.64, 0.88, 0.5, 0.74];
+
+export function formatMediaTime(seconds: number) {
+  const rounded = Math.max(0, Math.round(seconds));
+  return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, "0")}`;
+}
+
+function useProfileAudio(url?: string | null) {
+  const player = useAudioPlayer(url ?? null, { updateInterval: 150 });
+  const status = useAudioPlayerStatus(player);
+  const pause = useCallback(() => player.pause(), [player]);
+  useFocusEffect(useCallback(() => () => pause(), [pause]));
+  const play = async () => {
+    if (
+      status.didJustFinish ||
+      (status.duration > 0 && status.currentTime >= status.duration - 0.05)
+    ) {
+      await player.seekTo(0);
+    }
+    player.play();
+  };
+  return { status, pause, play };
+}
+
+export function VoiceIntroPlayer({
+  url,
+  duration,
+  loading = false,
+  title = "Hlasová vizitka",
+  beforePlay,
+  registerPause,
+}: {
+  url?: string | null;
+  duration?: number | null;
+  loading?: boolean;
+  title?: string;
+  beforePlay?: () => void;
+  registerPause?: (pause: () => void) => void;
+}) {
+  const { palette } = useAppTheme();
+  const audio = useProfileAudio(url);
+  const [failed, setFailed] = useState(false);
+  const { playing, currentTime, duration: measured } = audio.status;
+  const total = measured > 0 ? measured : duration;
+  const progress = total ? currentTime / total : 0;
+  const toggle = async () => {
+    if (playing) {
+      audio.pause();
+      return;
+    }
+    beforePlay?.();
+    registerPause?.(audio.pause);
+    setFailed(false);
+    try {
+      await audio.play();
+    } catch {
+      setFailed(true);
+    }
+  };
+  return (
+    <View
+      style={{
+        backgroundColor: palette.muted,
+        borderWidth: 1,
+        borderColor: palette.border,
+        borderRadius: 16,
+        padding: 10,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${playing ? "Pozastaviť" : "Prehrať"}: ${title}`}
+        accessibilityState={{ selected: playing, disabled: loading || !url }}
+        disabled={loading || !url}
+        onPress={() => void toggle()}
+        style={{
+          width: 44,
+          height: 44,
+          borderRadius: 22,
+          backgroundColor: palette.accent,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        {loading ? (
+          <ActivityIndicator color={palette.accentForeground} />
+        ) : playing ? (
+          <Pause size={17} color={palette.accentForeground} />
+        ) : (
+          <Play size={17} color={palette.accentForeground} />
+        )}
+      </Pressable>
+      <View style={{ flex: 1, gap: 5 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 5,
+          }}
+        >
+          <Mic size={13} color={palette.accentInk} />
+          <Text
+            style={{
+              flex: 1,
+              color: palette.accentInk,
+              fontSize: 12,
+              fontWeight: "800",
+              textTransform: "uppercase",
+            }}
+          >
+            {title}
+          </Text>
+          <Text
+            style={{ color: palette.mutedForeground, fontSize: 12, fontVariant: ["tabular-nums"] }}
+          >
+            {loading
+              ? "Načítavam…"
+              : total
+                ? playing
+                  ? `${formatMediaTime(currentTime)} / ${formatMediaTime(total)}`
+                  : formatMediaTime(total)
+                : "do 10 s"}
+          </Text>
+        </View>
+        <View
+          importantForAccessibility="no-hide-descendants"
+          style={{ height: 17, flexDirection: "row", alignItems: "center", gap: 3 }}
+        >
+          {WAVE_BARS.map((height, index) => (
+            <View
+              key={index}
+              style={{
+                width: 3,
+                height: height * 17,
+                borderRadius: 2,
+                backgroundColor:
+                  playing && progress >= (index + 1) / WAVE_BARS.length - 0.12
+                    ? palette.accentInk
+                    : palette.mutedForeground,
+              }}
+            />
+          ))}
+        </View>
+        {failed && (
+          <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+            Hlasovú vizitku sa nepodarilo prehrať.
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
+export function ProfileSong({
+  song,
+  beforePlay,
+  registerPause,
+}: {
+  song: FavoriteSong;
+  beforePlay?: () => void;
+  registerPause?: (pause: () => void) => void;
+}) {
+  const { palette } = useAppTheme();
+  const audio = useProfileAudio(song.previewUrl);
+  const [failed, setFailed] = useState(false);
+  const playing = audio.status.playing;
+  const toggle = async () => {
+    if (playing) {
+      audio.pause();
+      return;
+    }
+    beforePlay?.();
+    registerPause?.(audio.pause);
+    setFailed(false);
+    try {
+      await audio.play();
+    } catch {
+      setFailed(true);
+    }
+  };
+  return (
+    <View style={{ gap: 5 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          padding: 8,
+          borderRadius: 14,
+          backgroundColor: palette.muted,
+        }}
+      >
+        <View
+          style={{
+            width: 42,
+            height: 42,
+            borderRadius: 8,
+            overflow: "hidden",
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: palette.secondary,
+          }}
+        >
+          {song.artworkUrl ? (
+            <Image source={{ uri: song.artworkUrl }} style={{ width: 42, height: 42 }} />
+          ) : (
+            <Disc3 size={20} color={palette.mutedForeground} />
+          )}
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={1} style={{ color: palette.foreground, fontWeight: "700" }}>
+            {song.title}
+          </Text>
+          <Text numberOfLines={1} style={{ color: palette.mutedForeground, fontSize: 12 }}>
+            {song.artist}
+          </Text>
+        </View>
+        {song.previewUrl && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${playing ? "Pozastaviť" : "Prehrať"} ukážku ${song.title}`}
+            accessibilityState={{ selected: playing }}
+            onPress={() => void toggle()}
+            style={{ padding: 12 }}
+          >
+            {playing ? (
+              <Pause size={17} color={palette.foreground} />
+            ) : (
+              <Play size={17} color={palette.foreground} />
+            )}
+          </Pressable>
+        )}
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`Otvoriť ${song.title} v Spotify`}
+          onPress={() => void Linking.openURL(song.spotifyUrl).catch(() => setFailed(true))}
+          style={{ padding: 12 }}
+        >
+          <ExternalLink size={17} color={palette.foreground} />
+        </Pressable>
+      </View>
+      {failed && (
+        <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+          Skladbu sa nepodarilo otvoriť.
+        </Text>
+      )}
+    </View>
+  );
+}
+
+export function ProfileCardDetails({
+  answer,
+  prompt,
+  compatibility,
+  favoriteSong,
+  voiceIntroUrl,
+  voiceIntroDuration,
+  voiceIntroLoading,
+  opener,
+}: {
+  answer?: string | null;
+  prompt?: string | null;
+  compatibility?: MatchCompatibility | null;
+  favoriteSong?: FavoriteSong | null;
+  voiceIntroUrl?: string | null;
+  voiceIntroDuration?: number | null;
+  voiceIntroLoading?: boolean;
+  opener?: ReactNode;
+}) {
+  const { palette } = useAppTheme();
+  const [expanded, setExpanded] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const pause = useRef<{ voice?: () => void; song?: () => void }>({});
+  const reflection = answer?.trim();
+  const excerpt = reflection && Array.from(reflection).slice(0, 112).join("");
+  const canExpand = Boolean(reflection && excerpt !== reflection);
+  const question = profilePromptQuestion(prompt);
+  const chips = compatibility
+    ? [
+        ...(compatibility.overlapPct === null
+          ? []
+          : [{ label: `Zhoda hodnôt ${compatibility.overlapPct} %`, shared: true }]),
+        ...compatibility.sharedPriorities.map((label) => ({
+          label: `Obaja: ${label}`,
+          shared: true,
+        })),
+        ...compatibility.candidateTopHighlights.map((label) => ({ label, shared: false })),
+        ...(compatibility.sameTrack
+          ? [{ label: "Rovnaká hymna", shared: true }]
+          : compatibility.sameArtist && compatibility.sharedArtistName
+            ? [{ label: `Obaja počúvate: ${compatibility.sharedArtistName}`, shared: true }]
+            : []),
+      ]
+    : [];
+  return (
+    <>
+      {(voiceIntroUrl || voiceIntroLoading) && (
+        <VoiceIntroPlayer
+          url={voiceIntroUrl}
+          duration={voiceIntroDuration}
+          loading={voiceIntroLoading}
+          beforePlay={() => pause.current.song?.()}
+          registerPause={(fn) => {
+            pause.current.voice = fn;
+          }}
+        />
+      )}
+      {reflection && (
+        <View style={{ backgroundColor: palette.muted, borderRadius: 16, padding: 14, gap: 6 }}>
+          {question && (
+            <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>{question}</Text>
+          )}
+          <Text style={{ color: palette.foreground, fontSize: 15, lineHeight: 22 }}>
+            „{expanded || !canExpand ? reflection : `${excerpt}…`}“
+          </Text>
+          {canExpand && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded }}
+              onPress={() => setExpanded(!expanded)}
+              style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
+            >
+              <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
+                {expanded ? "Zobraziť menej" : "Čítať ďalej"}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+      {opener}
+      {Boolean(opener && (chips.length || favoriteSong)) && (
+        <ProfileDisclosure
+          title="Viac o profile"
+          open={detailOpen}
+          onPress={() => {
+            if (detailOpen) {
+              pause.current.song?.();
+              delete pause.current.song;
+            }
+            setDetailOpen(!detailOpen);
+          }}
+        />
+      )}
+      {(!opener || detailOpen) && (
+        <>
+          {!!chips.length && (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {chips.map(({ label, shared }) => (
+                <Text
+                  key={label}
+                  style={{
+                    color: shared ? palette.accentInk : palette.foreground,
+                    backgroundColor: shared ? palette.resonanceGlow : palette.muted,
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    overflow: "hidden",
+                    fontSize: 12,
+                    fontWeight: "600",
+                  }}
+                >
+                  {label}
+                </Text>
+              ))}
+            </View>
+          )}
+          {favoriteSong && (
+            <ProfileSong
+              song={favoriteSong}
+              beforePlay={() => pause.current.voice?.()}
+              registerPause={(fn) => {
+                pause.current.song = fn;
+              }}
+            />
+          )}
+        </>
+      )}
+    </>
+  );
+}

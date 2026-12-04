@@ -1,0 +1,281 @@
+import { FlashList } from "@shopify/flash-list";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useFocusEffect, useRouter } from "expo-router";
+import { ChevronRight, MessageCircle } from "lucide-react-native";
+import React, { useCallback } from "react";
+import { ActivityIndicator, Pressable, RefreshControl, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AntidoteLogo } from "@/components/antidote-logo";
+import { ResonanceAvatar } from "@/components/resonance-avatar";
+import { useAuth } from "@/lib/auth-context";
+import {
+  fetchConversationInbox,
+  inboxMessageLabel,
+  type InboxConversation,
+} from "@/lib/conversation-inbox";
+import { fetchConversationPartners, type ConversationPartner } from "@/lib/conversations";
+import { useHaptic } from "@/lib/haptics";
+import { useAppTheme } from "@/lib/theme-context";
+
+function formatRelativeTime(ts?: number): string | null {
+  if (!ts || !Number.isFinite(ts)) return null;
+  const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  if (diffMin < 1) return "teraz";
+  if (diffMin < 60) return `pred ${diffMin} min`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `pred ${diffHours} h`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return "včera";
+  if (diffDays < 7) return `pred ${diffDays} dňami`;
+  return new Date(ts).toLocaleDateString("sk-SK", { day: "numeric", month: "numeric" });
+}
+
+export function MessagesScreen() {
+  const { palette } = useAppTheme();
+  const { user } = useAuth();
+  const router = useRouter();
+  const haptic = useHaptic();
+  const insets = useSafeAreaInsets();
+  const client = useQueryClient();
+
+  const inboxQuery = useQuery({
+    queryKey: ["inbox", user?.id],
+    enabled: Boolean(user?.id),
+    queryFn: () => fetchConversationInbox(user!.id),
+  });
+
+  const conversations = inboxQuery.data?.conversations ?? [];
+  const partnerIds = conversations.map((c) => c.matchId).sort();
+
+  const partnersQuery = useQuery({
+    queryKey: ["inbox-partners", user?.id, partnerIds],
+    enabled: partnerIds.length > 0,
+    queryFn: () => fetchConversationPartners(partnerIds),
+    placeholderData: keepPreviousData,
+  });
+  useFocusEffect(
+    useCallback(() => {
+      if (user?.id) void client.invalidateQueries({ queryKey: ["inbox", user.id] });
+    }, [client, user?.id]),
+  );
+
+  const refresh = () => {
+    void inboxQuery.refetch();
+    if (partnerIds.length) void partnersQuery.refetch();
+  };
+
+  const partnersById = new Map<string, ConversationPartner>(
+    (partnersQuery.data ?? []).map((p) => [p.id, p]),
+  );
+
+  const ordered: InboxConversation[] = [
+    ...conversations.filter((c) => c.hasVoiceDraft),
+    ...conversations.filter((c) => !c.hasVoiceDraft && c.questionStage === "your_turn"),
+    ...conversations.filter((c) => !c.hasVoiceDraft && c.questionStage !== "your_turn"),
+  ];
+
+  const loading = inboxQuery.isLoading || (partnerIds.length > 0 && partnersQuery.isLoading);
+  const failed = inboxQuery.isError || partnersQuery.isError;
+  const visibleConversations = ordered.filter((conversation) =>
+    partnersById.has(conversation.matchId),
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.background }}>
+      <View
+        style={{
+          paddingTop: insets.top + 12,
+          paddingBottom: 14,
+          paddingHorizontal: 18,
+          gap: 12,
+          borderBottomWidth: 1,
+          borderBottomColor: palette.border,
+        }}
+      >
+        <AntidoteLogo size={24} />
+        <View
+          style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+        >
+          <Text style={{ color: palette.foreground, fontSize: 28, fontWeight: "800" }}>Správy</Text>
+          <Pressable
+            onPress={() => {
+              haptic("tap");
+              router.navigate("/(tabs)");
+            }}
+            style={{
+              paddingHorizontal: 14,
+              paddingVertical: 8,
+              borderRadius: 999,
+              backgroundColor: conversations.length > 0 ? palette.surface : palette.accent,
+              borderWidth: conversations.length > 0 ? 1 : 0,
+              borderColor: palette.border,
+            }}
+          >
+            <Text
+              style={{
+                color: conversations.length > 0 ? palette.foreground : "#ffffff",
+                fontWeight: "700",
+                fontSize: 13,
+              }}
+            >
+              Nájsť spojenie
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {failed && (
+        <View style={{ paddingHorizontal: 18, paddingVertical: 8, gap: 6 }}>
+          <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+            Rozhovory sa nepodarilo načítať.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={refresh}
+            style={{ minHeight: 44, alignSelf: "flex-start", justifyContent: "center" }}
+          >
+            <Text style={{ color: palette.accentInk, fontWeight: "700" }}>Skúsiť znova</Text>
+          </Pressable>
+        </View>
+      )}
+      {!failed && loading && visibleConversations.length === 0 ? (
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+          <ActivityIndicator size="large" color={palette.accent} />
+        </View>
+      ) : failed && visibleConversations.length === 0 ? null : ordered.length === 0 ? (
+        <View
+          style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 28, gap: 10 }}
+        >
+          <MessageCircle size={30} color={palette.accent} />
+          <Text style={{ color: palette.foreground, fontSize: 18, fontWeight: "700" }}>
+            Zatiaľ žiadne správy
+          </Text>
+          <Text
+            style={{
+              color: palette.mutedForeground,
+              fontSize: 14,
+              textAlign: "center",
+              lineHeight: 20,
+            }}
+          >
+            Keď jeden z vás odpovie na spoločnú otázku, rozhovor sa objaví tu.
+          </Text>
+        </View>
+      ) : (
+        <FlashList
+          data={visibleConversations}
+          keyExtractor={(item) => item.id}
+          refreshControl={
+            <RefreshControl
+              refreshing={inboxQuery.isRefetching || partnersQuery.isRefetching}
+              onRefresh={refresh}
+              tintColor={palette.accent}
+            />
+          }
+          contentContainerStyle={{ padding: 14 }}
+          renderItem={({ item }) => {
+            const partner = partnersById.get(item.matchId);
+            if (!partner) return null;
+            const last = item.preview;
+            const timeLabel = formatRelativeTime(last?.ts ?? item.createdAt);
+            const stageLabel = item.questionStage
+              ? {
+                  your_turn: "Čaká na tvoju odpoveď",
+                  waiting: "Tvoja odpoveď je uložená · čakáš na odpoveď",
+                  ready: "Obaja ste odpovedali · chat je otvorený",
+                }[item.questionStage]
+              : "Spoločná otázka";
+
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={item.unread ? partner.name + ", neprečítané" : undefined}
+                onPress={() => {
+                  haptic("tap");
+                  router.push(`/thread/${item.id}`);
+                }}
+                style={({ pressed }) => ({
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  padding: 14,
+                  marginBottom: 10,
+                  borderRadius: 20,
+                  borderCurve: "continuous",
+                  backgroundColor: palette.surface,
+                  borderWidth: 1,
+                  borderColor: item.unread ? palette.accent : palette.border,
+                  opacity: pressed ? 0.9 : 1,
+                })}
+              >
+                <ResonanceAvatar
+                  name={partner.name}
+                  seed={partner.id}
+                  unread={Boolean(item.unread)}
+                />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                    }}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        flex: 1,
+                        color: palette.foreground,
+                        fontSize: 16,
+                        fontWeight: item.unread ? "800" : "600",
+                      }}
+                    >
+                      {partner.name}
+                    </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      {timeLabel && (
+                        <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                          {timeLabel}
+                        </Text>
+                      )}
+                      {item.unread && (
+                        <View
+                          style={{
+                            width: 9,
+                            height: 9,
+                            borderRadius: 999,
+                            backgroundColor: palette.accent,
+                          }}
+                        />
+                      )}
+                    </View>
+                  </View>
+
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color:
+                        item.hasVoiceDraft || item.questionStage === "your_turn"
+                          ? palette.accentInk
+                          : palette.mutedForeground,
+                      fontSize: 13,
+                      fontWeight: item.hasVoiceDraft ? "600" : "400",
+                    }}
+                  >
+                    {item.hasVoiceDraft
+                      ? "Pokračovať v nahrávke"
+                      : last
+                        ? inboxMessageLabel(last)
+                        : stageLabel}
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={palette.mutedForeground} />
+              </Pressable>
+            );
+          }}
+        />
+      )}
+    </View>
+  );
+}

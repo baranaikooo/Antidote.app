@@ -1,0 +1,18 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.antidote.notificationpreviews'
+version = '1.0.0'
+
+android {
+  namespace "com.antidote.notificationpreviews"
+}
+
+dependencies {
+  implementation project(':expo-notifications')
+  implementation 'androidx.core:core:1.17.0'
+  implementation 'androidx.lifecycle:lifecycle-process:2.9.3'
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+}
