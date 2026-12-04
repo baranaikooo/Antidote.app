@@ -11,15 +11,18 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import expo.modules.notifications.service.ExpoFirebaseMessagingService
+import expo.modules.notifications.service.delegates.FirebaseMessagingDelegate
 import java.util.UUID
 
-class AntidoteMessagingService : ExpoFirebaseMessagingService() {
+class AntidoteMessagingService : FirebaseMessagingService() {
+  private val firebaseMessagingDelegate by lazy { FirebaseMessagingDelegate(this) }
+
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
     val kind = remoteMessage.data["antidote_kind"]
     if (kind != "message" && kind != "voice_reply") {
-      super.onMessageReceived(remoteMessage)
+      firebaseMessagingDelegate.onMessageReceived(remoteMessage)
       return
     }
 
@@ -50,6 +53,14 @@ class AntidoteMessagingService : ExpoFirebaseMessagingService() {
       val id = remoteMessage.data["notification_id"] ?: remoteMessage.messageId ?: UUID.randomUUID().toString()
       manager.notify(id, 0, privateVersion)
     }
+  }
+
+  override fun onNewToken(token: String) {
+    firebaseMessagingDelegate.onNewToken(token)
+  }
+
+  override fun onDeletedMessages() {
+    firebaseMessagingDelegate.onDeletedMessages()
   }
 
   private fun notification(channelId: String, open: PendingIntent) =
