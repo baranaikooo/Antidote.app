@@ -172,7 +172,7 @@ export function MessagesScreen() {
               tintColor={palette.accent}
             />
           }
-          contentContainerStyle={{ padding: 14 }}
+          contentContainerStyle={{ padding: 14, paddingBottom: 96 + insets.bottom }}
           renderItem={({ item }) => {
             const partner = partnersById.get(item.matchId);
             if (!partner) return null;

@@ -33,8 +33,12 @@ export function GlassDock({
     <View
       accessibilityRole="tablist"
       accessibilityLabel="Hlavná navigácia"
+      pointerEvents="box-none"
       style={{
-        backgroundColor: palette.background,
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 0,
         paddingLeft: Math.max(insets.left, 20),
         paddingRight: Math.max(insets.right, 20),
         paddingBottom: Math.max(12, insets.bottom + 6),

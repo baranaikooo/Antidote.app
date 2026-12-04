@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AUTO_CHECK_COOLDOWN_MS,
+  canCheckForOtaUpdates,
   didJustApplyOtaUpdate,
   formatInstalledUpdateDetail,
   resolveUpdateNoticeKind,
@@ -8,6 +9,16 @@ import {
 } from "./app-updates-logic";
 
 describe("app-updates-logic", () => {
+  it("only checks EAS updates when the release build has a channel", () => {
+    const release = { isDev: false, platform: "android", updatesEnabled: true };
+    expect(canCheckForOtaUpdates({ ...release, channel: null })).toBe(false);
+    expect(canCheckForOtaUpdates({ ...release, channel: "preview" })).toBe(true);
+    expect(canCheckForOtaUpdates({ ...release, channel: "preview", isDev: true })).toBe(false);
+    expect(canCheckForOtaUpdates({ ...release, channel: "preview", updatesEnabled: false })).toBe(
+      false,
+    );
+  });
+
   it("throttles automatic OTA update checks to the cooldown window", () => {
     expect(shouldRunAutoUpdateCheck(1_000, null)).toBe(true);
     expect(shouldRunAutoUpdateCheck(1_000 + AUTO_CHECK_COOLDOWN_MS - 1, 1_000)).toBe(false);

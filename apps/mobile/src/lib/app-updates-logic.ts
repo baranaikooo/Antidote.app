@@ -3,6 +3,20 @@ export const AUTO_CHECK_COOLDOWN_MS = 30 * 60 * 1000;
 
 export type UpdateNoticeKind = "available" | "installed" | null;
 
+export function canCheckForOtaUpdates({
+  isDev,
+  platform,
+  updatesEnabled,
+  channel,
+}: {
+  isDev: boolean;
+  platform: string;
+  updatesEnabled: boolean;
+  channel: string | null;
+}): boolean {
+  return !isDev && platform !== "web" && updatesEnabled && Boolean(channel);
+}
+
 export function shouldRunAutoUpdateCheck(now: number, lastCheckedAt: number | null): boolean {
   if (lastCheckedAt === null) return true;
   return now - lastCheckedAt >= AUTO_CHECK_COOLDOWN_MS;
