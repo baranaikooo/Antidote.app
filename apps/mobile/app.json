@@ -110,7 +110,7 @@
     },
     "owner": "itsejbees-team",
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "updates": {
       "url": "https://u.expo.dev/a8015b56-7d7f-493b-99ca-31803a0fc632"

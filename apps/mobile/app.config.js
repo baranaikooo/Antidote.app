@@ -19,6 +19,17 @@ module.exports = ({ config }) => {
     name: config.name ?? "Antidote",
     slug: config.slug ?? "antidote",
     version: versionName,
+    updates: {
+      ...config.updates,
+      ...(process.env.ANTIDOTE_UPDATE_CHANNEL
+        ? {
+            requestHeaders: {
+              ...config.updates?.requestHeaders,
+              "expo-channel-name": process.env.ANTIDOTE_UPDATE_CHANNEL,
+            },
+          }
+        : {}),
+    },
     android: {
       ...config.android,
       ...(versionCode ? { versionCode } : {}),

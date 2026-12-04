@@ -3,6 +3,11 @@ name: Publish Android APK
 on:
   push:
     branches: [main]
+    paths:
+      - "apps/mobile/package.json"
+      - "apps/mobile/app.config.js"
+      - "apps/mobile/app.json"
+      - "apps/mobile/plugins/**"
   workflow_dispatch:
 
 permissions:
@@ -140,6 +145,7 @@ jobs:
           EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
           ANTIDOTE_VERSION_CODE: ${{ steps.version.outputs.code }}
           ANTIDOTE_VERSION_NAME: ${{ steps.version.outputs.name }}
+          ANTIDOTE_UPDATE_CHANNEL: production
           EAS_BUILD_PROFILE: preview
           CMAKE_BUILD_PARALLEL_LEVEL: 2
           SENTRY_DISABLE_AUTO_UPLOAD: "true"
