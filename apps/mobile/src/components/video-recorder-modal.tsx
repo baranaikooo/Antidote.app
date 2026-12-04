@@ -6,10 +6,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHaptic } from "@/lib/haptics";
+import { SNIPPET_MAX_BYTES, SNIPPET_SECONDS, SNIPPET_SIZE_MESSAGE } from "@/lib/snippet-video-limits";
 import { useAppTheme } from "@/lib/theme-context";
-
-const MAX_SNIPPET_BYTES = 5 * 1024 * 1024;
-const SNIPPET_BITRATE = 8_000_000;
 
 type Props = {
   slotIndex: number | null;
@@ -33,7 +31,7 @@ export function VideoRecorderModal({
 
   const [facing, setFacing] = useState<"front" | "back">("front");
   const [phase, setPhase] = useState<"preview" | "recording" | "review" | "saving">("preview");
-  const [secondsLeft, setSecondsLeft] = useState(3);
+  const [secondsLeft, setSecondsLeft] = useState(SNIPPET_SECONDS);
   const [recordedUri, setRecordedUri] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -47,13 +45,13 @@ export function VideoRecorderModal({
       setPhase("preview");
       setRecordedUri(null);
       setErrorMsg(null);
-      setSecondsLeft(3);
+      setSecondsLeft(SNIPPET_SECONDS);
     }
   }, [slotIndex]);
 
   useEffect(() => {
     if (phase !== "recording") return;
-    setSecondsLeft(3);
+    setSecondsLeft(SNIPPET_SECONDS);
     const interval = setInterval(() => {
       setSecondsLeft((prev) => Math.max(1, prev - 1));
     }, 1000);
@@ -80,15 +78,15 @@ export function VideoRecorderModal({
     setPhase("recording");
     try {
       const result = await cameraRef.current.recordAsync({
-        maxDuration: 3,
+        maxDuration: SNIPPET_SECONDS,
         ...(Platform.OS === "ios" && { codec: "avc1" as const }),
       });
       if (result?.uri) {
         const recording = new File(result.uri);
-        if (recording.size > MAX_SNIPPET_BYTES) {
+        if (recording.size > SNIPPET_MAX_BYTES) {
           recording.delete();
           setPhase("preview");
-          setErrorMsg("Video je príliš veľké. Limit je 5 MB.");
+          setErrorMsg(SNIPPET_SIZE_MESSAGE);
           return;
         }
         setRecordedUri(result.uri);
@@ -248,8 +246,7 @@ export function VideoRecorderModal({
                   mode="video"
                   facing={facing}
                   mirror={facing === "front"}
-                  videoQuality="720p"
-                  videoBitrate={SNIPPET_BITRATE}
+                  videoQuality="1080p"
                 />
               )}
 

@@ -24,6 +24,7 @@ type Props = {
 };
 
 const recorderOptions = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
+const playbackMode = { allowsRecording: false, playsInSilentMode: true };
 
 function peakLevels(levels: number[]) {
   if (levels.length === 0) return undefined;
@@ -54,6 +55,8 @@ export function VoiceRecorderBox({
   const recorder = useAudioRecorder(recorderOptions);
   const state = useAudioRecorderState(recorder, 120);
   const lock = useRef(false);
+  const mounted = useRef(false);
+  const recordingMode = useRef(false);
   const levels = useRef<number[]>([]);
   const [recordingSetup, setRecordingSetup] = useState(false);
   const [uri, setUri] = useState(initialUri);
@@ -63,6 +66,16 @@ export function VoiceRecorderBox({
   const elapsed = Math.min(maxSeconds, Math.floor(state.durationMillis / 1000));
   const liveLevel = Number.isFinite(state.metering) ? Math.pow(10, (state.metering ?? 0) / 40) : 0;
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (recordingMode.current) {
+        void setAudioModeAsync(playbackMode).catch(() => {});
+      }
+    };
+  }, []);
+
   async function startRecording() {
     if (lock.current) return;
     lock.current = true;
@@ -70,6 +83,7 @@ export function VoiceRecorderBox({
     setErrorMsg(null);
     try {
       const permission = await AudioModule.requestRecordingPermissionsAsync();
+      if (!mounted.current) return;
       if (!permission.granted) {
         haptic("warning");
         setErrorMsg("Na nahranie hlasovky povoľ prístup k mikrofónu.");
@@ -77,15 +91,21 @@ export function VoiceRecorderBox({
       }
       haptic("medium");
       levels.current = [];
+      recordingMode.current = true;
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      if (!mounted.current) {
+        await setAudioModeAsync(playbackMode).catch(() => {});
+        return;
+      }
       await recorder.prepareToRecordAsync();
-      recorder.record();
+      if (mounted.current) recorder.record();
     } catch {
       setErrorMsg("Nahrávanie sa nepodarilo spustiť. Skús to znova.");
-      void setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      await setAudioModeAsync(playbackMode).catch(() => {});
+      recordingMode.current = false;
     } finally {
       lock.current = false;
-      setRecordingSetup(false);
+      if (mounted.current) setRecordingSetup(false);
     }
   }
 
@@ -99,7 +119,7 @@ export function VoiceRecorderBox({
         Math.min(maxSeconds, Math.round(recorder.getStatus().durationMillis / 1000)),
       );
       await recorder.stop();
-      if (keep && recorder.uri) {
+      if (mounted.current && keep && recorder.uri) {
         setUri(recorder.uri);
         setDuration(length);
         setPeaks(peakLevels(levels.current));
@@ -112,9 +132,10 @@ export function VoiceRecorderBox({
     } catch {
       setErrorMsg("Nahrávanie sa prerušilo. Skús to znova.");
     } finally {
-      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      await setAudioModeAsync(playbackMode).catch(() => {});
+      recordingMode.current = false;
       lock.current = false;
-      setRecordingSetup(false);
+      if (mounted.current) setRecordingSetup(false);
     }
   }
 

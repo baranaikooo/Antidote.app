@@ -61,6 +61,10 @@ Deno.serve(async (req) => {
     if (!body || typeof body !== "object") {
       return json({ error: "Invalid payload" }, 400);
     }
+    // Older clients send this placeholder while saving an unfinished profile.
+    if (body.top_priority === "") {
+      return json({ status: "skipped" });
+    }
 
     const attachmentStyle =
       typeof body.attachment_style === "string" && VALID_STYLES.has(body.attachment_style)

@@ -94,7 +94,7 @@ function ensureDir(dir: Directory) {
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
 }
 
-const SNIPPET_EXTENSIONS = ["mp4", "mov", "m4v", "webm", "3gp"];
+const SNIPPET_EXTENSIONS = ["mp4", "mov", "m4v", "webm", "3gp", "mkv"];
 
 function snippetAccountDirectory(userId: string) {
   return new Directory(snippetsDir, userId.replace(/[^A-Za-z0-9._-]/g, "_"));
