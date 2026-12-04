@@ -9,6 +9,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { OfflineBanner } from "@/components/offline-banner";
 import { ForegroundMessageAlert } from "@/components/foreground-message-alert";
+import { UpdateNotice } from "@/components/update-notice";
+import { AppUpdatesProvider } from "@/lib/app-updates";
 import { StartupPermissions } from "@/lib/startup-permissions";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { initMobileSentry } from "@/lib/sentry";
@@ -68,6 +70,7 @@ function RootNavigator() {
         <Stack.Screen name="legal/[doc]" options={{ presentation: "modal" }} />
       </Stack>
       <OfflineBanner />
+      <UpdateNotice />
       {user && <ForegroundMessageAlert key={user.id} userId={user.id} />}
     </>
   );
@@ -80,9 +83,11 @@ function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <AppThemeProvider>
             <AuthProvider>
-              <StartupPermissions>
-                <RootNavigator />
-              </StartupPermissions>
+              <AppUpdatesProvider>
+                <StartupPermissions>
+                  <RootNavigator />
+                </StartupPermissions>
+              </AppUpdatesProvider>
             </AuthProvider>
           </AppThemeProvider>
         </QueryClientProvider>

@@ -7,6 +7,7 @@ import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ThemeMode, UserProfile } from "@antidote/shared";
 import { MessageNotificationSettings } from "@/components/message-notification-settings";
+import { AppUpdateSettings } from "@/components/update-notice";
 import { useAuth } from "@/lib/auth-context";
 import { useHaptic } from "@/lib/haptics";
 import { messageAlertsStorageKey } from "@antidote/shared/message-notifications";
@@ -359,6 +360,10 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
         <Text style={{ color: palette.mutedForeground }}>
           Upozornenia na neaktivitu a koniec hlasového chatu sú zapnuté.
         </Text>
+      </SettingsPanel>
+
+      <SettingsPanel title="Aktualizácie aplikácie">
+        <AppUpdateSettings />
       </SettingsPanel>
 
       <SettingsPanel title="Informácie">
