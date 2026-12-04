@@ -8,19 +8,29 @@ import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
 export function UpdateNotice() {
-  const { noticeKind, readyToReload, busy, applyUpdate, dismissNotice } = useAppUpdates();
+  const {
+    noticeKind,
+    readyToReload,
+    busy,
+    applyUpdate,
+    dismissNotice,
+    androidRelease,
+    showAndroidNotice,
+    downloadAndroidUpdate,
+    androidDownloadMessage,
+  } = useAppUpdates();
   const { palette } = useAppTheme();
-  const { bottom } = useSafeAreaInsets();
+  const { top } = useSafeAreaInsets();
   const haptic = useHaptic();
 
-  if (!noticeKind) return null;
+  if (!showAndroidNotice && !noticeKind) return null;
 
   return (
     <View
       style={{
         position: "absolute",
         zIndex: 45,
-        bottom: Math.max(bottom + 84, 96),
+        top: top + 12,
         left: 14,
         right: 14,
         maxWidth: 450,
@@ -49,24 +59,28 @@ export function UpdateNotice() {
           paddingVertical: 6,
         }}
       >
-        {noticeKind === "available"
-          ? "K dispozícii je nová verzia."
-          : "Aplikácia bola aktualizovaná."}
+        {showAndroidNotice
+          ? androidDownloadMessage || `Dostupná je verzia ${androidRelease?.name}.`
+          : noticeKind === "available"
+            ? "K dispozícii je nová verzia."
+            : "Aplikácia bola aktualizovaná."}
       </Text>
-      {noticeKind === "available" && readyToReload && (
+      {(showAndroidNotice || (noticeKind === "available" && readyToReload)) && (
         <Pressable
           accessibilityRole="button"
           disabled={busy}
           onPress={() => {
             haptic("medium");
-            void applyUpdate();
+            void (showAndroidNotice ? downloadAndroidUpdate() : applyUpdate());
           }}
           style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center" }}
         >
           {busy ? (
             <ActivityIndicator size="small" color={palette.accentInk} />
           ) : (
-            <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>Obnoviť</Text>
+            <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
+              {showAndroidNotice ? "Stiahnuť" : "Obnoviť"}
+            </Text>
           )}
         </Pressable>
       )}
@@ -87,8 +101,16 @@ export function UpdateNotice() {
 }
 
 export function AppUpdateSettings() {
-  const { installedDetail, readyToReload, busy, statusMessage, checkNow, applyUpdate } =
-    useAppUpdates();
+  const {
+    installedDetail,
+    readyToReload,
+    busy,
+    statusMessage,
+    checkNow,
+    applyUpdate,
+    androidRelease,
+    downloadAndroidUpdate,
+  } = useAppUpdates();
   const { palette } = useAppTheme();
   const haptic = useHaptic();
 
@@ -114,7 +136,11 @@ export function AppUpdateSettings() {
         disabled={busy}
         onPress={() => {
           haptic("tap");
-          void (readyToReload ? applyUpdate() : checkNow());
+          void (androidRelease
+            ? downloadAndroidUpdate()
+            : readyToReload
+              ? applyUpdate()
+              : checkNow());
         }}
         style={{
           minHeight: 48,
@@ -124,28 +150,32 @@ export function AppUpdateSettings() {
           alignItems: "center",
           justifyContent: "center",
           gap: 8,
-          backgroundColor: readyToReload ? palette.accent : palette.muted,
+          backgroundColor: androidRelease || readyToReload ? palette.accent : palette.muted,
           opacity: busy ? 0.7 : 1,
         }}
       >
         {busy ? (
           <ActivityIndicator
             size="small"
-            color={readyToReload ? palette.accentForeground : palette.foreground}
+            color={androidRelease || readyToReload ? palette.accentForeground : palette.foreground}
           />
         ) : (
           <RefreshCw
             size={16}
-            color={readyToReload ? palette.accentForeground : palette.foreground}
+            color={androidRelease || readyToReload ? palette.accentForeground : palette.foreground}
           />
         )}
         <Text
           style={{
-            color: readyToReload ? palette.accentForeground : palette.foreground,
+            color: androidRelease || readyToReload ? palette.accentForeground : palette.foreground,
             fontWeight: "700",
           }}
         >
-          {readyToReload ? "Obnoviť na novú verziu" : "Skontrolovať aktualizácie"}
+          {androidRelease
+            ? "Stiahnuť aktualizáciu"
+            : readyToReload
+              ? "Obnoviť na novú verziu"
+              : "Skontrolovať aktualizácie"}
         </Text>
       </Pressable>
 

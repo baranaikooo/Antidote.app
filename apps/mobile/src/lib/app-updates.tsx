@@ -1,4 +1,6 @@
 import Constants from "expo-constants";
+import * as Application from "expo-application";
+import * as Linking from "expo-linking";
 import * as Updates from "expo-updates";
 import React, {
   createContext,
@@ -11,6 +13,12 @@ import React, {
 } from "react";
 import { AppState, Platform } from "react-native";
 import {
+  androidReleaseDownloadUrl,
+  fetchAndroidRelease,
+  type AndroidRelease,
+} from "./android-release";
+import {
+  AUTO_CHECK_COOLDOWN_MS,
   SEEN_UPDATE_ID_KEY,
   didJustApplyOtaUpdate,
   formatInstalledUpdateDetail,
@@ -28,8 +36,12 @@ type AppUpdatesContextValue = {
   readyToReload: boolean;
   noticeKind: UpdateNoticeKind;
   statusMessage: string;
+  androidDownloadMessage: string;
+  androidRelease: AndroidRelease | null;
+  showAndroidNotice: boolean;
   checkNow: () => Promise<void>;
   applyUpdate: () => Promise<void>;
+  downloadAndroidUpdate: () => Promise<void>;
   dismissNotice: () => void;
 };
 
@@ -40,16 +52,59 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
   const { currentlyRunning, downloadedUpdate, isChecking, isDownloading, isUpdatePending } =
     Updates.useUpdates();
 
-  const installedVersion = Constants.expoConfig?.version ?? "1.0.0";
+  const installedVersion =
+    Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? "1.0.0";
   const pendingUpdateId = downloadedUpdate?.updateId ?? "__pending__";
 
   const [manualBusy, setManualBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
+  const [androidDownloadMessage, setAndroidDownloadMessage] = useState("");
   const [dismissedPendingId, setDismissedPendingId] = useState<string | null>(null);
   const [installedJustNow, setInstalledJustNow] = useState(false);
+  const [androidRelease, setAndroidRelease] = useState<AndroidRelease | null>(null);
+  const [dismissedAndroidCode, setDismissedAndroidCode] = useState<number | null>(null);
 
   const autoCheckRunning = useRef(false);
   const lastAutoCheckAt = useRef<number | null>(null);
+  const androidCheckRunning = useRef(false);
+  const lastAndroidCheckAt = useRef<number | null>(null);
+
+  useEffect(() => {
+    setAndroidDownloadMessage("");
+  }, [androidRelease?.code]);
+
+  const checkAndroidRelease = useCallback(async () => {
+    const release = await fetchAndroidRelease(Application.nativeBuildVersion);
+    setAndroidRelease(release);
+    return release;
+  }, []);
+
+  const runAndroidAutoCheck = useCallback(async () => {
+    if (__DEV__ || Platform.OS !== "android" || androidCheckRunning.current) return;
+    const now = Date.now();
+    if (!shouldRunAutoUpdateCheck(now, lastAndroidCheckAt.current)) return;
+    androidCheckRunning.current = true;
+    lastAndroidCheckAt.current = now;
+    try {
+      await checkAndroidRelease();
+    } catch (error) {
+      console.warn("Android update check failed", error);
+    } finally {
+      androidCheckRunning.current = false;
+    }
+  }, [checkAndroidRelease]);
+
+  useEffect(() => {
+    void runAndroidAutoCheck();
+    const interval = setInterval(() => void runAndroidAutoCheck(), AUTO_CHECK_COOLDOWN_MS);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void runAndroidAutoCheck();
+    });
+    return () => {
+      clearInterval(interval);
+      sub.remove();
+    };
+  }, [runAndroidAutoCheck]);
 
   useEffect(() => {
     const activeUpdateId = currentlyRunning.updateId;
@@ -100,14 +155,25 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
 
   const checkNow = useCallback(async () => {
     if (manualBusy || isChecking || isDownloading) return;
-    if (!otaEnabled) {
-      setStatusMessage("Aktualizácie OTA sú dostupné vo vydanom zostavení aplikácie.");
-      return;
-    }
-
     setManualBusy(true);
     setStatusMessage("Kontrolujem aktualizácie…");
     try {
+      if (Platform.OS === "android" && !__DEV__) {
+        const release = await checkAndroidRelease();
+        lastAndroidCheckAt.current = Date.now();
+        if (release) {
+          setDismissedAndroidCode(null);
+          setStatusMessage(`K dispozícii je verzia ${release.name}.`);
+          return;
+        }
+        if (!otaEnabled) {
+          setStatusMessage("Máš najnovšiu verziu aplikácie.");
+          return;
+        }
+      } else if (!otaEnabled) {
+        setStatusMessage("Aktualizácie OTA sú dostupné vo vydanom zostavení aplikácie.");
+        return;
+      }
       lastAutoCheckAt.current = Date.now();
       const result = await Updates.checkForUpdateAsync();
       if (result.isAvailable) {
@@ -123,7 +189,22 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
     } finally {
       setManualBusy(false);
     }
-  }, [isChecking, isDownloading, manualBusy, otaEnabled]);
+  }, [checkAndroidRelease, isChecking, isDownloading, manualBusy, otaEnabled]);
+
+  const downloadAndroidUpdate = useCallback(async () => {
+    if (!androidRelease) return;
+    try {
+      await Linking.openURL(androidReleaseDownloadUrl(androidRelease));
+      const message = "Po stiahnutí otvor APK a potvrď aktualizáciu v Androide.";
+      setAndroidDownloadMessage(message);
+      setStatusMessage(message);
+    } catch (error) {
+      console.warn("Opening Android update failed", error);
+      const message = "Stiahnutie sa nepodarilo otvoriť. Skús to znova.";
+      setAndroidDownloadMessage(message);
+      setStatusMessage(message);
+    }
+  }, [androidRelease]);
 
   const applyUpdate = useCallback(async () => {
     if (!otaEnabled) return;
@@ -145,11 +226,15 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
   });
 
   const dismissNotice = useCallback(() => {
+    if (androidRelease && androidRelease.code !== dismissedAndroidCode) {
+      setDismissedAndroidCode(androidRelease.code);
+      return;
+    }
     if (isUpdatePending) {
       setDismissedPendingId(pendingUpdateId);
     }
     setInstalledJustNow(false);
-  }, [isUpdatePending, pendingUpdateId]);
+  }, [androidRelease, dismissedAndroidCode, isUpdatePending, pendingUpdateId]);
 
   const installedDetail = useMemo(
     () =>
@@ -176,14 +261,22 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
       readyToReload: isUpdatePending,
       noticeKind,
       statusMessage,
+      androidDownloadMessage,
+      androidRelease,
+      showAndroidNotice: Boolean(androidRelease && androidRelease.code !== dismissedAndroidCode),
       checkNow,
       applyUpdate,
+      downloadAndroidUpdate,
       dismissNotice,
     }),
     [
       applyUpdate,
+      androidDownloadMessage,
+      androidRelease,
       checkNow,
+      dismissedAndroidCode,
       dismissNotice,
+      downloadAndroidUpdate,
       installedDetail,
       installedVersion,
       isChecking,
