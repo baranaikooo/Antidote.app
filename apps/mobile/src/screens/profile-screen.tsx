@@ -1,5 +1,3 @@
-import { File } from "expo-file-system";
-import * as ImagePicker from "expo-image-picker";
 import { useNetworkState } from "expo-network";
 import { useRouter } from "expo-router";
 import {
@@ -23,7 +21,6 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -64,12 +61,13 @@ import { VoiceIntroDrawer } from "@/components/voice-intro-drawer";
 import { useAuth, type AuthUserProfile } from "@/lib/auth-context";
 import { saveFavoriteSong, searchFavoriteSongs } from "@/lib/favorite-song";
 import { useHaptic } from "@/lib/haptics";
+import { pickSnippetVideo } from "@/lib/snippet-video";
 import {
+  deleteSnippetVideo,
   removeProfileVoiceIntro,
   saveProfileCustomization,
   saveProfileVoiceIntroFile,
-  supabase,
-  uploadSnippetVideoFile,
+  saveSnippetVideo,
 } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
@@ -89,8 +87,6 @@ const SAVE_MESSAGES: Record<SaveStatus, string> = {
   success: "Zmeny sú uložené.",
   error: "Zmeny sa nepodarilo uložiť.",
 };
-const GALLERY_VIDEO_LIMIT = 30 * 1024 * 1024;
-const MAX_MOMENT_MS = 3200;
 
 export function ProfileScreen() {
   const { user, profile } = useAuth();
@@ -271,16 +267,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   }
 
   async function saveClip(slot: number, uri: string) {
-    const uploaded = await uploadSnippetVideoFile(ownerId, slot + 1, uri);
-    const { url } = uploaded;
-    if (!url) throw new Error(uploaded.error ?? "Video sa nepodarilo pridať do profilu.");
-    const { error } = await supabase
-      .from("media_snippets")
-      .upsert(
-        { user_id: ownerId, slot_index: slot + 1, video_url: url },
-        { onConflict: "user_id,slot_index" },
-      );
-    if (error) throw error;
+    const url = await saveSnippetVideo(ownerId, slot + 1, uri);
     updateOwnProfile((current) => {
       const nextVideos = [...(current.videoUrls ?? ["", "", "", ""])];
       nextVideos[slot] = url;
@@ -293,24 +280,9 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
     setMediaError("");
     setMediaBusy(true);
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["videos"],
-        videoExportPreset: ImagePicker.VideoExportPreset.H264_640x480,
-        shouldDownloadFromNetwork: true,
-      });
-      if (result.canceled) return;
-      const asset = result.assets[0];
-      if (!asset?.duration || asset.duration > MAX_MOMENT_MS) {
-        throw new Error("Vyber video s dĺžkou najviac 3 sekundy.");
-      }
-      if (
-        (asset.fileSize ??
-          (Platform.OS === "web" ? asset.file?.size : new File(asset.uri).size) ??
-          0) > GALLERY_VIDEO_LIMIT
-      ) {
-        throw new Error("Súbor je príliš veľký. Maximálny limit je 30 MB.");
-      }
-      await saveClip(slot, asset.uri);
+      const uri = await pickSnippetVideo();
+      if (!uri) return;
+      await saveClip(slot, uri);
       haptic("success");
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "Nahrávanie zlyhalo.");
@@ -331,12 +303,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
           setMediaBusy(true);
           void (async () => {
             try {
-              const { error } = await supabase
-                .from("media_snippets")
-                .delete()
-                .eq("user_id", ownerId)
-                .eq("slot_index", slot + 1);
-              if (error) throw error;
+              await deleteSnippetVideo(ownerId, slot + 1);
               updateOwnProfile((current) => {
                 const nextVideos = [...(current.videoUrls ?? ["", "", "", ""])];
                 nextVideos[slot] = "";

@@ -15,6 +15,7 @@ import {
   featuredProfileAnswer,
 } from "@antidote/shared";
 import { secureAuthStorage } from "./storage";
+import { SNIPPET_MAX_BYTES, SNIPPET_SIZE_MESSAGE } from "./snippet-video-limits";
 import { createUuid } from "./uuid";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -156,6 +157,7 @@ function inferMimeFromUri(uri: string, fallback: string): { contentType: string;
   if (lower.endsWith(".mp4")) return { contentType: "video/mp4", ext: "mp4" };
   if (lower.endsWith(".mov")) return { contentType: "video/quicktime", ext: "mov" };
   if (lower.endsWith(".webm")) return { contentType: "video/webm", ext: "webm" };
+  if (lower.endsWith(".mkv")) return { contentType: "video/x-matroska", ext: "mkv" };
   if (lower.endsWith(".m4a")) return { contentType: "audio/mp4", ext: "m4a" };
   if (lower.endsWith(".aac")) return { contentType: "audio/aac", ext: "aac" };
   if (lower.endsWith(".wav")) return { contentType: "audio/wav", ext: "wav" };
@@ -164,30 +166,80 @@ function inferMimeFromUri(uri: string, fallback: string): { contentType: string;
   return { contentType: fallback, ext };
 }
 
-export async function uploadSnippetVideoFile(
-  userId: string,
-  slotIndex: number,
-  fileUri: string,
-): Promise<{ url: string | null; error: string | null }> {
-  const bytes = await readFileBytes(fileUri);
-  const { contentType, ext } = inferMimeFromUri(fileUri, "video/mp4");
-  const fileName = `${userId}/snippet_${slotIndex}_${Date.now()}.${ext}`;
+const snippetBucket = "media-snippets";
 
-  const { data, error } = await supabase.storage.from("media-snippets").upload(fileName, bytes, {
-    contentType,
-    upsert: true,
-  });
-
-  if (error) return { url: null, error: error.message };
-
-  const { data: signedData, error: signError } = await supabase.storage
-    .from("media-snippets")
-    .createSignedUrl(data.path, 60 * 60 * 24 * 7);
-
-  if (signError || !signedData?.signedUrl) {
-    return { url: null, error: signError?.message ?? "Failed to generate signed URL" };
+async function removeUnusedSnippet(userId: string, url: string) {
+  const { path } = extractStoragePath(snippetBucket, url);
+  if (!path?.startsWith(`${userId}/`) || path.startsWith(`${userId}/liveness_`)) return;
+  try {
+    const { data, error } = await supabase
+      .from("media_snippets")
+      .select("video_url")
+      .eq("user_id", userId);
+    if (error) throw error;
+    if (data.some((row) => extractStoragePath(snippetBucket, row.video_url).path === path)) return;
+    const { error: storageError } = await supabase.storage.from(snippetBucket).remove([path]);
+    if (storageError) throw storageError;
+  } catch (error) {
+    console.warn("Nepodarilo sa vyčistiť úložisko videí.", error);
   }
-  return { url: signedData.signedUrl, error: null };
+}
+
+export async function saveSnippetVideo(userId: string, slotIndex: number, uri: string) {
+  const { data: previous, error: readError } = await supabase
+    .from("media_snippets")
+    .select("video_url")
+    .eq("user_id", userId)
+    .eq("slot_index", slotIndex)
+    .maybeSingle();
+  if (readError) throw new Error(readError.message);
+
+  const file = new File(uri);
+  if (file.size > SNIPPET_MAX_BYTES) throw new Error(SNIPPET_SIZE_MESSAGE);
+  const bytes = await file.bytes();
+  if (bytes.byteLength > SNIPPET_MAX_BYTES) throw new Error(SNIPPET_SIZE_MESSAGE);
+  const { contentType, ext } = inferMimeFromUri(uri, "video/mp4");
+  const path = `${userId}/snippet_${slotIndex}_${createUuid()}.${ext}`;
+  const bucket = supabase.storage.from(snippetBucket);
+
+  try {
+    const { error: uploadError } = await bucket.upload(path, bytes, { contentType });
+    if (uploadError) throw new Error(uploadError.message);
+    const { data: signed, error: signError } = await bucket.createSignedUrl(path, 60 * 60 * 24 * 7);
+    if (signError) throw new Error(signError.message);
+    const url = signed.signedUrl;
+    const { data, error } = previous
+      ? await supabase
+          .from("media_snippets")
+          .update({ video_url: path })
+          .eq("user_id", userId)
+          .eq("slot_index", slotIndex)
+          .eq("video_url", previous.video_url)
+          .select("slot_index")
+      : await supabase
+          .from("media_snippets")
+          .insert({ user_id: userId, slot_index: slotIndex, video_url: path })
+          .select("slot_index");
+    if (error) throw new Error(error.message);
+    if (!data.length) throw new Error("Video sa medzitým zmenilo. Skús to znova.");
+    if (previous) await removeUnusedSnippet(userId, previous.video_url);
+    return url;
+  } catch (error) {
+    await removeUnusedSnippet(userId, path);
+    throw error;
+  }
+}
+
+export async function deleteSnippetVideo(userId: string, slotIndex: number) {
+  const { data, error } = await supabase
+    .from("media_snippets")
+    .delete()
+    .eq("user_id", userId)
+    .eq("slot_index", slotIndex)
+    .select("video_url")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data) await removeUnusedSnippet(userId, data.video_url);
 }
 
 function extractStoragePath(
@@ -272,13 +324,13 @@ export async function submitPsychometricsToLedger(
 
     const { error } = await supabase.functions.invoke("submit-psychometrics", {
       body: {
-        attachment_style: profileData.attachmentStyle,
-        avg_response_time: profileData.avgResponseTime,
-        extraversion: profileData.extraversion,
-        cognitive_depth: profileData.cognitiveDepth,
-        conscientiousness: profileData.conscientiousness,
-        hesitated: profileData.hesitated,
-        top_priority: profileData.topPriority,
+        attachment_style: profileData.attachmentStyle ?? undefined,
+        avg_response_time: profileData.avgResponseTime ?? undefined,
+        extraversion: profileData.extraversion ?? undefined,
+        cognitive_depth: profileData.cognitiveDepth ?? undefined,
+        conscientiousness: profileData.conscientiousness ?? undefined,
+        hesitated: profileData.hesitated ?? undefined,
+        top_priority: profileData.topPriority || undefined,
       },
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -367,7 +419,6 @@ export async function removeProfileVoiceIntro(
 export async function saveUserProfile(
   userId: string,
   profileData: Partial<UserProfile> & { birthDate?: string },
-  videoUrls: (string | null)[],
 ): Promise<void> {
   const baseProfile = {
     name: profileData.name || "Používateľ",
@@ -405,33 +456,17 @@ export async function saveUserProfile(
     .update(baseProfile, { count: "exact" })
     .eq("id", userId);
 
-  if (profileUpdateError || profileCount === 0) {
+  if (profileUpdateError) throw profileUpdateError;
+  if (profileCount === 0) {
     const { error: insertError } = await supabase
       .from("profiles")
       .insert({ id: userId, ...baseProfile });
     if (insertError) throw insertError;
   }
 
-  await submitPsychometricsToLedger(profileData);
-
-  for (let i = 0; i < videoUrls.length; i++) {
-    const url = videoUrls[i];
-    if (!url || url.startsWith("file://")) continue;
-
-    const { error: snippetUpdateError, count: snippetCount } = await supabase
-      .from("media_snippets")
-      .update({ video_url: url }, { count: "exact" })
-      .eq("user_id", userId)
-      .eq("slot_index", i + 1);
-
-    if (snippetUpdateError || snippetCount === 0) {
-      const { error: snippetInsertError } = await supabase
-        .from("media_snippets")
-        .insert({ user_id: userId, slot_index: i + 1, video_url: url });
-      if (snippetInsertError && !snippetInsertError.message.includes("duplicate key")) {
-        throw snippetInsertError;
-      }
-    }
+  if (profileData.topPriority !== "") {
+    const result = await submitPsychometricsToLedger(profileData);
+    if (!result.success) throw new Error(result.error ?? "Psychometrics submission failed");
   }
 }
 

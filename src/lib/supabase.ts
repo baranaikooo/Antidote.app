@@ -307,7 +307,7 @@ export async function submitPsychometricsToLedger(
         cognitive_depth: profileData.cognitiveDepth,
         conscientiousness: profileData.conscientiousness,
         hesitated: profileData.hesitated,
-        top_priority: profileData.topPriority,
+        top_priority: profileData.topPriority || undefined,
       },
       headers: {
         Authorization: `Bearer ${token}`,
@@ -472,12 +472,8 @@ export async function saveUserProfile(
     .update(baseProfile, { count: "exact" })
     .eq("id", userId);
 
-  // If update fails or affects 0 rows, fallback to clean insert
-  if (profileUpdateError || profileCount === 0) {
-    console.warn(
-      "[Supabase] Profile update failed or row not found. Trying insert fallback...",
-      profileUpdateError,
-    );
+  if (profileUpdateError) throw profileUpdateError;
+  if (profileCount === 0) {
     const { error: insertError } = await supabase.from("profiles").insert({
       id: userId,
       ...baseProfile,
@@ -490,9 +486,11 @@ export async function saveUserProfile(
   }
 
   // 2. Submit Psychometrics via secure JWT-authenticated function (locks psychometric_ledger)
-  const ledgerResult = await submitPsychometricsToLedger(profileData);
-  if (!ledgerResult.success) {
-    console.warn("[Supabase] Ledger update via Edge Function notice:", ledgerResult.error);
+  if (profileData.topPriority !== "") {
+    const ledgerResult = await submitPsychometricsToLedger(profileData);
+    if (!ledgerResult.success) {
+      console.warn("[Supabase] Ledger update via Edge Function notice:", ledgerResult.error);
+    }
   }
 
   // 3. Update/Insert Media Snippets

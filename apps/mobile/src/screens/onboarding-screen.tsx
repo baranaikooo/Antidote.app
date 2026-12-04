@@ -1,4 +1,3 @@
-import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { Check, ChevronDown } from "lucide-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -42,7 +41,8 @@ import {
   getSnippetDraftUri,
 } from "@/lib/storage";
 import { useDetectedLocation } from "@/lib/startup-permissions";
-import { saveUserProfile, supabase, uploadSnippetVideoFile } from "@/lib/supabase";
+import { pickSnippetVideo } from "@/lib/snippet-video";
+import { deleteSnippetVideo, saveSnippetVideo, saveUserProfile } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
@@ -188,7 +188,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   } | null>(null);
   const submitting = useRef(false);
   const leaving = useRef(false);
-  const uploadedClips = useRef(new Map<number, string>());
+  const savedClips = useRef(new Map<number, string | null>());
 
   const { stage, profileStep, name, gender, target, weights, priorities, reflection } = draft;
   const [year = "", month = "", day = ""] = draft.birthDate.split("-");
@@ -282,7 +282,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
     }
     if (!gender || !target) return warn("Vyber, ako sa chceš uvádzať a koho hľadáš.");
     void submit(async () => {
-      await saveUserProfile(userId, { ...baseProfile, topPriority: "", status: "ACTIVE" }, []);
+      await saveUserProfile(userId, { ...baseProfile, topPriority: "", status: "ACTIVE" });
       setProfile({ ...baseProfile, topPriority: "" });
       update({ stage: "snippets" });
       haptic("success");
@@ -291,7 +291,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
 
   function saveClip(slot: number, uri: string) {
     const saved = saveSnippetDraftFile(userId, slot, uri);
-    uploadedClips.current.delete(slot);
+    savedClips.current.delete(slot);
     setLocalClips((previous) => previous.map((clip, index) => (index === slot ? saved : clip)));
     setPendingDeletes((previous) => previous.filter((index) => index !== slot));
     setErrorMsg("");
@@ -299,28 +299,19 @@ export function OnboardingScreen({ userId }: { userId: string }) {
 
   async function chooseGallery(slot: number) {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["videos"],
-        videoMaxDuration: 3,
-      });
-      if (result.canceled) return;
-      const asset = result.assets[0];
-      if (!asset) return;
-      if (asset.duration != null && asset.duration > 3500)
-        return warn("Vyber video dlhé najviac 3 sekundy.");
-      if (asset.fileSize != null && asset.fileSize > 5 * 1024 * 1024)
-        return warn("Video je príliš veľké. Vyber menší klip do 5 MB.");
-      saveClip(slot, asset.uri);
+      const uri = await pickSnippetVideo();
+      if (!uri || submitting.current) return;
+      saveClip(slot, uri);
       haptic("success");
-    } catch {
-      warn("Video sa nepodarilo načítať. Skús to znova.");
+    } catch (error) {
+      warn(error instanceof Error ? error.message : "Video sa nepodarilo načítať. Skús to znova.");
     }
   }
 
   function removeClip(slot: number) {
     try {
       removeSnippetDraftFile(userId, slot);
-      uploadedClips.current.delete(slot);
+      savedClips.current.delete(slot);
       setLocalClips((previous) => previous.map((clip, index) => (index === slot ? null : clip)));
       setPendingDeletes((previous) => [...new Set([...previous, slot])]);
       haptic("warning");
@@ -332,36 +323,23 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   function saveSnippets() {
     if (!hasClip) return;
     void submit(async () => {
-      const results = await Promise.allSettled(
-        SLOTS.map(async (slot) => {
-          const local = localClips[slot];
-          if (!local) return clips[slot];
-          const existingUpload = uploadedClips.current.get(slot);
-          if (existingUpload) return existingUpload;
-          const result = await uploadSnippetVideoFile(userId, slot + 1, local);
-          if (!result.url) throw new Error(result.error ?? "Upload failed");
-          uploadedClips.current.set(slot, result.url);
-          return result.url;
-        }),
-      );
-      const urls = results.map((result) => {
-        if (result.status === "rejected") throw result.reason;
-        return result.value;
-      });
-      await saveUserProfile(userId, { ...baseProfile, topPriority: "", status: "ACTIVE" }, urls);
-      if (pendingDeletes.length) {
-        const { error } = await supabase
-          .from("media_snippets")
-          .delete()
-          .eq("user_id", userId)
-          .in(
-            "slot_index",
-            pendingDeletes.map((slot) => slot + 1),
-          );
-        if (error) throw error;
+      // Upload one clip at a time because Storage needs the file bytes in memory.
+      for (const slot of SLOTS) {
+        if (savedClips.current.has(slot)) continue;
+        const local = localClips[slot];
+        if (local) {
+          savedClips.current.set(slot, await saveSnippetVideo(userId, slot + 1, local));
+        } else if (pendingDeletes.includes(slot)) {
+          await deleteSnippetVideo(userId, slot + 1);
+          savedClips.current.set(slot, null);
+        }
       }
-      setRemoteClips(urls);
-      uploadedClips.current.clear();
+      setRemoteClips(
+        SLOTS.map((slot) =>
+          savedClips.current.has(slot) ? (savedClips.current.get(slot) ?? null) : remoteClips[slot],
+        ),
+      );
+      savedClips.current.clear();
       setPendingDeletes([]);
       try {
         clearSnippetDraftFiles(userId);
@@ -426,7 +404,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
         sharedReflection,
         status: "ACTIVE" as const,
       };
-      await saveUserProfile(userId, payload, []);
+      await saveUserProfile(userId, payload);
       kv.remove(priorityDraftKey(userId));
       kv.remove(draftKey);
       setCompleted({
