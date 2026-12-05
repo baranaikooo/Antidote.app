@@ -39,7 +39,7 @@ function RootNavigator() {
   const { palette, isDark } = useAppTheme();
   const { ready, user } = useAuth();
   const reduceMotion = useReducedMotion();
-  const entryAnimation = reduceMotion ? "none" : "fade";
+  const entryAnimation = reduceMotion ? "none" : "slide_from_right";
   const [fontsLoaded, fontError] = useFonts({
     [typography.display]: displayFont,
     [typography.title]: titleFont,

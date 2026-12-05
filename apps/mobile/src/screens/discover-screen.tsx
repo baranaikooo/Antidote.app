@@ -15,7 +15,8 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
-  FadeIn,
+  FadeInLeft,
+  FadeInRight,
   ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
@@ -48,7 +49,8 @@ import { typography } from "@/typography";
 const WORLDWIDE_RADIUS = 500;
 const MIN_SEARCH_RADIUS = 5;
 const SEARCH_RADIUS_STEP = 5;
-const cardEntrance = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
+const cardEntranceRight = FadeInRight.duration(180).reduceMotion(ReduceMotion.System);
+const cardEntranceLeft = FadeInLeft.duration(180).reduceMotion(ReduceMotion.System);
 const SEARCH_TARGETS = [
   { value: "male", label: "Mužov" },
   { value: "female", label: "Ženy" },
@@ -79,6 +81,7 @@ export function DiscoverScreen() {
   const savedOrientation = profile?.orientation ?? "bi";
 
   const [index, setIndex] = useState(0);
+  const [forward, setForward] = useState(true);
   const [startingChat, setStartingChat] = useState(false);
   const openingChat = useRef(false);
   const [openError, setOpenError] = useState(false);
@@ -140,6 +143,7 @@ export function DiscoverScreen() {
     if (position === activeIndex || position < 0 || position >= candidates.length) return;
     haptic("tap");
     setOpenError(false);
+    setForward(position > activeIndex);
     setIndex(position);
   }
   const canGoBack = activeIndex > 0;
@@ -370,7 +374,7 @@ export function DiscoverScreen() {
             <GestureDetector gesture={swipe} touchAction="pan-y">
               <Animated.View
                 key={current.id}
-                entering={cardEntrance}
+                entering={forward ? cardEntranceRight : cardEntranceLeft}
                 style={[{ ...panel, overflow: "hidden" }, dragStyle]}
               >
                 <View style={{ backgroundColor: palette.glassBgStrong, padding: 16, gap: 12 }}>

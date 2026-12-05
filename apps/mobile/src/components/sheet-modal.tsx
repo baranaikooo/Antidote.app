@@ -12,7 +12,7 @@ export function SheetModal({
     <Modal
       visible={visible}
       transparent
-      animationType={reduceMotion ? "none" : "fade"}
+      animationType={reduceMotion ? "none" : "slide"}
       onRequestClose={onRequestClose}
     >
       <View

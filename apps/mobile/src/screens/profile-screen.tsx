@@ -29,7 +29,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  FEATURED_SONGS,
   PRIORITY_CATEGORIES,
   PROFILE_PROMPTS,
   REFLECTION_MAX_LENGTH,
@@ -38,7 +37,6 @@ import {
   orderProfileVideoSlots,
   readProfileCustomization,
   type FavoriteSong,
-  type MusicSearchResult,
   type ProfileCustomization,
   type ProfilePrompt,
 } from "@antidote/shared";
@@ -56,8 +54,9 @@ import { ProfileClip, ProfileVideoGrid } from "@/components/profile-visibility-p
 import { VideoRecorderModal } from "@/components/video-recorder-modal";
 import { VoiceIntroDrawer } from "@/components/voice-intro-drawer";
 import { useAuth, type AuthUserProfile } from "@/lib/auth-context";
-import { saveFavoriteSong, searchFavoriteSongs } from "@/lib/favorite-song";
+import { saveFavoriteSong } from "@/lib/favorite-song";
 import { useHaptic } from "@/lib/haptics";
+import { useFavoriteSongSearch } from "@/lib/use-favorite-song-search";
 import { pickSnippetVideo } from "@/lib/snippet-video";
 import {
   deleteSnippetVideo,
@@ -937,24 +936,10 @@ function MusicSheet({
 }) {
   const { palette } = useAppTheme();
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<MusicSearchResult[]>(FEATURED_SONGS);
-  const [searching, setSearching] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pause = useRef<(() => void) | null>(null);
-
-  async function search() {
-    if (query.trim().length < 2 || searching) return;
-    setSearching(true);
-    setError("");
-    try {
-      setResults(await searchFavoriteSongs(query.trim()));
-    } catch {
-      setError("Skladby sa nepodarilo načítať. Skús to znova.");
-    } finally {
-      setSearching(false);
-    }
-  }
+  const { results, searching, failed, submit } = useFavoriteSongSearch(query);
   async function save(song: FavoriteSong | null) {
     if (busy) return;
     pause.current?.();
@@ -978,8 +963,9 @@ function MusicSheet({
       <TextInput
         value={query}
         onChangeText={setQuery}
-        onSubmitEditing={() => void search()}
+        onSubmitEditing={submit}
         returnKeyType="search"
+        maxLength={200}
         placeholder="Hľadať skladbu alebo interpreta…"
         placeholderTextColor={palette.mutedForeground}
         accessibilityLabel="Hľadať skladbu alebo interpreta"
@@ -994,30 +980,37 @@ function MusicSheet({
       <ProfileAction
         label={searching ? "Hľadám…" : "Hľadať"}
         disabled={searching || query.trim().length < 2 || busy}
-        onPress={() => void search()}
+        onPress={submit}
       />
+      {failed && (
+        <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+          Skladby sa nepodarilo načítať. Skús to znova.
+        </Text>
+      )}
       {!!error && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
           {error}
         </Text>
       )}
-      {!searching && results.length === 0 && (
+      {!searching && !failed && results.length === 0 && (
         <Text style={{ color: palette.mutedForeground }}>Nenašli sa žiadne skladby.</Text>
       )}
-      {results.map((song) => (
-        <View key={song.id} style={{ gap: 5 }}>
-          <ProfileSong
-            song={song}
-            beforePlay={() => pause.current?.()}
-            registerPause={(fn) => {
-              pause.current = fn;
-            }}
-          />
-          <View style={{ alignItems: "flex-end" }}>
-            <ProfileAction label="Vybrať" disabled={busy} onPress={() => void save(song)} />
+      <View style={{ gap: 8 }}>
+        {results.map((song) => (
+          <View key={song.id} style={{ gap: 5 }}>
+            <ProfileSong
+              song={song}
+              beforePlay={() => pause.current?.()}
+              registerPause={(fn) => {
+                pause.current = fn;
+              }}
+            />
+            <View style={{ alignItems: "flex-end" }}>
+              <ProfileAction label="Vybrať" disabled={busy} onPress={() => void save(song)} />
+            </View>
           </View>
-        </View>
-      ))}
+        ))}
+      </View>
       {current && (
         <ProfileAction
           label="Odstrániť skladbu z profilu"
