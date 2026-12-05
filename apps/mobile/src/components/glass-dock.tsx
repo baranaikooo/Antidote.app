@@ -2,9 +2,10 @@ import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { AudioLines, CircleUserRound, MessagesSquare } from "lucide-react-native";
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { MotionPressable } from "@/components/motion-pressable";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
@@ -94,7 +95,7 @@ export function GlassDock({
           const color = active && !isDark ? palette.accent : palette.foreground;
           const badge = route.name === "messages" ? unread : 0;
           return (
-            <Pressable
+            <MotionPressable
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
@@ -111,19 +112,18 @@ export function GlassDock({
                 }
               }}
               onLongPress={() => emitter.emit({ type: "tabLongPress", target: route.key })}
-              style={({ pressed }) => ({
+              style={{
                 flex: 1,
                 minHeight: 68,
                 borderRadius: 999,
                 borderWidth: 1,
-                borderColor: active || pressed ? palette.glassBorder : "transparent",
-                backgroundColor: active || pressed ? palette.muted : "transparent",
+                borderColor: active ? palette.glassBorder : "transparent",
+                backgroundColor: active ? palette.muted : "transparent",
                 alignItems: "center",
                 justifyContent: "center",
                 gap: 3,
                 paddingHorizontal: 4,
-                transform: [{ scale: pressed ? 0.97 : 1 }],
-              })}
+              }}
             >
               <View
                 style={{ width: 32, height: 24, alignItems: "center", justifyContent: "center" }}
@@ -167,7 +167,7 @@ export function GlassDock({
               >
                 {label}
               </Text>
-            </Pressable>
+            </MotionPressable>
           );
         })}
       </View>

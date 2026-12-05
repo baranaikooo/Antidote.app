@@ -4,6 +4,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { Check, RotateCcw, SwitchCamera, Video, X } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Platform, Pressable, Text, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHaptic } from "@/lib/haptics";
 import { SNIPPET_MAX_BYTES, SNIPPET_SECONDS, SNIPPET_SIZE_MESSAGE } from "@/lib/snippet-video-limits";
@@ -25,6 +26,7 @@ export function VideoRecorderModal({
   const { palette } = useAppTheme();
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
   const [cameraPerm, requestCameraPerm] = useCameraPermissions();
   const [micPerm, requestMicPerm] = useMicrophonePermissions();
   const cameraRef = useRef<CameraView>(null);
@@ -120,7 +122,11 @@ export function VideoRecorderModal({
   };
 
   return (
-    <Modal visible={slotIndex !== null} animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={slotIndex !== null}
+      animationType={reduceMotion ? "none" : "slide"}
+      onRequestClose={onClose}
+    >
       <View style={{ flex: 1, backgroundColor: "#0c0a0b" }}>
         <View
           style={{

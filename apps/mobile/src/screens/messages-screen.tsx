@@ -6,6 +6,7 @@ import React, { useCallback } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AntidoteLogo } from "@/components/antidote-logo";
+import { MotionPressable } from "@/components/motion-pressable";
 import { ResonanceAvatar } from "@/components/resonance-avatar";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -187,14 +188,14 @@ export function MessagesScreen() {
               : "Spoločná otázka";
 
             return (
-              <Pressable
+              <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel={item.unread ? partner.name + ", neprečítané" : undefined}
                 onPress={() => {
                   haptic("tap");
                   router.push(`/thread/${item.id}`);
                 }}
-                style={({ pressed }) => ({
+                style={{
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 12,
@@ -205,8 +206,7 @@ export function MessagesScreen() {
                   backgroundColor: palette.surface,
                   borderWidth: 1,
                   borderColor: item.unread ? palette.accent : palette.border,
-                  opacity: pressed ? 0.9 : 1,
-                })}
+                }}
               >
                 <ResonanceAvatar
                   name={partner.name}
@@ -271,7 +271,7 @@ export function MessagesScreen() {
                   </Text>
                 </View>
                 <ChevronRight size={18} color={palette.mutedForeground} />
-              </Pressable>
+              </MotionPressable>
             );
           }}
         />

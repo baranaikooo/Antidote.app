@@ -30,7 +30,6 @@ import {
 import { toast } from "sonner";
 import { VideoRecorderModal } from "@/components/VideoRecorderModal";
 import { AntidoteLogo } from "@/components/AntidoteLogo";
-import { DiditSandboxVerification } from "@/components/DiditSandboxVerification";
 import { MatchCardIdentity } from "@/components/MatchCardIdentity";
 import { ProfileEditor, type ProfileEditorSection } from "@/components/ProfileEditor";
 import { ProfileOverview } from "@/components/ProfileOverview";
@@ -704,7 +703,6 @@ export function AssetDossier({
 
         <section className="profile-overview" aria-label="Obsah profilu">
           {user.id && <ProfileLivenessVerification key={user.id} userId={user.id} />}
-          {user.id && <DiditSandboxVerification key={user.id} userId={user.id} />}
           <section
             className="profile-panel profile-voice-intro"
             aria-labelledby="profile-voice-intro-heading"

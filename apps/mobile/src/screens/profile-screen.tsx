@@ -43,10 +43,7 @@ import {
   type ProfilePrompt,
 } from "@antidote/shared";
 import { AntidoteLogo } from "@/components/antidote-logo";
-import {
-  DiditSandboxVerification,
-  ProfileLivenessVerification,
-} from "@/components/didit-verification";
+import { ProfileLivenessVerification } from "@/components/didit-verification";
 import {
   MatchCardIdentity,
   ProfileCardDetails,
@@ -633,8 +630,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
           </View>
         </View>
 
-        <ProfileLivenessVerification key={`live:${ownerId}`} userId={ownerId} />
-        <DiditSandboxVerification key={`sandbox:${ownerId}`} userId={ownerId} />
+        <ProfileLivenessVerification key={ownerId} userId={ownerId} />
 
         <View style={panel}>
           {sectionTitle(

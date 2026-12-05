@@ -28,6 +28,7 @@ import {
   type Orientation,
   type UserProfile,
 } from "@antidote/shared";
+import { MotionPressable } from "@/components/motion-pressable";
 import { NebulaOrb } from "@/components/nebula-orb";
 import { PriorityBankroll, priorityDraftKey } from "@/components/priority-bankroll";
 import { VideoRecorderModal } from "@/components/video-recorder-modal";
@@ -506,13 +507,13 @@ export function OnboardingScreen({ userId }: { userId: string }) {
     const muted = secondary || (disabled && !busy);
     const color = muted ? palette.foreground : palette.accentForeground;
     return (
-      <Pressable
+      <MotionPressable
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ disabled, busy }}
         disabled={disabled}
         onPress={onPress}
-        style={({ pressed }) => ({
+        style={{
           minHeight: 52,
           paddingVertical: 10,
           paddingHorizontal: 12,
@@ -520,8 +521,8 @@ export function OnboardingScreen({ userId }: { userId: string }) {
           backgroundColor: muted ? palette.muted : palette.accent,
           justifyContent: "center",
           alignItems: "center",
-          opacity: pressed || (disabled && !busy) ? 0.75 : 1,
-        })}
+          opacity: disabled && !busy ? 0.75 : 1,
+        }}
       >
         {busy ? (
           <ActivityIndicator color={color} />
@@ -530,7 +531,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
             {label}
           </Text>
         )}
-      </Pressable>
+      </MotionPressable>
     );
   };
 

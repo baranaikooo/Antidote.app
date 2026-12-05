@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import { useReducedMotion } from "react-native-reanimated";
 import { OfflineBanner } from "@/components/offline-banner";
 import { ForegroundMessageAlert } from "@/components/foreground-message-alert";
 import { UpdateNotice } from "@/components/update-notice";
@@ -37,6 +38,8 @@ const queryClient = new QueryClient({
 function RootNavigator() {
   const { palette, isDark } = useAppTheme();
   const { ready, user } = useAuth();
+  const reduceMotion = useReducedMotion();
+  const entryAnimation = reduceMotion ? "none" : "fade";
   const [fontsLoaded, fontError] = useFonts({
     [typography.display]: displayFont,
     [typography.title]: titleFont,
@@ -58,13 +61,13 @@ function RootNavigator() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: palette.background },
-          animation: "slide_from_right",
+          animation: reduceMotion ? "none" : "slide_from_right",
         }}
       >
         <Stack.Screen name="index" />
-        <Stack.Screen name="landing" options={{ animation: "fade" }} />
-        <Stack.Screen name="onboarding" options={{ animation: "fade" }} />
-        <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+        <Stack.Screen name="landing" options={{ animation: entryAnimation }} />
+        <Stack.Screen name="onboarding" options={{ animation: entryAnimation }} />
+        <Stack.Screen name="(tabs)" options={{ animation: entryAnimation }} />
         <Stack.Screen name="thread/[id]" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="legal/[doc]" options={{ presentation: "modal" }} />

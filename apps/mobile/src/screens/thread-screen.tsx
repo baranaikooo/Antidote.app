@@ -20,13 +20,13 @@ import {
   ActivityIndicator,
   AppState,
   Modal,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   FEATURED_GIFS,
@@ -37,6 +37,7 @@ import {
   type ChatMessage,
 } from "@antidote/shared";
 import { introductionFor } from "@antidote/shared/match-intro";
+import { MotionPressable } from "@/components/motion-pressable";
 import { VoiceRecorderBox } from "@/components/voice-recorder-box";
 import { ThreadAction, ThreadSharedQuestion } from "@/components/thread-shared-question";
 import { ThreadVoicePlayer } from "@/components/thread-voice-player";
@@ -76,8 +77,9 @@ function ThreadModal({
 }) {
   const { palette } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
   return (
-    <Modal animationType="slide" onRequestClose={onClose}>
+    <Modal animationType={reduceMotion ? "none" : "slide"} onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={process.env.EXPO_OS === "ios" ? "padding" : "height"}
         style={{ flex: 1, backgroundColor: palette.background, paddingTop: insets.top }}
@@ -99,7 +101,7 @@ function ThreadModal({
           >
             {title}
           </Text>
-          <Pressable
+          <MotionPressable
             accessibilityRole="button"
             accessibilityLabel="Zavrieť"
             style={{
@@ -113,7 +115,7 @@ function ThreadModal({
             onPress={onClose}
           >
             <X size={20} color={palette.foreground} />
-          </Pressable>
+          </MotionPressable>
         </View>
         <ScrollView
           contentContainerStyle={{ padding: 16, paddingBottom: 16 + insets.bottom, gap: 12 }}
@@ -529,7 +531,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           backgroundColor: palette.glassBgStrong,
         }}
       >
-        <Pressable
+        <MotionPressable
           accessibilityRole="button"
           accessibilityLabel="Späť na správy"
           onPress={backToInbox}
@@ -543,7 +545,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           }}
         >
           <ArrowLeft size={18} color={palette.foreground} />
-        </Pressable>
+        </MotionPressable>
 
         <View style={{ flex: 1 }}>
           <Text
@@ -561,7 +563,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         </View>
 
         {active && (
-          <Pressable
+          <MotionPressable
             accessibilityRole="button"
             accessibilityLabel="Možnosti rozhovoru"
             onPress={() => {
@@ -579,7 +581,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             }}
           >
             <MoreVertical size={18} color={palette.foreground} />
-          </Pressable>
+          </MotionPressable>
         )}
       </View>
 
@@ -620,7 +622,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       ) : (
         <View style={{ flex: 1 }}>
           {question && !question.skipped && (
-            <Pressable
+            <MotionPressable
               accessibilityRole="button"
               onPress={() => {
                 setPlayingId(null);
@@ -641,7 +643,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                 Spoločná otázka
               </Text>
               <ChevronRight size={18} color={palette.mutedForeground} />
-            </Pressable>
+            </MotionPressable>
           )}
           {history.failed && (
             <View style={{ padding: 12, gap: 5 }}>
@@ -892,7 +894,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                     </Text>
                   </View>
                 </View>
-                <Pressable
+                <MotionPressable
                   accessibilityRole="button"
                   accessibilityLabel="Odstrániť zdieľanú odpoveď zo správy"
                   hitSlop={12}
@@ -903,7 +905,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   }}
                 >
                   <X size={14} color={palette.mutedForeground} />
-                </Pressable>
+                </MotionPressable>
               </View>
             )}
             {failedSend && (
@@ -961,7 +963,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               />
             ) : (
               <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6 }}>
-                <Pressable
+                <MotionPressable
                   accessibilityRole="button"
                   accessibilityLabel="Nahrať hlasovú správu"
                   disabled={sending}
@@ -981,8 +983,8 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   }}
                 >
                   <Mic size={20} color={palette.accentInk} />
-                </Pressable>
-                <Pressable
+                </MotionPressable>
+                <MotionPressable
                   accessibilityRole="button"
                   accessibilityLabel="GIFy"
                   onPress={() => {
@@ -1002,7 +1004,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                     size={18}
                     color={showGifs ? palette.accentForeground : palette.foreground}
                   />
-                </Pressable>
+                </MotionPressable>
 
                 <TextInput
                   ref={inputRef}
@@ -1026,7 +1028,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   }}
                 />
 
-                <Pressable
+                <MotionPressable
                   accessibilityRole="button"
                   accessibilityLabel="Odoslať správu"
                   onPress={() => void sendTextOrGif()}
@@ -1046,7 +1048,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   ) : (
                     <Send size={17} color="#ffffff" />
                   )}
-                </Pressable>
+                </MotionPressable>
               </View>
             )}
 
@@ -1086,7 +1088,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   contentContainerStyle={{ gap: 8 }}
                 >
                   {gifResults.map((gif) => (
-                    <Pressable
+                    <MotionPressable
                       accessibilityRole="button"
                       accessibilityLabel={"Odoslať GIF – " + gif.label}
                       disabled={sending}
@@ -1098,7 +1100,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                         style={{ width: 96, height: 76, borderRadius: 12 }}
                         contentFit="cover"
                       />
-                    </Pressable>
+                    </MotionPressable>
                   ))}
                 </ScrollView>
               </View>

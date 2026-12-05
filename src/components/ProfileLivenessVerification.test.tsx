@@ -22,6 +22,7 @@ it("requires consent, restores the server decision, and requires confirmation to
   );
 
   const start = await screen.findByRole("button", { name: "Spustiť overenie" });
+  expect(screen.getAllByRole("region", { name: "Overenie živosti" })).toHaveLength(1);
   expect(start).toBeDisabled();
   fireEvent.click(start);
   expect(invoke).toHaveBeenCalledTimes(1);
@@ -44,4 +45,22 @@ it("requires consent, restores the server decision, and requires confirmation to
   fireEvent.click(screen.getByRole("button", { name: "Potvrdiť odvolanie súhlasu" }));
   expect(await screen.findByText("Súhlas bol odvolaný.")).toBeVisible();
   expect(invoke).toHaveBeenNthCalledWith(4, "didit-live", { body: { action: "withdraw" } });
+});
+
+it("keeps the verification panel available when loading the saved state fails", async () => {
+  vi.mocked(supabase.functions.invoke)
+    .mockResolvedValueOnce({ data: null, error: new Error("Offline") })
+    .mockResolvedValueOnce({ data: { state: "ready" }, error: null });
+
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ProfileLivenessVerification userId="retry-account" />
+    </QueryClientProvider>,
+  );
+
+  expect(screen.getByRole("region", { name: "Overenie živosti" })).toBeVisible();
+  expect(await screen.findByRole("alert")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Skontrolovať výsledok" }));
+  expect(await screen.findByRole("button", { name: "Spustiť overenie" })).toBeDisabled();
+  expect(screen.queryByRole("alert")).toBeNull();
 });

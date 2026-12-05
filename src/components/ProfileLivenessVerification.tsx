@@ -1,41 +1,24 @@
+import {
+  canWithdrawLiveness,
+  livenessConsent,
+  livenessDescription,
+  livenessMessages,
+  livenessRequest,
+  livenessStatus,
+  type LivenessVerification,
+} from "@antidote/shared/liveness-verification";
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, ScanFace, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 
-type Verification = {
-  state:
-    | "ready"
-    | "pending"
-    | "verified"
-    | "cooldown"
-    | "starting"
-    | "unavailable"
-    | "blocked"
-    | "withdrawn";
-  url?: string;
-  retryAt?: string;
-};
-
-const messages: Record<Verification["state"], string> = {
-  ready: "",
-  pending: "Overenie prebieha. Po návrate z Didit skontroluj výsledok.",
-  verified: "Overená živosť",
-  cooldown: "Živosť sa nepotvrdila alebo bol pokus zrušený.",
-  starting: "Pripravujeme overenie…",
-  unavailable: "Overenie je momentálne nedostupné.",
-  blocked: "Teraz sa nedá spustiť ďalší pokus. Skontroluj stav overenia.",
-  withdrawn: "Súhlas bol odvolaný.",
-};
-
 async function loadVerification(action: "status" | "start" | "withdraw") {
-  const { data, error } = await supabase.functions.invoke<Verification>("didit-live", {
-    body:
-      action === "start" ? { action, consentVersion: "antidote-selfie-2026-12-03" } : { action },
+  const { data, error } = await supabase.functions.invoke<LivenessVerification>("didit-live", {
+    body: livenessRequest(action),
   });
-  if (error || !data) throw new Error("Overenie je momentálne nedostupné.");
+  if (error || !data) throw new Error(livenessMessages.unavailable);
   return data;
 }
 
@@ -59,16 +42,20 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
     onSuccess: (next) => {
       setConsent(false);
       setConfirmWithdrawal(false);
+      setOpenFailed(false);
       queryClient.setQueryData(queryKey, next);
     },
   });
   const verification = status.data;
-  if (!verification) return null;
-  const { state, url, retryAt } = verification;
+  const state = verification?.state;
+  const url = verification?.url;
   const busy = change.isPending || status.isFetching;
-  const canWithdraw =
-    state === "verified" || state === "pending" || state === "starting" || state === "cooldown";
   const canStart = state === "ready";
+  const verified = state === "verified";
+  const message = busy ? "Načítavam…" : verification ? livenessStatus(verification) : "";
+  const showRefresh =
+    !verified && !canStart && !confirmWithdrawal && (!!verification || status.isError);
+  const StatusIcon = verified ? ShieldCheck : ScanFace;
   const handleOpen = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!url || !Capacitor.isNativePlatform()) return;
     event.preventDefault();
@@ -77,18 +64,23 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
   };
 
   return (
-    <section className="profile-panel" aria-labelledby="didit-live-heading">
+    <section
+      className="profile-panel profile-liveness"
+      aria-labelledby="didit-live-heading"
+      data-verified={verified}
+    >
       <div className="profile-panel-heading">
+        <span className="profile-liveness-icon" aria-hidden="true">
+          <StatusIcon size={25} />
+        </span>
         <h3 id="didit-live-heading">Overenie živosti</h3>
       </div>
-      <p className="text-sm text-muted-foreground">
-        Voliteľná kontrola selfie cez kameru. Didit zisťuje, či je pred kamerou živý človek.
-        Kontrola neurčuje totožnosť a neporovnáva selfie s profilom.
-      </p>
-      <div role="status" className="text-sm">
-        {busy ? "Načítavam…" : messages[state]}
-        {state === "cooldown" && retryAt && (
-          <> Ďalší pokus môžeš spustiť od {new Date(retryAt).toLocaleString("sk-SK")}.</>
+      <p className="text-muted-foreground">{livenessDescription}</p>
+      <div role="status" className={message ? undefined : "sr-only"}>
+        {message && (
+          <span key={message} className="profile-liveness-message">
+            {message}
+          </span>
         )}
       </div>
       {(change.isError || status.isError || openFailed) && (
@@ -97,16 +89,16 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
         </p>
       )}
       {canStart && (
-        <label className="flex min-h-11 items-start gap-3 text-sm">
+        <label className="profile-liveness-consent">
           <input
             type="checkbox"
             className="mt-1 size-4"
             checked={consent}
+            disabled={busy}
             onChange={(event) => setConsent(event.target.checked)}
           />
           <span>
-            Výslovne súhlasím so spracovaním selfie a biometrickou analýzou na overenie živosti
-            službou Didit. Súhlas môžem odvolať tu v profile.{" "}
+            {livenessConsent}{" "}
             <a href="/privacy" target="_blank" rel="noreferrer" className="underline">
               Ochrana súkromia
             </a>
@@ -118,11 +110,12 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
           Odvolaním súhlasu odstrániš výsledok overenia a rozpracovanú reláciu v Didit.
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="profile-liveness-actions">
         {canStart && (
           <button
             type="button"
-            className="profile-section-action min-h-11"
+            className="profile-section-action tactile-button"
+            data-primary
             disabled={busy || !consent}
             onClick={() => change.mutate("start")}
           >
@@ -131,7 +124,8 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
         )}
         {url && !confirmWithdrawal && (
           <a
-            className="profile-section-action min-h-11"
+            className="profile-section-action tactile-button"
+            data-primary
             href={url}
             rel="noreferrer"
             target="_blank"
@@ -140,23 +134,24 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
             Otvoriť Didit <ExternalLink size={16} aria-hidden="true" />
           </a>
         )}
-        {state !== "verified" && !canStart && !confirmWithdrawal && (
+        {showRefresh && (
           <button
             type="button"
-            className="profile-section-action min-h-11"
+            className="profile-section-action tactile-button"
             disabled={busy}
             onClick={() => {
               change.reset();
+              setOpenFailed(false);
               void status.refetch();
             }}
           >
             Skontrolovať výsledok
           </button>
         )}
-        {canWithdraw && (
+        {canWithdrawLiveness(state) && (
           <button
             type="button"
-            className="profile-section-action min-h-11"
+            className="profile-section-action tactile-button"
             disabled={busy}
             onClick={() =>
               confirmWithdrawal ? change.mutate("withdraw") : setConfirmWithdrawal(true)
@@ -168,7 +163,7 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
         {confirmWithdrawal && (
           <button
             type="button"
-            className="profile-section-action min-h-11"
+            className="profile-section-action tactile-button"
             disabled={busy}
             onClick={() => setConfirmWithdrawal(false)}
           >
