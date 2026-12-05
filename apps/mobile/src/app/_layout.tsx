@@ -5,6 +5,7 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
+import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useReducedMotion } from "react-native-reanimated";
@@ -55,7 +56,7 @@ function RootNavigator() {
   }, [fontError, fontsLoaded, ready]);
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: palette.background }}>
       <StatusBar style={isDark ? "light" : "dark"} />
       <Stack
         screenOptions={{
@@ -75,7 +76,7 @@ function RootNavigator() {
       <OfflineBanner />
       <UpdateNotice />
       {user && <ForegroundMessageAlert key={user.id} userId={user.id} />}
-    </>
+    </View>
   );
 }
 
