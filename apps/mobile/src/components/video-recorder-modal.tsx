@@ -252,6 +252,7 @@ export function VideoRecorderModal({
                   facing={facing}
                   mirror={facing === "front"}
                   videoQuality={Platform.OS === "android" ? "720p" : "1080p"}
+                  videoStabilizationMode={Platform.OS === "android" ? "off" : "auto"}
                 />
               )}
 
