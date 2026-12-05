@@ -87,7 +87,6 @@ export function UpdateNotice() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Zavrieť oznámenie"
-        disabled={busy}
         onPress={() => {
           haptic("tap");
           dismissNotice();

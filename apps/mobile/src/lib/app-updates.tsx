@@ -19,6 +19,7 @@ import {
 } from "./android-release";
 import {
   ANDROID_CHECK_COOLDOWN_MS,
+  AUTO_CHECK_COOLDOWN_MS,
   SEEN_UPDATE_ID_KEY,
   canCheckForOtaUpdates,
   didJustApplyOtaUpdate,
@@ -55,17 +56,28 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
     updatesEnabled: Updates.isEnabled,
     channel: Updates.channel,
   });
-  const { currentlyRunning, downloadedUpdate, isChecking, isDownloading, isUpdatePending } =
-    Updates.useUpdates();
+  const {
+    availableUpdate,
+    currentlyRunning,
+    downloadedUpdate,
+    isChecking,
+    isDownloading,
+    isUpdateAvailable,
+    isUpdatePending,
+  } = Updates.useUpdates();
 
   const installedVersion =
     Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? "1.0.0";
-  const pendingUpdateId = downloadedUpdate?.updateId ?? "__pending__";
+  const pendingUpdateId = isUpdatePending ? downloadedUpdate?.updateId || "__pending__" : null;
+  const availableUpdateId = otaEnabled
+    ? (isUpdateAvailable && availableUpdate?.updateId) || pendingUpdateId
+    : null;
+  const readyToReload = Boolean(pendingUpdateId && pendingUpdateId === availableUpdateId);
 
   const [manualBusy, setManualBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [androidDownloadMessage, setAndroidDownloadMessage] = useState("");
-  const [dismissedPendingId, setDismissedPendingId] = useState<string | null>(null);
+  const [dismissedOtaId, setDismissedOtaId] = useState<string | null>(null);
   const [installedJustNow, setInstalledJustNow] = useState(false);
   const [androidRelease, setAndroidRelease] = useState<AndroidRelease | null>(null);
   const [dismissedAndroidCode, setDismissedAndroidCode] = useState<number | null>(null);
@@ -134,7 +146,10 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
   }, [currentlyRunning.isEmbeddedLaunch, currentlyRunning.updateId, otaEnabled]);
 
   const runAutoCheck = useCallback(async () => {
-    if (!otaEnabled || autoCheckRunning.current || isChecking || isDownloading) return;
+    if (!otaEnabled || manualBusy || autoCheckRunning.current || isChecking || isDownloading) {
+      return;
+    }
+    if (AppState.currentState && AppState.currentState !== "active") return;
     const now = Date.now();
     if (!shouldRunAutoUpdateCheck(now, lastAutoCheckAt.current)) return;
 
@@ -142,7 +157,7 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
     lastAutoCheckAt.current = now;
     try {
       const check = await Updates.checkForUpdateAsync();
-      if (check.isAvailable) {
+      if (check.isAvailable && check.manifest.id !== pendingUpdateId) {
         await Updates.fetchUpdateAsync();
       }
     } catch {
@@ -150,19 +165,25 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
     } finally {
       autoCheckRunning.current = false;
     }
-  }, [isChecking, isDownloading, otaEnabled]);
+  }, [isChecking, isDownloading, manualBusy, otaEnabled, pendingUpdateId]);
 
   useEffect(() => {
     if (!otaEnabled) return;
     void runAutoCheck();
+    const interval = setInterval(() => void runAutoCheck(), AUTO_CHECK_COOLDOWN_MS);
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") void runAutoCheck();
     });
-    return () => sub.remove();
+    return () => {
+      clearInterval(interval);
+      sub.remove();
+    };
   }, [otaEnabled, runAutoCheck]);
 
   const checkNow = useCallback(async () => {
-    if (manualBusy || (otaEnabled && (isChecking || isDownloading))) return;
+    if (manualBusy || (otaEnabled && (autoCheckRunning.current || isChecking || isDownloading))) {
+      return;
+    }
     setManualBusy(true);
     setStatusMessage("Kontrolujem aktualizácie…");
     try {
@@ -185,9 +206,9 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
       lastAutoCheckAt.current = Date.now();
       const result = await Updates.checkForUpdateAsync();
       if (result.isAvailable) {
+        setDismissedOtaId(null);
         setStatusMessage("Sťahujem aktualizáciu…");
         await Updates.fetchUpdateAsync();
-        setDismissedPendingId(null);
         setStatusMessage("Aktualizácia je pripravená na obnovenie.");
       } else {
         setStatusMessage("Máš najnovšiu verziu.");
@@ -215,7 +236,7 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
   }, [androidRelease]);
 
   const applyUpdate = useCallback(async () => {
-    if (!otaEnabled) return;
+    if (!readyToReload) return;
     setManualBusy(true);
     setStatusMessage("Obnovujem aplikáciu…");
     try {
@@ -224,25 +245,27 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
       setManualBusy(false);
       setStatusMessage("Aktualizáciu sa nepodarilo použiť. Skús aplikáciu reštartovať.");
     }
-  }, [otaEnabled]);
+  }, [readyToReload]);
 
   const noticeKind = resolveUpdateNoticeKind({
-    isUpdatePending,
-    pendingUpdateId,
-    dismissedUpdateId: dismissedPendingId,
+    availableUpdateId,
+    dismissedUpdateId: dismissedOtaId,
     installedJustNow,
   });
+  const showAndroidNotice = Boolean(
+    noticeKind !== "available" && androidRelease && androidRelease.code !== dismissedAndroidCode,
+  );
 
   const dismissNotice = useCallback(() => {
-    if (androidRelease && androidRelease.code !== dismissedAndroidCode) {
+    if (showAndroidNotice && androidRelease) {
       setDismissedAndroidCode(androidRelease.code);
       return;
     }
-    if (isUpdatePending) {
-      setDismissedPendingId(pendingUpdateId);
+    if (noticeKind === "available") {
+      setDismissedOtaId(availableUpdateId);
     }
     setInstalledJustNow(false);
-  }, [androidRelease, dismissedAndroidCode, isUpdatePending, pendingUpdateId]);
+  }, [androidRelease, availableUpdateId, noticeKind, showAndroidNotice]);
 
   const installedDetail = useMemo(
     () =>
@@ -266,12 +289,12 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
       installedVersion,
       installedDetail,
       busy: manualBusy || (otaEnabled && (isChecking || isDownloading)),
-      readyToReload: isUpdatePending,
+      readyToReload,
       noticeKind,
       statusMessage,
       androidDownloadMessage,
       androidRelease,
-      showAndroidNotice: Boolean(androidRelease && androidRelease.code !== dismissedAndroidCode),
+      showAndroidNotice,
       checkNow,
       applyUpdate,
       downloadAndroidUpdate,
@@ -282,17 +305,17 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
       androidDownloadMessage,
       androidRelease,
       checkNow,
-      dismissedAndroidCode,
       dismissNotice,
       downloadAndroidUpdate,
       installedDetail,
       installedVersion,
       isChecking,
       isDownloading,
-      isUpdatePending,
       manualBusy,
       noticeKind,
       otaEnabled,
+      readyToReload,
+      showAndroidNotice,
       statusMessage,
     ],
   );
