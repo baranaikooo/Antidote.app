@@ -18,12 +18,16 @@ const OPTIONS = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
 
 export function VoiceIntroDrawer({
   hasExisting,
+  visible,
   onClose,
+  onClosed,
   onSave,
   onRemove,
 }: {
   hasExisting: boolean;
+  visible: boolean;
   onClose: () => void;
+  onClosed: () => void;
   onSave: (uri: string, duration: number) => Promise<void>;
   onRemove: () => Promise<void>;
 }) {
@@ -119,7 +123,9 @@ export function VoiceIntroDrawer({
   return (
     <ProfileSheet
       title="Hlasová vizitka (do 10 s)"
+      visible={visible}
       onClose={onClose}
+      onClosed={onClosed}
       closeDisabled={busy || state !== "ready"}
     >
       <Text style={{ color: palette.mutedForeground }}>

@@ -119,6 +119,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   }, []);
 
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [sheetVisible, setSheetVisible] = useState(false);
   const [editorMode, setEditorMode] = useState<"edit" | "preview">("edit");
   const [editorSection, setEditorSection] = useState<"questions" | "moments">("questions");
   const [consented, setConsented] = useState(false);
@@ -248,7 +249,11 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
     pause.current = {};
     haptic("tap");
     setSheet(next);
+    setSheetVisible(true);
   }
+
+  const dismissSheet = () => setSheetVisible(false);
+  const clearSheet = () => setSheet(null);
 
   function openEditor(
     nextMode: "edit" | "preview",
@@ -776,9 +781,11 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
       {sheet === "editor" && recorderSlot === null && (
         <ProfileSheet
           title="Tvoj profil"
+          visible={sheetVisible}
+          onClosed={clearSheet}
           onClose={() => {
             void flush();
-            setSheet(null);
+            dismissSheet();
           }}
           closeDisabled={mediaBusy}
         >
@@ -849,7 +856,9 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
       {sheet === "voice" && (
         <VoiceIntroDrawer
           hasExisting={introExists}
-          onClose={() => setSheet(null)}
+          visible={sheetVisible}
+          onClose={dismissSheet}
+          onClosed={clearSheet}
           onSave={async (uri, duration) => {
             const saved = await saveProfileVoiceIntroFile(
               ownerId,
@@ -880,7 +889,9 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
       {sheet === "music" && (
         <MusicSheet
           current={profile.favoriteSong}
-          onClose={() => setSheet(null)}
+          visible={sheetVisible}
+          onClose={dismissSheet}
+          onClosed={clearSheet}
           onSave={async (song) => {
             const favoriteSong = await saveFavoriteSong(ownerId, song);
             updateOwnProfile((current) => ({ ...current, favoriteSong }));
@@ -889,7 +900,12 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         />
       )}
       {sheet === "personality" && (
-        <ProfileSheet title="Osobnosť" onClose={() => setSheet(null)}>
+        <ProfileSheet
+          title="Osobnosť"
+          visible={sheetVisible}
+          onClose={dismissSheet}
+          onClosed={clearSheet}
+        >
           {[
             ["Štýl vzťahovej väzby", attachment],
             ["Hĺbka uvažovania", `${cognitiveDepth} %`],
@@ -918,7 +934,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               <Text style={{ color: palette.foreground, fontWeight: "700" }}>{value}</Text>
             </View>
           ))}
-          <ProfileAction label="Zavrieť" onPress={() => setSheet(null)} />
+          <ProfileAction label="Zavrieť" onPress={dismissSheet} />
         </ProfileSheet>
       )}
     </View>
@@ -927,11 +943,15 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
 function MusicSheet({
   current,
+  visible,
   onClose,
+  onClosed,
   onSave,
 }: {
   current?: FavoriteSong | null;
+  visible: boolean;
   onClose: () => void;
+  onClosed: () => void;
   onSave: (song: FavoriteSong | null) => Promise<void>;
 }) {
   const { palette } = useAppTheme();
@@ -961,7 +981,14 @@ function MusicSheet({
   }
 
   return (
-    <ProfileSheet title="Obľúbená skladba" onClose={close} closeDisabled={busy} fullHeight>
+    <ProfileSheet
+      title="Obľúbená skladba"
+      visible={visible}
+      onClose={close}
+      onClosed={onClosed}
+      closeDisabled={busy}
+      fullHeight
+    >
       <Text style={{ color: palette.mutedForeground }}>
         Vyhľadaj skladbu alebo vlož odkaz zo Spotify.
       </Text>

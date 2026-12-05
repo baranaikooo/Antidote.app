@@ -19,14 +19,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
-  Modal,
   ScrollView,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   FEATURED_GIFS,
@@ -38,6 +36,7 @@ import {
 } from "@antidote/shared";
 import { introductionFor } from "@antidote/shared/match-intro";
 import { MotionPressable } from "@/components/motion-pressable";
+import { SheetModal } from "@/components/sheet-modal";
 import { VoiceRecorderBox } from "@/components/voice-recorder-box";
 import { ThreadAction, ThreadSharedQuestion } from "@/components/thread-shared-question";
 import { ThreadVoicePlayer } from "@/components/thread-voice-player";
@@ -69,17 +68,20 @@ type OptionPanel = "menu" | "confirm" | "report" | "privacy";
 function ThreadModal({
   title,
   onClose,
+  onBack,
   children,
 }: {
   title: string;
   onClose: () => void;
+  onBack?: () => void;
   children: React.ReactNode;
 }) {
   const { palette } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReducedMotion();
+  const [visible, setVisible] = useState(true);
+  const requestClose = onBack ?? (() => setVisible(false));
   return (
-    <Modal animationType={reduceMotion ? "none" : "slide"} onRequestClose={onClose}>
+    <SheetModal visible={visible} onRequestClose={requestClose} onClosed={onClose}>
       <KeyboardAvoidingView
         behavior={process.env.EXPO_OS === "ios" ? "padding" : "height"}
         style={{ flex: 1, backgroundColor: palette.background, paddingTop: insets.top }}
@@ -112,7 +114,7 @@ function ThreadModal({
               borderRadius: 22,
               backgroundColor: palette.muted,
             }}
-            onPress={onClose}
+            onPress={requestClose}
           >
             <X size={20} color={palette.foreground} />
           </MotionPressable>
@@ -124,7 +126,7 @@ function ThreadModal({
           {children}
         </ScrollView>
       </KeyboardAvoidingView>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -1130,9 +1132,17 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               privacy: "Zdieľanie videí z profilu",
             }[optionPanel]
           }
+          onBack={
+            optionPanel === "menu"
+              ? undefined
+              : () => {
+                  setChoiceFailed(false);
+                  setOptionPanel("menu");
+                }
+          }
           onClose={() => {
             setChoiceFailed(false);
-            setOptionPanel(optionPanel === "menu" ? null : "menu");
+            setOptionPanel(null);
           }}
         >
           {optionPanel === "menu" && (

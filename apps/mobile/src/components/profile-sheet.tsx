@@ -62,13 +62,17 @@ export function ProfileAction({
 
 export function ProfileSheet({
   title,
+  visible,
   onClose,
+  onClosed,
   closeDisabled = false,
   fullHeight = false,
   children,
 }: {
   title: string;
+  visible: boolean;
   onClose: () => void;
+  onClosed: () => void;
   closeDisabled?: boolean;
   fullHeight?: boolean;
   children: ReactNode;
@@ -77,6 +81,8 @@ export function ProfileSheet({
   const insets = useSafeAreaInsets();
   return (
     <SheetModal
+      visible={visible}
+      onClosed={onClosed}
       avoidKeyboard={fullHeight}
       onRequestClose={() => {
         if (!closeDisabled) onClose();
