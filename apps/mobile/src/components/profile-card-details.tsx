@@ -1,7 +1,7 @@
-import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { Image } from "expo-image";
 import { ChevronDown, ChevronUp, Disc3, ExternalLink, Mic, Pause, Play } from "lucide-react-native";
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import {
@@ -89,21 +89,79 @@ export function formatMediaTime(seconds: number) {
   return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, "0")}`;
 }
 
-function useProfileAudio(url?: string | null) {
-  const player = useAudioPlayer(url ?? null, { updateInterval: 150 });
+export function useProfileAudio(url?: string | null, { lazy = false }: { lazy?: boolean } = {}) {
+  const player = useAudioPlayer(lazy ? null : (url ?? null), { updateInterval: 150 });
   const status = useAudioPlayerStatus(player);
-  const pause = useCallback(() => player.pause(), [player]);
-  useFocusEffect(useCallback(() => () => pause(), [pause]));
-  const play = async () => {
-    if (
-      status.didJustFinish ||
-      (status.duration > 0 && status.currentTime >= status.duration - 0.05)
-    ) {
-      await player.seekTo(0);
+  const loadedUrl = useRef<string | null>(lazy ? null : (url ?? null));
+  const playToken = useRef(0);
+  const awaitingLoad = useRef(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    playToken.current += 1;
+    awaitingLoad.current = false;
+    setLoading(false);
+    if (lazy) {
+      if (loadedUrl.current !== null) {
+        loadedUrl.current = null;
+        player.pause();
+      }
+    } else {
+      loadedUrl.current = url ?? null;
     }
-    player.play();
+  }, [lazy, player, url]);
+
+  useEffect(() => {
+    if (status.playing || status.error) {
+      awaitingLoad.current = false;
+      setLoading(false);
+    }
+  }, [status.error, status.playing]);
+
+  useEffect(() => {
+    if (loading && awaitingLoad.current && status.isLoaded && !status.playing && !status.error) {
+      awaitingLoad.current = false;
+      player.play();
+    }
+  }, [loading, player, status.error, status.isLoaded, status.playing]);
+
+  const pause = useCallback(() => {
+    playToken.current += 1;
+    awaitingLoad.current = false;
+    setLoading(false);
+    player.pause();
+  }, [player]);
+
+  useFocusEffect(useCallback(() => () => pause(), [pause]));
+
+  const play = async () => {
+    if (!url) return;
+    const token = ++playToken.current;
+    awaitingLoad.current = false;
+    setLoading(true);
+    try {
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      if (playToken.current !== token) return;
+      if (loadedUrl.current !== url || status.error) {
+        player.replace(url);
+        loadedUrl.current = url;
+        awaitingLoad.current = true;
+      } else if (
+        status.didJustFinish ||
+        (status.duration > 0 && status.currentTime >= status.duration - 0.05)
+      ) {
+        await player.seekTo(0);
+        if (playToken.current !== token) return;
+      }
+      player.play();
+    } catch (error) {
+      awaitingLoad.current = false;
+      setLoading(false);
+      throw error;
+    }
   };
-  return { status, pause, play };
+
+  return { status, loading: loading && !status.playing && !status.error, pause, play };
 }
 
 export function VoiceIntroPlayer({
@@ -249,11 +307,13 @@ export function ProfileSong({
   registerPause?: (pause: () => void) => void;
 }) {
   const { palette } = useAppTheme();
-  const audio = useProfileAudio(song.previewUrl);
+  const audio = useProfileAudio(song.previewUrl, { lazy: true });
   const [failed, setFailed] = useState(false);
   const playing = audio.status.playing;
+  const buffering = audio.loading;
+  const playbackError = failed || Boolean(audio.status.error);
   const toggle = async () => {
-    if (playing) {
+    if (playing || buffering) {
       audio.pause();
       return;
     }
@@ -306,13 +366,15 @@ export function ProfileSong({
         {song.previewUrl && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${playing ? "Pozastaviť" : "Prehrať"} ukážku ${song.title}`}
-            accessibilityState={{ selected: playing }}
+            accessibilityLabel={`${playing || buffering ? "Pozastaviť" : "Prehrať"} ukážku ${song.title}`}
+            accessibilityState={{ selected: playing, busy: buffering }}
             onPress={() => void toggle()}
             style={{ padding: 12 }}
           >
-            {playing ? (
-              <Pause size={17} color={palette.foreground} />
+            {buffering ? (
+              <ActivityIndicator size="small" color={palette.foreground} />
+            ) : playing ? (
+              <Pause size={17} color={palette.accentInk} />
             ) : (
               <Play size={17} color={palette.foreground} />
             )}
@@ -321,15 +383,18 @@ export function ProfileSong({
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={`Otvoriť ${song.title} v Spotify`}
-          onPress={() => void Linking.openURL(song.spotifyUrl).catch(() => setFailed(true))}
+          onPress={() => {
+            audio.pause();
+            void Linking.openURL(song.spotifyUrl).catch(() => setFailed(true));
+          }}
           style={{ padding: 12 }}
         >
           <ExternalLink size={17} color={palette.foreground} />
         </Pressable>
       </View>
-      {failed && (
+      {playbackError && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-          Skladbu sa nepodarilo otvoriť.
+          Skladbu sa nepodarilo prehrať alebo otvoriť.
         </Text>
       )}
     </View>

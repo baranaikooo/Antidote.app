@@ -955,8 +955,13 @@ function MusicSheet({
     }
   }
 
+  function close() {
+    pause.current?.();
+    onClose();
+  }
+
   return (
-    <ProfileSheet title="Obľúbená skladba" onClose={onClose} closeDisabled={busy}>
+    <ProfileSheet title="Obľúbená skladba" onClose={close} closeDisabled={busy}>
       <Text style={{ color: palette.mutedForeground }}>
         Vyhľadaj skladbu alebo vlož odkaz zo Spotify.
       </Text>
