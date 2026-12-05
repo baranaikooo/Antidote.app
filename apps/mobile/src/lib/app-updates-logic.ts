@@ -54,20 +54,3 @@ export function resolveUpdateNoticeKind({
   if (installedJustNow) return "installed";
   return null;
 }
-
-export function formatInstalledUpdateDetail({
-  version,
-  channel,
-  updateId,
-  isEmbeddedLaunch,
-}: {
-  version: string;
-  channel?: string | null;
-  updateId?: string | null;
-  isEmbeddedLaunch: boolean;
-}): string {
-  const parts = [version];
-  if (channel) parts.push(channel);
-  if (!isEmbeddedLaunch && updateId) parts.push(`OTA ${updateId.slice(0, 8)}`);
-  return parts.join(" • ");
-}

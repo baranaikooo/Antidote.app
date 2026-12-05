@@ -23,7 +23,6 @@ import {
   SEEN_UPDATE_ID_KEY,
   canCheckForOtaUpdates,
   didJustApplyOtaUpdate,
-  formatInstalledUpdateDetail,
   resolveUpdateNoticeKind,
   shouldRunAutoUpdateCheck,
   type UpdateNoticeKind,
@@ -33,7 +32,6 @@ import { kv } from "./storage";
 type AppUpdatesContextValue = {
   otaEnabled: boolean;
   installedVersion: string;
-  installedDetail: string;
   busy: boolean;
   readyToReload: boolean;
   noticeKind: UpdateNoticeKind;
@@ -267,27 +265,10 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
     setInstalledJustNow(false);
   }, [androidRelease, availableUpdateId, noticeKind, showAndroidNotice]);
 
-  const installedDetail = useMemo(
-    () =>
-      formatInstalledUpdateDetail({
-        version: installedVersion,
-        channel: currentlyRunning.channel,
-        updateId: currentlyRunning.updateId,
-        isEmbeddedLaunch: currentlyRunning.isEmbeddedLaunch,
-      }),
-    [
-      currentlyRunning.channel,
-      currentlyRunning.isEmbeddedLaunch,
-      currentlyRunning.updateId,
-      installedVersion,
-    ],
-  );
-
   const value = useMemo<AppUpdatesContextValue>(
     () => ({
       otaEnabled,
       installedVersion,
-      installedDetail,
       busy: manualBusy || (otaEnabled && (isChecking || isDownloading)),
       readyToReload,
       noticeKind,
@@ -307,7 +288,6 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
       checkNow,
       dismissNotice,
       downloadAndroidUpdate,
-      installedDetail,
       installedVersion,
       isChecking,
       isDownloading,

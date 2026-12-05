@@ -22,11 +22,11 @@ import {
   Alert,
   AppState,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   PRIORITY_CATEGORIES,
@@ -54,6 +54,7 @@ import { ProfileClip, ProfileVideoGrid } from "@/components/profile-visibility-p
 import { VideoRecorderModal } from "@/components/video-recorder-modal";
 import { VoiceIntroDrawer } from "@/components/voice-intro-drawer";
 import { useAuth, type AuthUserProfile } from "@/lib/auth-context";
+import { useDockScroll } from "@/lib/dock-scroll";
 import { saveFavoriteSong } from "@/lib/favorite-song";
 import { useHaptic } from "@/lib/haptics";
 import { useFavoriteSongSearch } from "@/lib/use-favorite-song-search";
@@ -91,6 +92,7 @@ export function ProfileScreen() {
 }
 
 function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUserProfile }) {
+  const onDockScroll = useDockScroll("profile");
   const { palette, isDark, toggleTheme } = useAppTheme();
   const { setProfile } = useAuth();
   const updateOwnProfile = useCallback(
@@ -522,7 +524,9 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onDockScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={{
           paddingTop: insets.top + 12,
           paddingBottom: 96 + insets.bottom,
@@ -776,7 +780,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
           <Text style={{ color: palette.foreground, fontWeight: "700" }}>{attachment}</Text>
           <Text style={mutedText}>Hĺbka {cognitiveDepth} %</Text>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       {sheet === "editor" && recorderSlot === null && (
         <ProfileSheet

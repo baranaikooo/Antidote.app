@@ -16,14 +16,9 @@ const previews =
     ? requireOptionalNativeModule<PreviewModule>("AntidoteNotificationPreviews")
     : null;
 
-export type NativeAlertOptions = {
+type NativeAlertOptions = {
   voice_replies: boolean;
   chat_messages: boolean;
-};
-
-export const DEFAULT_ALERT_OPTIONS: NativeAlertOptions = {
-  voice_replies: false,
-  chat_messages: false,
 };
 
 const PRIMER_CHOICE_KEY = "antidote:primer:notifications";
@@ -32,7 +27,7 @@ const choiceKey = (userId: string) => `antidote:voice-alerts:${userId}`;
 let registrationGeneration = 0;
 let refresh: { userId: string; promise: Promise<void> } | undefined;
 
-export function hasAndroidPush() {
+function hasAndroidPush() {
   return previews?.hasFirebaseMessaging() ?? false;
 }
 
@@ -86,37 +81,10 @@ async function registerDevice(userId: string, options?: NativeAlertOptions) {
   if (error) throw error;
 }
 
-export async function readNotificationOptions(): Promise<NativeAlertOptions | null> {
+async function readNotificationOptions(): Promise<NativeAlertOptions | null> {
   const { data, error } = await supabase.rpc("android_notification_options");
   if (error) throw error;
   return data as NativeAlertOptions | null;
-}
-
-export async function saveNotificationOptions(
-  userId: string,
-  options: NativeAlertOptions,
-  previous: NativeAlertOptions,
-) {
-  if (!hasAndroidPush()) return false;
-  await refresh?.promise.catch(() => {});
-  const enabling =
-    (options.voice_replies && !previous.voice_replies) ||
-    (options.chat_messages && !previous.chat_messages);
-  const enabled = options.voice_replies || options.chat_messages;
-  if (enabling) {
-    if (!(await requestPushPermission())) return false;
-    await registerDevice(userId, options);
-  } else {
-    const { error } = await supabase.rpc("set_android_notification_options", {
-      p_voice_replies: options.voice_replies,
-      p_chat_messages: options.chat_messages,
-      p_show_sender: false,
-    });
-    if (error) throw error;
-  }
-  if (!enabled) clearDeliveredNotifications();
-  kv.set(choiceKey(userId), enabled ? "enabled" : "dismissed");
-  return true;
 }
 
 export async function shouldShowNotificationPrimer() {

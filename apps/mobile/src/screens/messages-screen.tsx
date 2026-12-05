@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { ChevronRight, MessageCircle } from "lucide-react-native";
 import React, { useCallback } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AntidoteLogo } from "@/components/antidote-logo";
 import { MotionPressable } from "@/components/motion-pressable";
@@ -15,8 +16,11 @@ import {
   type InboxConversation,
 } from "@/lib/conversation-inbox";
 import { fetchConversationPartners, type ConversationPartner } from "@/lib/conversations";
+import { useDockScroll } from "@/lib/dock-scroll";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
+
+const AnimatedInboxList = Animated.createAnimatedComponent(FlashList<InboxConversation>);
 
 function formatRelativeTime(ts?: number): string | null {
   if (!ts || !Number.isFinite(ts)) return null;
@@ -32,6 +36,7 @@ function formatRelativeTime(ts?: number): string | null {
 }
 
 export function MessagesScreen() {
+  const onDockScroll = useDockScroll("messages");
   const { palette } = useAppTheme();
   const { user } = useAuth();
   const router = useRouter();
@@ -163,7 +168,9 @@ export function MessagesScreen() {
           </Text>
         </View>
       ) : (
-        <FlashList
+        <AnimatedInboxList
+          onScroll={onDockScroll}
+          scrollEventThrottle={16}
           data={visibleConversations}
           keyExtractor={(item) => item.id}
           refreshControl={
