@@ -153,7 +153,10 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
     ...panel,
     backgroundColor: palette.glassBgStrong,
     borderColor: palette.glassBorder,
+    padding: 20,
+    gap: 20,
   };
+  const overviewAction = { flexGrow: 1, minHeight: 48, maxWidth: "100%" as const };
   const sectionHeading = {
     color: palette.foreground,
     fontSize: 16,
@@ -603,36 +606,43 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             city={profile.city}
             seed={ownerId}
           />
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            {[
-              priority && `Priorita: ${priority}`,
-              introExists ? "Hlasovka nahratá" : "Hlasovka chýba",
-              `Videá ${filled.length}/4`,
-            ]
-              .filter(Boolean)
-              .map((label) => (
-                <Text
-                  key={label}
-                  style={{
-                    color: palette.accentInk,
-                    backgroundColor: palette.resonanceGlow,
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
-                    borderRadius: 999,
-                    overflow: "hidden",
-                    fontSize: 12,
-                    fontWeight: "700",
-                  }}
-                >
-                  {label}
+          <View
+            style={{
+              borderTopWidth: 1,
+              borderColor: palette.glassBorder,
+              paddingTop: 16,
+              gap: 8,
+            }}
+          >
+            {priority && (
+              <Text style={{ color: palette.mutedForeground, fontSize: 14 }}>
+                Priorita:{" "}
+                <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
+                  {priority}
                 </Text>
-              ))}
+              </Text>
+            )}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 6 }}>
+              <Text style={mutedText}>
+                {introExists ? "Hlasovka nahratá" : "Hlasovka chýba"}
+              </Text>
+              <Text style={mutedText}>Videá {filled.length}/4</Text>
+            </View>
           </View>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <ProfileAction label="Upraviť profil" primary onPress={() => openEditor("edit")}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+            <ProfileAction
+              label="Upraviť profil"
+              primary
+              style={overviewAction}
+              onPress={() => openEditor("edit")}
+            >
               <Pencil size={16} color={palette.accentForeground} />
             </ProfileAction>
-            <ProfileAction label="Náhľad" onPress={() => openEditor("preview")}>
+            <ProfileAction
+              label="Náhľad"
+              style={overviewAction}
+              onPress={() => openEditor("preview")}
+            >
               <Eye size={16} color={palette.foreground} />
             </ProfileAction>
           </View>

@@ -1,6 +1,13 @@
 import { X } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { ScrollView, Text, View, type GestureResponderEvent } from "react-native";
+import {
+  ScrollView,
+  Text,
+  View,
+  type GestureResponderEvent,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MotionPressable } from "@/components/motion-pressable";
 import { SheetModal } from "@/components/sheet-modal";
@@ -13,6 +20,7 @@ export function ProfileAction({
   disabled,
   primary,
   danger,
+  style,
   children,
 }: {
   label: string;
@@ -20,6 +28,7 @@ export function ProfileAction({
   disabled?: boolean;
   primary?: boolean;
   danger?: boolean;
+  style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
   const { palette } = useAppTheme();
@@ -30,22 +39,27 @@ export function ProfileAction({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={{
-        minHeight: 44,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 999,
-        backgroundColor: primary ? palette.accent : palette.muted,
-        opacity: disabled ? 0.5 : 1,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 6,
-      }}
+      style={[
+        {
+          minHeight: 44,
+          paddingHorizontal: 12,
+          paddingVertical: 6,
+          borderRadius: 999,
+          backgroundColor: primary ? palette.accent : palette.muted,
+          opacity: disabled ? 0.5 : 1,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 6,
+        },
+        style,
+      ]}
     >
       {children}
       <Text
         style={{
+          flexShrink: 1,
+          textAlign: "center",
           color: primary
             ? palette.accentForeground
             : danger
