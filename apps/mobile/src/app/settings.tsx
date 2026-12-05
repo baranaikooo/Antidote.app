@@ -6,7 +6,6 @@ import { type ReactNode, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ThemeMode, UserProfile } from "@antidote/shared";
-import { MessageNotificationSettings } from "@/components/message-notification-settings";
 import { AppUpdateSettings } from "@/components/update-notice";
 import { useAuth } from "@/lib/auth-context";
 import { useHaptic } from "@/lib/haptics";
@@ -329,10 +328,6 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
           disabled={save.isPending}
           onChange={(haptic_profile) => save.mutate({ haptic_profile })}
         />
-      </SettingsPanel>
-
-      <SettingsPanel title="Upozornenia na správy">
-        <MessageNotificationSettings userId={userId} />
       </SettingsPanel>
 
       <SettingsPanel title="Súkromie a povolenia">

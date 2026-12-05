@@ -1,11 +1,13 @@
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { AudioLines, CircleUserRound, MessagesSquare } from "lucide-react-native";
-import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { use } from "react";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
+import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { MotionPressable } from "@/components/motion-pressable";
+import { DockScrollContext } from "@/lib/dock-scroll";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
@@ -25,8 +27,27 @@ export function GlassDock({
 }: BottomTabBarProps & { unread: number }) {
   const { palette, isDark } = useAppTheme();
   const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
+  const { fontScale } = useWindowDimensions();
+  const labelHeight = 18 * Math.max(fontScale, 1);
   const haptic = useHaptic();
   const nativeGlass = process.env.EXPO_OS === "ios" && isLiquidGlassAvailable();
+  const progress = use(DockScrollContext)?.[state.routes[state.index].name as keyof typeof TABS];
+  const dockStyle = useAnimatedStyle(() => {
+    const value = progress?.get() ?? 0;
+    return {
+      width: `${interpolate(value, [0, 1], [100, 79])}%`,
+      maxWidth: interpolate(value, [0, 1], [360, 268]),
+      height: interpolate(value, [0, 1], [58 + labelHeight, 54]),
+    };
+  });
+  const labelStyle = useAnimatedStyle(() => {
+    const value = progress?.get() ?? 0;
+    return {
+      height: labelHeight * (1 - value),
+      opacity: Math.max(0, 1 - value * 1.8),
+      transform: [{ translateY: value * 4 }],
+    };
+  });
 
   if (keyboardVisible) return null;
 
@@ -46,10 +67,8 @@ export function GlassDock({
         alignItems: "center",
       }}
     >
-      <View
-        style={{
-          width: "100%",
-          maxWidth: 360,
+      <Animated.View
+        style={[{
           padding: 3,
           gap: 2,
           flexDirection: "row",
@@ -58,7 +77,7 @@ export function GlassDock({
           borderColor: palette.glassBorder,
           borderRadius: 999,
           boxShadow: isDark ? "0 4px 16px -8px #000c" : "0 4px 16px -8px #1d191645",
-        }}
+        }, dockStyle]}
       >
         {nativeGlass ? (
           <GlassView
@@ -114,14 +133,13 @@ export function GlassDock({
               onLongPress={() => emitter.emit({ type: "tabLongPress", target: route.key })}
               style={{
                 flex: 1,
-                minHeight: 68,
+                minHeight: 44,
                 borderRadius: 999,
                 borderWidth: 1,
                 borderColor: active ? palette.glassBorder : "transparent",
                 backgroundColor: active ? palette.muted : "transparent",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 3,
                 paddingHorizontal: 4,
               }}
             >
@@ -157,20 +175,29 @@ export function GlassDock({
                   </View>
                 )}
               </View>
-              <Text
-                style={{
-                  color,
-                  fontSize: 12.5,
-                  fontFamily: typography.strong,
-                  textAlign: "center",
-                }}
+              <Animated.View
+                accessible={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={[{ overflow: "hidden" }, labelStyle]}
               >
-                {label}
-              </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color,
+                    fontSize: 12.5,
+                    lineHeight: 18,
+                    fontFamily: typography.strong,
+                    textAlign: "center",
+                  }}
+                >
+                  {label}
+                </Text>
+              </Animated.View>
             </MotionPressable>
           );
         })}
-      </View>
+      </Animated.View>
     </View>
   );
 }

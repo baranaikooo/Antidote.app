@@ -101,7 +101,7 @@ export function UpdateNotice() {
 
 export function AppUpdateSettings() {
   const {
-    installedDetail,
+    installedVersion,
     readyToReload,
     busy,
     statusMessage,
@@ -126,7 +126,7 @@ export function AppUpdateSettings() {
       >
         <Text style={{ color: palette.foreground, fontWeight: "600" }}>Verzia aplikácie</Text>
         <Text selectable style={{ color: palette.mutedForeground }}>
-          {installedDetail}
+          {installedVersion}
         </Text>
       </View>
 

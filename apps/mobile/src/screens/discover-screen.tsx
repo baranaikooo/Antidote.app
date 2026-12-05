@@ -40,6 +40,7 @@ import { MatchCardIdentity, ProfileCardDetails } from "@/components/profile-card
 import { SheetModal } from "@/components/sheet-modal";
 import { useAuth } from "@/lib/auth-context";
 import { swipeDirection } from "@/lib/discover-swipe";
+import { useDockScroll } from "@/lib/dock-scroll";
 import { fetchConversationInbox } from "@/lib/conversation-inbox";
 import { fetchConversationPartners } from "@/lib/conversations";
 import { useHaptic } from "@/lib/haptics";
@@ -69,6 +70,7 @@ function normalizeSearchRadius(radius: number) {
 }
 
 export function DiscoverScreen() {
+  const onDockScroll = useDockScroll("index");
   const { palette } = useAppTheme();
   const { user, profile, setProfile } = useAuth();
   const router = useRouter();
@@ -267,7 +269,9 @@ export function DiscoverScreen() {
   const accentButton = { ...button, backgroundColor: palette.accent, minHeight: 50 };
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onDockScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={{
           paddingTop: insets.top + 12,
           paddingBottom: 96 + insets.bottom,
@@ -479,7 +483,7 @@ export function DiscoverScreen() {
             )}
           </View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <SheetModal
         visible={filterOpen}

@@ -1,7 +1,6 @@
 import {
   canWithdrawLiveness,
   livenessConsent,
-  livenessDescription,
   livenessMessages,
   livenessRequest,
   livenessStatus,
@@ -10,9 +9,9 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { ExternalLink, ScanFace, ShieldCheck } from "lucide-react-native";
-import { useState } from "react";
-import { Switch, Text, View } from "react-native";
+import { ScanFace, ShieldCheck } from "lucide-react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, Platform, Switch, Text, View } from "react-native";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { MotionPressable } from "@/components/motion-pressable";
 import { supabase } from "@/lib/supabase";
@@ -23,13 +22,11 @@ const statusEntrance = FadeIn.duration(150).reduceMotion(ReduceMotion.System);
 
 function Action({
   label,
-  openLink,
   primary,
   disabled,
   onPress,
 }: {
   label: string;
-  openLink?: boolean;
   primary?: boolean;
   disabled?: boolean;
   onPress: () => void;
@@ -38,7 +35,7 @@ function Action({
   const color = primary ? palette.accentForeground : palette.foreground;
   return (
     <MotionPressable
-      accessibilityRole={openLink ? "link" : "button"}
+      accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -55,7 +52,6 @@ function Action({
       }}
     >
       <Text style={{ color, fontFamily: typography.strong, flexShrink: 1 }}>{label}</Text>
-      {openLink && <ExternalLink size={16} color={color} />}
     </MotionPressable>
   );
 }
@@ -75,12 +71,55 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
   const [consent, setConsent] = useState(false);
   const [confirmWithdrawal, setConfirmWithdrawal] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const browserOpen = useRef(false);
   const status = useQuery({
     queryKey,
     retry: false,
     gcTime: 0,
     queryFn: () => loadVerification("status"),
   });
+  const { refetch } = status;
+  const finishVerification = useCallback(() => {
+    if (!browserOpen.current) return;
+    browserOpen.current = false;
+    setOpening(false);
+    void refetch();
+  }, [refetch]);
+
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") finishVerification();
+    });
+    return () => sub.remove();
+  }, [finishVerification]);
+
+  async function openVerification(url: string) {
+    if (browserOpen.current) return;
+    setOpenFailed(false);
+    try {
+      const target = new URL(url);
+      if (target.origin !== "https://verify.didit.me" || target.username || target.password) {
+        setOpenFailed(true);
+        return;
+      }
+      browserOpen.current = true;
+      setOpening(true);
+      const result = await WebBrowser.openBrowserAsync(target.href, {
+        createTask: false,
+        toolbarColor: palette.surface,
+        dismissButtonStyle: "close",
+      });
+      if (Platform.OS !== "android" || result.type !== WebBrowser.WebBrowserResultType.OPENED) {
+        finishVerification();
+      }
+    } catch {
+      browserOpen.current = false;
+      setOpening(false);
+      setOpenFailed(true);
+    }
+  }
   const change = useMutation({
     mutationFn: async (action: "start" | "withdraw") => {
       await queryClient.cancelQueries({ queryKey });
@@ -97,10 +136,14 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
   const verification = status.data;
   const state = verification?.state;
   const url = verification?.url;
-  const busy = change.isPending || status.isFetching;
+  const busy = change.isPending || status.isFetching || opening;
   const canStart = state === "ready";
   const verified = state === "verified";
-  const message = busy ? "Načítavam…" : verification ? livenessStatus(verification) : "";
+  const message = busy
+    ? "Načítavam…"
+    : state === "pending"
+      ? "Overenie prebieha. Po návrate sa stav načíta automaticky."
+      : verification ? livenessStatus(verification) : "";
   const showRefresh = !verified && !canStart && !confirmWithdrawal && (!!verification || status.isError);
   const StatusIcon = verified ? ShieldCheck : ScanFace;
 
@@ -136,7 +179,8 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
         </Text>
       </View>
       <Text style={{ color: palette.mutedForeground, fontSize: 15, lineHeight: 22 }}>
-        {livenessDescription}
+        Didit pomocou krátkej selfie overí, či je pred kamerou živý človek.
+        Overenie je dobrovoľné a výsledok potvrdzuje iba živosť.
       </Text>
       {!!message && (
         <Animated.Text
@@ -185,20 +229,20 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
             label="Spustiť overenie"
             primary
             disabled={busy || !consent}
-            onPress={() => change.mutate("start")}
+            onPress={() => change.mutate("start", {
+              onSuccess: (next) => {
+                if (next.state === "pending" && next.url) void openVerification(next.url);
+              },
+            })}
           />
         </>
       )}
-      {url && !confirmWithdrawal && (
+      {state === "pending" && url && !confirmWithdrawal && (
         <Action
-          label="Otvoriť Didit"
-          openLink
+          label="Pokračovať v overení"
           primary
           disabled={busy}
-          onPress={() => {
-            setOpenFailed(false);
-            void WebBrowser.openBrowserAsync(url).catch(() => setOpenFailed(true));
-          }}
+          onPress={() => void openVerification(url)}
         />
       )}
       {showRefresh && (

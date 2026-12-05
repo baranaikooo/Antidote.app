@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  acceptNotificationPrimer,
   clearDeliveredNotifications,
-  DEFAULT_ALERT_OPTIONS,
-  saveNotificationOptions,
+  dismissNotificationPrimer,
+  shouldShowNotificationPrimer,
 } from "./notifications";
 
 const mocks = vi.hoisted(() => ({
@@ -11,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   getDevicePushTokenAsync: vi.fn(),
   getSession: vi.fn(),
   rpc: vi.fn(),
+  preferences: new Map<string, string>(),
+  getPermissionsAsync: vi.fn(),
 }));
 
 vi.mock("expo", () => ({
@@ -22,13 +25,19 @@ vi.mock("expo", () => ({
 }));
 vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 vi.mock("expo-notifications", () => ({
-  getPermissionsAsync: async () => ({ granted: true }),
+  getPermissionsAsync: mocks.getPermissionsAsync,
   getDevicePushTokenAsync: mocks.getDevicePushTokenAsync,
   setNotificationChannelAsync: vi.fn(),
   AndroidImportance: { DEFAULT: 3 },
   AndroidNotificationVisibility: { PRIVATE: 0 },
 }));
-vi.mock("./storage", () => ({ kv: { set: vi.fn() } }));
+vi.mock("./storage", () => ({
+  kv: {
+    get: (key: string) => mocks.preferences.get(key),
+    set: (key: string, value: string) => mocks.preferences.set(key, value),
+    remove: (key: string) => mocks.preferences.delete(key),
+  },
+}));
 vi.mock("./supabase", () => ({
   supabase: { auth: { getSession: mocks.getSession }, rpc: mocks.rpc },
 }));
@@ -36,6 +45,8 @@ vi.mock("./supabase", () => ({
 describe("private Android push registration", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.preferences.clear();
+    mocks.getPermissionsAsync.mockResolvedValue({ granted: true });
     mocks.getSession.mockResolvedValue({
       data: { session: { user: { id: "my-account" }, access_token: "active-session" } },
     });
@@ -44,16 +55,13 @@ describe("private Android push registration", () => {
     mocks.rpc.mockResolvedValue({ error: null });
   });
 
-  it("binds the FCM token to the audience returned by the native module", async () => {
-    const options = { chat_messages: true, voice_replies: false };
-    await expect(
-      saveNotificationOptions("my-account", options, DEFAULT_ALERT_OPTIONS),
-    ).resolves.toBe(true);
+  it("binds the FCM token to the native audience when accepting the first-launch prompt", async () => {
+    await expect(acceptNotificationPrimer("my-account")).resolves.toBe(true);
     expect(mocks.prepare).toHaveBeenCalledExactlyOnceWith("my-account");
-    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("register_android_preview_device", {
+    expect(mocks.rpc).toHaveBeenNthCalledWith(2, "register_android_preview_device", {
       p_token: "fcm-token",
       p_chat_messages: true,
-      p_voice_replies: false,
+      p_voice_replies: true,
       p_preview_audience: "local-audience",
     });
   });
@@ -63,12 +71,16 @@ describe("private Android push registration", () => {
       clearDeliveredNotifications();
       return { data: "late-fcm-token" };
     });
-    const options = { chat_messages: true, voice_replies: false };
-    await expect(
-      saveNotificationOptions("my-account", options, DEFAULT_ALERT_OPTIONS),
-    ).rejects.toThrow("Účet sa zmenil");
+    await expect(acceptNotificationPrimer("my-account")).rejects.toThrow("Účet sa zmenil");
     expect(mocks.clear).toHaveBeenCalledOnce();
     expect(mocks.prepare).not.toHaveBeenCalled();
-    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("android_notification_options");
+  });
+
+  it("keeps the first-launch prompt dismissed even if Android still allows permission requests", async () => {
+    mocks.getPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: true });
+    await expect(shouldShowNotificationPrimer()).resolves.toBe(true);
+    dismissNotificationPrimer();
+    await expect(shouldShowNotificationPrimer()).resolves.toBe(false);
   });
 });

@@ -3,7 +3,6 @@ import {
   AUTO_CHECK_COOLDOWN_MS,
   canCheckForOtaUpdates,
   didJustApplyOtaUpdate,
-  formatInstalledUpdateDetail,
   resolveUpdateNoticeKind,
   shouldRunAutoUpdateCheck,
 } from "./app-updates-logic";
@@ -75,25 +74,5 @@ describe("app-updates-logic", () => {
         installedJustNow: true,
       }),
     ).toBe("installed");
-  });
-
-  it("formats version detail with channel and short OTA id when running OTA", () => {
-    expect(
-      formatInstalledUpdateDetail({
-        version: "1.0.0",
-        channel: "preview",
-        updateId: "12345678-aaaa-bbbb-cccc-ddddeeeeffff",
-        isEmbeddedLaunch: false,
-      }),
-    ).toBe("1.0.0 • preview • OTA 12345678");
-
-    expect(
-      formatInstalledUpdateDetail({
-        version: "1.0.0",
-        channel: null,
-        updateId: "12345678-aaaa",
-        isEmbeddedLaunch: true,
-      }),
-    ).toBe("1.0.0");
   });
 });
