@@ -7,6 +7,7 @@ import {
   useWindowDimensions,
   type ModalProps,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
   ReduceMotion,
@@ -23,7 +24,10 @@ export function SheetModal({
   visible = true,
   onRequestClose,
   children,
-}: Pick<ModalProps, "visible" | "onRequestClose" | "children">) {
+  avoidKeyboard = false,
+}: Pick<ModalProps, "visible" | "onRequestClose" | "children"> & {
+  avoidKeyboard?: boolean;
+}) {
   const reduceMotion = useReducedMotion();
   const { height } = useWindowDimensions();
   const offscreenY = Math.max(height, 400);
@@ -39,13 +43,13 @@ export function SheetModal({
   useEffect(() => {
     const targetY = offscreenYRef.current;
     if (visible) {
+      if (!renderedRef.current && !reduceMotion) translateY.set(targetY);
       renderedRef.current = true;
       setRendered(true);
       if (reduceMotion) {
         translateY.set(0);
         return;
       }
-      translateY.set(targetY);
       translateY.set(
         withTiming(0, { duration: 260, easing: sheetEasing, reduceMotion: ReduceMotion.System }),
       );
@@ -98,7 +102,15 @@ export function SheetModal({
           pointerEvents="box-none"
           style={[{ flex: 1, justifyContent: "flex-end" }, sheetStyle]}
         >
-          {children}
+          {avoidKeyboard ? (
+            <KeyboardAvoidingView
+              behavior="padding"
+              pointerEvents="box-none"
+              style={{ flex: 1, justifyContent: "flex-end" }}
+            >
+              {children}
+            </KeyboardAvoidingView>
+          ) : children}
         </Animated.View>
       </View>
     </Modal>

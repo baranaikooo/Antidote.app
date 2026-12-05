@@ -39,6 +39,7 @@ import { MotionPressable } from "@/components/motion-pressable";
 import { MatchCardIdentity, ProfileCardDetails } from "@/components/profile-card-details";
 import { SheetModal } from "@/components/sheet-modal";
 import { useAuth } from "@/lib/auth-context";
+import { swipeDirection } from "@/lib/discover-swipe";
 import { fetchConversationInbox } from "@/lib/conversation-inbox";
 import { fetchConversationPartners } from "@/lib/conversations";
 import { useHaptic } from "@/lib/haptics";
@@ -160,11 +161,9 @@ export function DiscoverScreen() {
     },
     onDeactivate: ({ canceled, translationX, translationY, velocityX }) => {
       "worklet";
-      const direction = translationX < 0 ? 1 : -1;
+      const direction = swipeDirection(translationX, translationY, velocityX, canceled);
       if (
-        !canceled &&
-        Math.abs(translationX) >= 56 &&
-        Math.abs(translationX) > Math.abs(translationY) * 1.2 &&
+        direction !== 0 &&
         (direction === 1 ? canGoForward : canGoBack)
       ) {
         dragX.set(0);

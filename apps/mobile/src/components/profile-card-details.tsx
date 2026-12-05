@@ -345,7 +345,7 @@ export function ProfileSong({
         style={{
           flexDirection: "row",
           alignItems: "center",
-          gap: 8,
+          gap: selectionAction ? 4 : 8,
           padding: selectionAction ? 0 : 8,
           borderRadius: 14,
           backgroundColor: selectionAction ? "transparent" : palette.muted,
@@ -404,8 +404,8 @@ export function ProfileSong({
         >
           <ExternalLink size={17} color={palette.foreground} />
         </Pressable>
+        {selectionAction}
       </View>
-      {selectionAction}
       {playbackError && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
           Skladbu sa nepodarilo prehrať alebo otvoriť.

@@ -961,7 +961,7 @@ function MusicSheet({
   }
 
   return (
-    <ProfileSheet title="Obľúbená skladba" onClose={close} closeDisabled={busy}>
+    <ProfileSheet title="Obľúbená skladba" onClose={close} closeDisabled={busy} fullHeight>
       <Text style={{ color: palette.mutedForeground }}>
         Vyhľadaj skladbu alebo vlož odkaz zo Spotify.
       </Text>
@@ -1020,14 +1020,12 @@ function MusicSheet({
               pause.current = fn;
             }}
             selectionAction={
-              <View style={{ alignItems: "flex-end" }}>
-                <ProfileAction
-                  label="Vybrať"
-                  primary
-                  disabled={busy}
-                  onPress={() => void save(song)}
-                />
-              </View>
+              <ProfileAction
+                label="Vybrať"
+                primary
+                disabled={busy}
+                onPress={() => void save(song)}
+              />
             }
           />
         ))}

@@ -64,17 +64,20 @@ export function ProfileSheet({
   title,
   onClose,
   closeDisabled = false,
+  fullHeight = false,
   children,
 }: {
   title: string;
   onClose: () => void;
   closeDisabled?: boolean;
+  fullHeight?: boolean;
   children: ReactNode;
 }) {
   const { palette } = useAppTheme();
   const insets = useSafeAreaInsets();
   return (
     <SheetModal
+      avoidKeyboard={fullHeight}
       onRequestClose={() => {
         if (!closeDisabled) onClose();
       }}
@@ -85,6 +88,7 @@ export function ProfileSheet({
           borderTopLeftRadius: 26,
           borderTopRightRadius: 26,
           maxHeight: "88%",
+          height: fullHeight ? "88%" : undefined,
           borderWidth: 1,
           borderColor: palette.glassBorder,
         }}
@@ -129,6 +133,7 @@ export function ProfileSheet({
           </MotionPressable>
         </View>
         <ScrollView
+          style={fullHeight ? { flex: 1 } : undefined}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentContainerStyle={{
