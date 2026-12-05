@@ -24,7 +24,7 @@ const OPTIONS = [
   { value: "love", label: "Možnosť zamilovať sa", icon: Heart },
 ] as const;
 
-const entering = FadeInUp.duration(220).reduceMotion(ReduceMotion.System);
+const entering = FadeInUp.duration(270).reduceMotion(ReduceMotion.System);
 
 function GoogleMark() {
   return (

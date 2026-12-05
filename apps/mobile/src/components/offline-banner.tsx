@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
-const entering = FadeInUp.duration(220).reduceMotion(ReduceMotion.System);
+const entering = FadeInUp.duration(270).reduceMotion(ReduceMotion.System);
 const exiting = FadeOut.duration(150).reduceMotion(ReduceMotion.System);
 
 export function OfflineBanner() {
