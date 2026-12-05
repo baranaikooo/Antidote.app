@@ -2935,7 +2935,6 @@ html.dark {
 .theme-toggle-button,
 .profile-settings-button,
 .antidote-select-menu,
-.liquid-sheet,
 .conversation-header,
 .conversation-composer,
 .permission-primer-dock {
@@ -2965,7 +2964,6 @@ html.dark {
 .update-notice,
 .editorial-dock,
 .antidote-select-menu,
-.liquid-sheet,
 .conversation-header,
 .conversation-composer,
 .permission-primer-dock {
@@ -2988,7 +2986,23 @@ html.dark {
 
 .liquid-sheet {
   border-radius: 1.75rem 1.75rem 0 0;
+  background: var(--card);
   padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+}
+
+.liquid-sheet-overlay {
+  background: color-mix(in srgb, var(--dark-canvas) 24%, transparent);
+}
+
+.liquid-sheet[data-vaul-drawer][data-state="open"],
+.liquid-sheet-overlay[data-vaul-overlay][data-state="open"] {
+  animation-duration: 250ms;
+}
+
+.liquid-sheet[data-vaul-drawer][data-state="closed"],
+.liquid-sheet-overlay[data-vaul-overlay][data-state="closed"] {
+  animation-duration: 180ms;
+  animation-timing-function: ease-in-out;
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
@@ -3014,7 +3028,6 @@ html.dark {
   .theme-toggle-button,
   .profile-settings-button,
   .antidote-select-menu,
-  .liquid-sheet,
   .conversation-header,
   .conversation-composer,
   .permission-primer-dock {

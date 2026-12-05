@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Modal, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   FadeIn,
@@ -36,6 +36,7 @@ import {
 import { AntidoteLogo } from "@/components/antidote-logo";
 import { MotionPressable } from "@/components/motion-pressable";
 import { MatchCardIdentity, ProfileCardDetails } from "@/components/profile-card-details";
+import { SheetModal } from "@/components/sheet-modal";
 import { useAuth } from "@/lib/auth-context";
 import { fetchConversationInbox } from "@/lib/conversation-inbox";
 import { fetchConversationPartners } from "@/lib/conversations";
@@ -477,140 +478,136 @@ export function DiscoverScreen() {
         )}
       </ScrollView>
 
-      <Modal
+      <SheetModal
         visible={filterOpen}
-        transparent
-        animationType={reduceMotion ? "none" : "slide"}
         onRequestClose={() => {
           if (!savingFilters) setFilterOpen(false);
         }}
       >
-        <View style={{ flex: 1, backgroundColor: "#0007", justifyContent: "flex-end" }}>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            style={{ ...panel, flexGrow: 0, maxHeight: "85%" }}
-            contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 18, gap: 14 }}
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          style={{ ...panel, backgroundColor: palette.surface, flexGrow: 0, maxHeight: "85%" }}
+          contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 18, gap: 14 }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
           >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
+            <Text
+              accessibilityRole="header"
+              style={{ color: palette.foreground, fontSize: 20, fontWeight: "800" }}
             >
-              <Text
-                accessibilityRole="header"
-                style={{ color: palette.foreground, fontSize: 20, fontWeight: "800" }}
-              >
-                Filtre odporúčaní
-              </Text>
-              <MotionPressable
-                accessibilityRole="button"
-                accessibilityLabel="Zavrieť filtre"
-                disabled={savingFilters}
-                onPress={() => setFilterOpen(false)}
-                style={button}
-              >
-                <X size={20} color={palette.foreground} />
-              </MotionPressable>
-            </View>
-            <Text style={{ color: palette.mutedForeground }}>
-              V Spojeniach uvidíš iba ľudí v nastavenej vzdialenosti.
+              Filtre odporúčaní
             </Text>
-            <View style={{ backgroundColor: palette.background, borderRadius: 14, padding: 12 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Text style={{ color: palette.mutedForeground, flex: 1 }}>
-                  Maximálna vzdialenosť
-                </Text>
-                <View
-                  style={{
-                    backgroundColor: palette.muted,
-                    borderRadius: 999,
-                    paddingHorizontal: 9,
-                    paddingVertical: 5,
-                  }}
-                >
-                  <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
-                    {formatSearchRange(draftRadius)}
-                  </Text>
-                </View>
-              </View>
-              <Slider
-                value={draftRadius}
-                minimumValue={MIN_SEARCH_RADIUS}
-                maximumValue={WORLDWIDE_RADIUS}
-                step={SEARCH_RADIUS_STEP}
-                onValueChange={(radius) => setDraftRadius(normalizeSearchRadius(radius))}
-                disabled={savingFilters}
-                minimumTrackTintColor={palette.accent}
-                thumbTintColor={palette.accent}
-                accessibilityLabel="Maximálna vzdialenosť"
-              />
-              <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                <Text style={{ color: palette.mutedForeground }}>5 km</Text>
-                <Text style={{ color: palette.mutedForeground }}>Celý svet</Text>
-              </View>
-            </View>
-            <Text style={{ color: palette.foreground, fontWeight: "700" }}>Koho hľadáš</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              {SEARCH_TARGETS.filter(
-                ({ value }) => profile?.gender !== "other" || value === "all",
-              ).map(({ value, label }) => {
-                const orientation =
-                  value === "all" ? "bi" : profile?.gender === value ? "homo" : "hetero";
-                const selected = draftOrientation === orientation;
-                return (
-                  <MotionPressable
-                    key={value}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    disabled={savingFilters}
-                    onPress={() => setDraftOrientation(orientation)}
-                    style={{
-                      ...button,
-                      flexGrow: 1,
-                      backgroundColor: selected ? palette.foreground : palette.muted,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: selected ? palette.background : palette.foreground,
-                        fontWeight: "700",
-                      }}
-                    >
-                      {label}
-                    </Text>
-                  </MotionPressable>
-                );
-              })}
-            </View>
-            {filterError && (
-              <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                Filtre sa nepodarilo uložiť. Skús to znova.
-              </Text>
-            )}
             <MotionPressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: savingFilters || !hasChanges }}
-              onPress={() => void applyFilters()}
-              disabled={savingFilters || !hasChanges}
-              style={{ ...accentButton, opacity: savingFilters || !hasChanges ? 0.55 : 1 }}
-            >
-              <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
-                {savingFilters ? "Ukladám…" : "Použiť filtre"}
-              </Text>
-            </MotionPressable>
-            <MotionPressable
-              accessibilityRole="button"
+              accessibilityLabel="Zavrieť filtre"
               disabled={savingFilters}
               onPress={() => setFilterOpen(false)}
               style={button}
             >
-              <Text style={{ color: palette.foreground, fontWeight: "700" }}>Zrušiť</Text>
+              <X size={20} color={palette.foreground} />
             </MotionPressable>
-          </ScrollView>
-        </View>
-      </Modal>
+          </View>
+          <Text style={{ color: palette.mutedForeground }}>
+            V Spojeniach uvidíš iba ľudí v nastavenej vzdialenosti.
+          </Text>
+          <View style={{ backgroundColor: palette.background, borderRadius: 14, padding: 12 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Text style={{ color: palette.mutedForeground, flex: 1 }}>
+                Maximálna vzdialenosť
+              </Text>
+              <View
+                style={{
+                  backgroundColor: palette.muted,
+                  borderRadius: 999,
+                  paddingHorizontal: 9,
+                  paddingVertical: 5,
+                }}
+              >
+                <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
+                  {formatSearchRange(draftRadius)}
+                </Text>
+              </View>
+            </View>
+            <Slider
+              value={draftRadius}
+              minimumValue={MIN_SEARCH_RADIUS}
+              maximumValue={WORLDWIDE_RADIUS}
+              step={SEARCH_RADIUS_STEP}
+              onValueChange={(radius) => setDraftRadius(normalizeSearchRadius(radius))}
+              disabled={savingFilters}
+              minimumTrackTintColor={palette.accent}
+              thumbTintColor={palette.accent}
+              accessibilityLabel="Maximálna vzdialenosť"
+            />
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+              <Text style={{ color: palette.mutedForeground }}>5 km</Text>
+              <Text style={{ color: palette.mutedForeground }}>Celý svet</Text>
+            </View>
+          </View>
+          <Text style={{ color: palette.foreground, fontWeight: "700" }}>Koho hľadáš</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {SEARCH_TARGETS.filter(
+              ({ value }) => profile?.gender !== "other" || value === "all",
+            ).map(({ value, label }) => {
+              const orientation =
+                value === "all" ? "bi" : profile?.gender === value ? "homo" : "hetero";
+              const selected = draftOrientation === orientation;
+              return (
+                <MotionPressable
+                  key={value}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  disabled={savingFilters}
+                  onPress={() => setDraftOrientation(orientation)}
+                  style={{
+                    ...button,
+                    flexGrow: 1,
+                    backgroundColor: selected ? palette.foreground : palette.muted,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: selected ? palette.background : palette.foreground,
+                      fontWeight: "700",
+                    }}
+                  >
+                    {label}
+                  </Text>
+                </MotionPressable>
+              );
+            })}
+          </View>
+          {filterError && (
+            <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+              Filtre sa nepodarilo uložiť. Skús to znova.
+            </Text>
+          )}
+          <MotionPressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: savingFilters || !hasChanges }}
+            onPress={() => void applyFilters()}
+            disabled={savingFilters || !hasChanges}
+            style={{ ...accentButton, opacity: savingFilters || !hasChanges ? 0.55 : 1 }}
+          >
+            <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
+              {savingFilters ? "Ukladám…" : "Použiť filtre"}
+            </Text>
+          </MotionPressable>
+          <MotionPressable
+            accessibilityRole="button"
+            disabled={savingFilters}
+            onPress={() => setFilterOpen(false)}
+            style={button}
+          >
+            <Text style={{ color: palette.foreground, fontWeight: "700" }}>Zrušiť</Text>
+          </MotionPressable>
+        </ScrollView>
+      </SheetModal>
     </View>
   );
 }

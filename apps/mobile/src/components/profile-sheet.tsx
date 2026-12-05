@@ -1,9 +1,9 @@
 import { X } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { Modal, ScrollView, Text, View, type GestureResponderEvent } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import { ScrollView, Text, View, type GestureResponderEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MotionPressable } from "@/components/motion-pressable";
+import { SheetModal } from "@/components/sheet-modal";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
@@ -73,81 +73,74 @@ export function ProfileSheet({
 }) {
   const { palette } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReducedMotion();
   return (
-    <Modal
-      visible
-      animationType={reduceMotion ? "none" : "slide"}
-      transparent
+    <SheetModal
       onRequestClose={() => {
         if (!closeDisabled) onClose();
       }}
     >
-      <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "#0007" }}>
+      <View
+        style={{
+          backgroundColor: palette.surface,
+          borderTopLeftRadius: 26,
+          borderTopRightRadius: 26,
+          maxHeight: "88%",
+          borderWidth: 1,
+          borderColor: palette.glassBorder,
+        }}
+      >
         <View
-          accessibilityViewIsModal
           style={{
-            backgroundColor: palette.surface,
-            borderTopLeftRadius: 26,
-            borderTopRightRadius: 26,
-            maxHeight: "88%",
-            borderWidth: 1,
-            borderColor: palette.glassBorder,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            paddingVertical: 8,
+            paddingHorizontal: 16,
           }}
         >
-          <View
+          <Text
+            accessibilityRole="header"
             style={{
-              flexDirection: "row",
+              flex: 1,
+              color: palette.foreground,
+              fontSize: 20,
+              fontFamily: typography.display,
+            }}
+          >
+            {title}
+          </Text>
+          <MotionPressable
+            accessibilityRole="button"
+            accessibilityLabel="Zavrieť"
+            accessibilityState={{ disabled: closeDisabled }}
+            disabled={closeDisabled}
+            onPress={onClose}
+            style={{
+              width: 44,
+              height: 44,
+              justifyContent: "center",
               alignItems: "center",
-              gap: 8,
-              paddingVertical: 8,
-              paddingHorizontal: 16,
+              borderRadius: 22,
+              backgroundColor: palette.muted,
+              opacity: closeDisabled ? 0.5 : 1,
             }}
           >
-            <Text
-              accessibilityRole="header"
-              style={{
-                flex: 1,
-                color: palette.foreground,
-                fontSize: 20,
-                fontFamily: typography.display,
-              }}
-            >
-              {title}
-            </Text>
-            <MotionPressable
-              accessibilityRole="button"
-              accessibilityLabel="Zavrieť"
-              accessibilityState={{ disabled: closeDisabled }}
-              disabled={closeDisabled}
-              onPress={onClose}
-              style={{
-                width: 44,
-                height: 44,
-                justifyContent: "center",
-                alignItems: "center",
-                borderRadius: 22,
-                backgroundColor: palette.muted,
-                opacity: closeDisabled ? 0.5 : 1,
-              }}
-            >
-              <X size={20} color={palette.foreground} />
-            </MotionPressable>
-          </View>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            contentContainerStyle={{
-              padding: 16,
-              paddingTop: 6,
-              paddingBottom: insets.bottom + 16,
-              gap: 14,
-            }}
-          >
-            {children}
-          </ScrollView>
+            <X size={20} color={palette.foreground} />
+          </MotionPressable>
         </View>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={{
+            padding: 16,
+            paddingTop: 6,
+            paddingBottom: insets.bottom + 16,
+            gap: 14,
+          }}
+        >
+          {children}
+        </ScrollView>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
