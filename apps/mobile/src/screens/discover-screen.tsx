@@ -49,8 +49,8 @@ import { typography } from "@/typography";
 const WORLDWIDE_RADIUS = 500;
 const MIN_SEARCH_RADIUS = 5;
 const SEARCH_RADIUS_STEP = 5;
-const cardEntranceRight = FadeInRight.duration(180).reduceMotion(ReduceMotion.System);
-const cardEntranceLeft = FadeInLeft.duration(180).reduceMotion(ReduceMotion.System);
+const cardEntranceRight = FadeInRight.duration(150).reduceMotion(ReduceMotion.System);
+const cardEntranceLeft = FadeInLeft.duration(150).reduceMotion(ReduceMotion.System);
 const SEARCH_TARGETS = [
   { value: "male", label: "Mužov" },
   { value: "female", label: "Ženy" },
