@@ -1,7 +1,9 @@
 import { X } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { Modal, Pressable, ScrollView, Text, View, type GestureResponderEvent } from "react-native";
+import { Modal, ScrollView, Text, View, type GestureResponderEvent } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MotionPressable } from "@/components/motion-pressable";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
@@ -22,7 +24,7 @@ export function ProfileAction({
 }) {
   const { palette } = useAppTheme();
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
@@ -54,7 +56,7 @@ export function ProfileAction({
       >
         {label}
       </Text>
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -71,10 +73,11 @@ export function ProfileSheet({
 }) {
   const { palette } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
   return (
     <Modal
       visible
-      animationType="slide"
+      animationType={reduceMotion ? "none" : "slide"}
       transparent
       onRequestClose={() => {
         if (!closeDisabled) onClose();
@@ -112,7 +115,7 @@ export function ProfileSheet({
             >
               {title}
             </Text>
-            <Pressable
+            <MotionPressable
               accessibilityRole="button"
               accessibilityLabel="Zavrieť"
               accessibilityState={{ disabled: closeDisabled }}
@@ -129,7 +132,7 @@ export function ProfileSheet({
               }}
             >
               <X size={20} color={palette.foreground} />
-            </Pressable>
+            </MotionPressable>
           </View>
           <ScrollView
             keyboardShouldPersistTaps="handled"

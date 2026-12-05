@@ -1645,7 +1645,7 @@ function AntidoteApp() {
             />
           )}
           {screen === "noOne" && profile && (
-            <div className="animate-kinetic-fade">
+            <div className="animate-fade-up">
               <Dashboard
                 profile={profile}
                 matches={savingFilters ? [] : rankedMatches}
@@ -1672,7 +1672,7 @@ function AntidoteApp() {
             </div>
           )}
           {screen === "messages" && (
-            <div className="animate-kinetic-fade">
+            <div className="animate-fade-up">
               <MessagesList
                 conversations={conversations}
                 matches={conversationPartners}
@@ -1705,7 +1705,7 @@ function AntidoteApp() {
             )}
 
           {screen === "settings" && profile && (
-            <div className="animate-kinetic-fade">
+            <div className="animate-fade-up">
               <SystemConfig
                 user={profile!}
                 onUpdateUser={
@@ -1749,7 +1749,7 @@ function AntidoteApp() {
             <LegalPage title="Kontakt" onBack={() => setScreen("settings")} body={CONTACT_BODY} />
           )}
           {screen === "profile-dossier" && profile && (
-            <div className="animate-kinetic-fade">
+            <div className="animate-fade-up">
               <AssetDossier
                 user={profile}
                 profileAutosave={profileAutosave}

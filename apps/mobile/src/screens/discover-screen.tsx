@@ -12,16 +12,18 @@ import {
   X,
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Modal,
-  PanResponder,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Modal, ScrollView, Text, View } from "react-native";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import Animated, {
+  FadeIn,
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 import {
   PRIORITY_CATEGORIES,
   computeMatchCompatibility,
@@ -32,6 +34,7 @@ import {
   type RecommendationRow,
 } from "@antidote/shared";
 import { AntidoteLogo } from "@/components/antidote-logo";
+import { MotionPressable } from "@/components/motion-pressable";
 import { MatchCardIdentity, ProfileCardDetails } from "@/components/profile-card-details";
 import { useAuth } from "@/lib/auth-context";
 import { fetchConversationInbox } from "@/lib/conversation-inbox";
@@ -44,6 +47,7 @@ import { typography } from "@/typography";
 const WORLDWIDE_RADIUS = 500;
 const MIN_SEARCH_RADIUS = 5;
 const SEARCH_RADIUS_STEP = 5;
+const cardEntrance = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 const SEARCH_TARGETS = [
   { value: "male", label: "Mužov" },
   { value: "female", label: "Ženy" },
@@ -67,6 +71,9 @@ export function DiscoverScreen() {
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  const reduceMotion = useReducedMotion();
+  const dragX = useSharedValue(0);
+  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateX: dragX.get() }] }));
   const savedRadius = normalizeSearchRadius(profile?.radiusKm ?? WORLDWIDE_RADIUS);
   const savedOrientation = profile?.orientation ?? "bi";
 
@@ -134,12 +141,33 @@ export function DiscoverScreen() {
     setOpenError(false);
     setIndex(position);
   }
-  const swipe = PanResponder.create({
-    onMoveShouldSetPanResponder: (_, { dx, dy }) =>
-      Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy) * 1.2,
-    onPanResponderRelease: (_, { dx, dy }) => {
-      if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-        selectProfile(activeIndex + (dx < 0 ? 1 : -1));
+  const canGoBack = activeIndex > 0;
+  const canGoForward = activeIndex < candidates.length - 1;
+  const swipe = usePanGesture({
+    enabled: candidates.length > 1,
+    activeOffsetX: [-18, 18],
+    failOffsetY: [-15, 15],
+    onUpdate: ({ translationX }) => {
+      "worklet";
+      if (reduceMotion) return;
+      const canMove = translationX > 0 ? canGoBack : canGoForward;
+      dragX.set(Math.max(-32, Math.min(32, translationX * (canMove ? 0.35 : 0.12))));
+    },
+    onDeactivate: ({ canceled, translationX, translationY, velocityX }) => {
+      "worklet";
+      const direction = translationX < 0 ? 1 : -1;
+      if (
+        !canceled &&
+        Math.abs(translationX) >= 56 &&
+        Math.abs(translationX) > Math.abs(translationY) * 1.2 &&
+        (direction === 1 ? canGoForward : canGoBack)
+      ) {
+        dragX.set(0);
+        scheduleOnRN(selectProfile, activeIndex + direction);
+        return;
+      }
+      if (!reduceMotion && dragX.get() !== 0) {
+        dragX.set(withSpring(0, { duration: 400, dampingRatio: 0.8, velocity: velocityX * 0.2 }));
       }
     },
   });
@@ -258,7 +286,7 @@ export function DiscoverScreen() {
           >
             Spojenia
           </Text>
-          <Pressable
+          <MotionPressable
             accessibilityRole="button"
             accessibilityLabel={`Filtre odporúčaní, aktuálne ${formatSearchRange(savedRadius)}`}
             accessibilityState={{ expanded: filterOpen }}
@@ -283,11 +311,11 @@ export function DiscoverScreen() {
             <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
               {formatSearchRange(savedRadius)}
             </Text>
-          </Pressable>
+          </MotionPressable>
         </View>
 
         {unread && replyPartner && (
-          <Pressable
+          <MotionPressable
             accessibilityRole="button"
             onPress={() => router.push(`/thread/${unread.id}`)}
             style={{ ...button, ...panel, justifyContent: "space-between", paddingVertical: 8 }}
@@ -297,11 +325,11 @@ export function DiscoverScreen() {
               Nová správa · {replyPartner.name}
             </Text>
             <ChevronRight size={20} color={palette.foreground} />
-          </Pressable>
+          </MotionPressable>
         )}
 
         {current ? (
-          <View {...swipe.panHandlers} style={{ gap: 12 }}>
+          <View style={{ gap: 12 }}>
             {candidates.length > 1 && (
               <View
                 style={{
@@ -310,7 +338,7 @@ export function DiscoverScreen() {
                   justifyContent: "space-between",
                 }}
               >
-                <Pressable
+                <MotionPressable
                   accessibilityRole="button"
                   accessibilityLabel="Predchádzajúci profil"
                   disabled={activeIndex === 0}
@@ -319,14 +347,14 @@ export function DiscoverScreen() {
                 >
                   <ChevronLeft size={18} color={palette.foreground} />
                   <Text style={{ color: palette.foreground }}>Predošlý</Text>
-                </Pressable>
+                </MotionPressable>
                 <Text
                   accessibilityLabel={`Profil ${activeIndex + 1} z ${candidates.length}, ${current.name}`}
                   style={{ color: palette.mutedForeground }}
                 >
                   {activeIndex + 1} / {candidates.length}
                 </Text>
-                <Pressable
+                <MotionPressable
                   accessibilityRole="button"
                   accessibilityLabel="Ďalší profil"
                   disabled={activeIndex === candidates.length - 1}
@@ -335,64 +363,69 @@ export function DiscoverScreen() {
                 >
                   <Text style={{ color: palette.foreground }}>Ďalší</Text>
                   <ChevronRight size={18} color={palette.foreground} />
-                </Pressable>
+                </MotionPressable>
               </View>
             )}
-            <View style={{ ...panel, overflow: "hidden" }}>
-              <View style={{ backgroundColor: palette.glassBgStrong, padding: 16, gap: 12 }}>
-                <MatchCardIdentity
-                  name={current.name}
-                  age={current.age}
-                  city={current.city}
-                  distanceKm={distanceReason && !sharedReason ? undefined : current.distanceKm}
-                  seed={current.id}
-                />
-                {reason && (
-                  <View
-                    style={{
-                      backgroundColor: palette.muted,
-                      padding: 10,
-                      borderRadius: 12,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <Compass size={16} color={palette.accentInk} />
-                    <Text style={{ flex: 1, color: palette.foreground, fontSize: 13 }}>
-                      {reason}
-                    </Text>
-                  </View>
-                )}
-              </View>
-              <View style={{ padding: 16, paddingTop: 4, gap: 12 }}>
-                <ProfileCardDetails
-                  key={current.id}
-                  answer={current.shared_reflection}
-                  prompt={current.featured_prompt}
-                  compatibility={compatibility}
-                  favoriteSong={current.favoriteSong}
-                  voiceIntroUrl={voiceQuery.data}
-                  voiceIntroDuration={current.voiceIntroDuration}
-                  voiceIntroLoading={voiceQuery.isLoading}
-                  opener={
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => void openChat(current)}
-                      disabled={startingChat}
-                      style={accentButton}
+            <GestureDetector gesture={swipe} touchAction="pan-y">
+              <Animated.View
+                key={current.id}
+                entering={cardEntrance}
+                style={[{ ...panel, overflow: "hidden" }, dragStyle]}
+              >
+                <View style={{ backgroundColor: palette.glassBgStrong, padding: 16, gap: 12 }}>
+                  <MatchCardIdentity
+                    name={current.name}
+                    age={current.age}
+                    city={current.city}
+                    distanceKm={distanceReason && !sharedReason ? undefined : current.distanceKm}
+                    seed={current.id}
+                  />
+                  {reason && (
+                    <View
+                      style={{
+                        backgroundColor: palette.muted,
+                        padding: 10,
+                        borderRadius: 12,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
                     >
-                      <Text
-                        style={{ color: palette.accentForeground, fontWeight: "700", fontSize: 15 }}
-                      >
-                        {startingChat ? "Otváram rozhovor…" : "Otvoriť spoločnú otázku"}
+                      <Compass size={16} color={palette.accentInk} />
+                      <Text style={{ flex: 1, color: palette.foreground, fontSize: 13 }}>
+                        {reason}
                       </Text>
-                      <MessageCircle size={18} color={palette.accentForeground} />
-                    </Pressable>
-                  }
-                />
-              </View>
-            </View>
+                    </View>
+                  )}
+                </View>
+                <View style={{ padding: 16, paddingTop: 4, gap: 12 }}>
+                  <ProfileCardDetails
+                    answer={current.shared_reflection}
+                    prompt={current.featured_prompt}
+                    compatibility={compatibility}
+                    favoriteSong={current.favoriteSong}
+                    voiceIntroUrl={voiceQuery.data}
+                    voiceIntroDuration={current.voiceIntroDuration}
+                    voiceIntroLoading={voiceQuery.isLoading}
+                    opener={
+                      <MotionPressable
+                        accessibilityRole="button"
+                        onPress={() => void openChat(current)}
+                        disabled={startingChat}
+                        style={accentButton}
+                      >
+                        <Text
+                          style={{ color: palette.accentForeground, fontWeight: "700", fontSize: 15 }}
+                        >
+                          {startingChat ? "Otváram rozhovor…" : "Otvoriť spoločnú otázku"}
+                        </Text>
+                        <MessageCircle size={18} color={palette.accentForeground} />
+                      </MotionPressable>
+                    }
+                  />
+                </View>
+              </Animated.View>
+            </GestureDetector>
             {openError && (
               <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
                 Rozhovor sa nepodarilo otvoriť. Skús to znova.
@@ -431,14 +464,14 @@ export function DiscoverScreen() {
                   : "Odporúčania sa tu objavia, keď budú dostupné."}
             </Text>
             {matchesQuery.isError && (
-              <Pressable
+              <MotionPressable
                 accessibilityRole="button"
                 onPress={() => void matchesQuery.refetch()}
                 style={{ ...button, alignSelf: "flex-start" }}
               >
                 <RefreshCw size={17} color={palette.foreground} />
                 <Text style={{ color: palette.foreground, fontWeight: "700" }}>Skúsiť znova</Text>
-              </Pressable>
+              </MotionPressable>
             )}
           </View>
         )}
@@ -447,7 +480,7 @@ export function DiscoverScreen() {
       <Modal
         visible={filterOpen}
         transparent
-        animationType="slide"
+        animationType={reduceMotion ? "none" : "slide"}
         onRequestClose={() => {
           if (!savingFilters) setFilterOpen(false);
         }}
@@ -471,7 +504,7 @@ export function DiscoverScreen() {
               >
                 Filtre odporúčaní
               </Text>
-              <Pressable
+              <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Zavrieť filtre"
                 disabled={savingFilters}
@@ -479,7 +512,7 @@ export function DiscoverScreen() {
                 style={button}
               >
                 <X size={20} color={palette.foreground} />
-              </Pressable>
+              </MotionPressable>
             </View>
             <Text style={{ color: palette.mutedForeground }}>
               V Spojeniach uvidíš iba ľudí v nastavenej vzdialenosti.
@@ -527,7 +560,7 @@ export function DiscoverScreen() {
                   value === "all" ? "bi" : profile?.gender === value ? "homo" : "hetero";
                 const selected = draftOrientation === orientation;
                 return (
-                  <Pressable
+                  <MotionPressable
                     key={value}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
@@ -547,7 +580,7 @@ export function DiscoverScreen() {
                     >
                       {label}
                     </Text>
-                  </Pressable>
+                  </MotionPressable>
                 );
               })}
             </View>
@@ -556,7 +589,7 @@ export function DiscoverScreen() {
                 Filtre sa nepodarilo uložiť. Skús to znova.
               </Text>
             )}
-            <Pressable
+            <MotionPressable
               accessibilityRole="button"
               accessibilityState={{ disabled: savingFilters || !hasChanges }}
               onPress={() => void applyFilters()}
@@ -566,15 +599,15 @@ export function DiscoverScreen() {
               <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
                 {savingFilters ? "Ukladám…" : "Použiť filtre"}
               </Text>
-            </Pressable>
-            <Pressable
+            </MotionPressable>
+            <MotionPressable
               accessibilityRole="button"
               disabled={savingFilters}
               onPress={() => setFilterOpen(false)}
               style={button}
             >
               <Text style={{ color: palette.foreground, fontWeight: "700" }}>Zrušiť</Text>
-            </Pressable>
+            </MotionPressable>
           </ScrollView>
         </View>
       </Modal>

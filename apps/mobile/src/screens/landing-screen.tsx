@@ -4,7 +4,6 @@ import { Check, Compass, Heart, Moon, Sun } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   Text,
   useWindowDimensions,
@@ -14,6 +13,7 @@ import Animated, { FadeInUp, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { AntidoteLogo } from "@/components/antidote-logo";
+import { MotionPressable } from "@/components/motion-pressable";
 import { useAuth } from "@/lib/auth-context";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
@@ -99,14 +99,14 @@ export function LandingScreen() {
               Antidote
             </Text>
           </View>
-          <Pressable
+          <MotionPressable
             onPress={() => {
               haptic("tap");
               toggleTheme();
             }}
             accessibilityLabel={isDark ? "Prepnúť na svetlý vzhľad" : "Prepnúť na tmavý vzhľad"}
             accessibilityRole="button"
-            style={({ pressed }) => ({
+            style={{
               position: "absolute",
               right: 0,
               width: 46,
@@ -117,16 +117,15 @@ export function LandingScreen() {
               borderColor: palette.glassBorder,
               alignItems: "center",
               justifyContent: "center",
-              transform: [{ scale: pressed ? 0.95 : 1 }],
               boxShadow: "0 8px 20px -6px #1e181729",
-            })}
+            }}
           >
             {isDark ? (
               <Sun size={18} color={palette.foreground} />
             ) : (
               <Moon size={18} color={palette.foreground} />
             )}
-          </Pressable>
+          </MotionPressable>
         </View>
 
         <View
@@ -176,7 +175,7 @@ export function LandingScreen() {
               const tint = value === "travel" ? palette.sage : palette.accent;
               const ink = value === "travel" ? palette.sageForeground : palette.accentForeground;
               return (
-                <Pressable
+                <MotionPressable
                   key={value}
                   onPress={() => {
                     haptic("medium");
@@ -184,7 +183,7 @@ export function LandingScreen() {
                   }}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
-                  style={({ pressed }) => ({
+                  style={{
                     flex: 1,
                     minHeight: Math.max(124, Math.min(176, width * 0.26)),
                     gap: 18,
@@ -195,8 +194,7 @@ export function LandingScreen() {
                     backgroundColor: palette.card,
                     overflow: "hidden",
                     boxShadow: shadow,
-                    transform: [{ scale: pressed ? 0.97 : 1 }],
-                  })}
+                  }}
                 >
                   {selected && (
                     <View
@@ -253,7 +251,7 @@ export function LandingScreen() {
                   >
                     {label}
                   </Text>
-                </Pressable>
+                </MotionPressable>
               );
             })}
           </View>
@@ -285,7 +283,7 @@ export function LandingScreen() {
               >
                 Podľa odpovedí ti odporučíme ľudí.
               </Text>
-              <Pressable
+              <MotionPressable
                 onPress={() => {
                   haptic("medium");
                   void signInWithGoogle();
@@ -294,7 +292,7 @@ export function LandingScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Pokračovať cez Google"
                 accessibilityState={{ disabled: signingIn, busy: signingIn }}
-                style={({ pressed }) => ({
+                style={{
                   minHeight: 56,
                   borderRadius: 16,
                   borderWidth: 1.5,
@@ -306,9 +304,8 @@ export function LandingScreen() {
                   gap: 12,
                   paddingHorizontal: 20,
                   opacity: signingIn ? 0.4 : 1,
-                  boxShadow: pressed ? "none" : shadow,
-                  transform: [{ translateY: pressed ? 2 : 0 }],
-                })}
+                  boxShadow: shadow,
+                }}
               >
                 {signingIn ? (
                   <ActivityIndicator color={palette.background} />
@@ -326,7 +323,7 @@ export function LandingScreen() {
                     </Text>
                   </>
                 )}
-              </Pressable>
+              </MotionPressable>
               {appleAvailable && (
                 <View
                   pointerEvents={signingIn ? "none" : "auto"}
@@ -359,7 +356,7 @@ export function LandingScreen() {
           }}
         >
           <Link href="/legal/privacy" asChild>
-            <Pressable
+            <MotionPressable
               accessibilityRole="link"
               style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 4 }}
             >
@@ -373,13 +370,13 @@ export function LandingScreen() {
               >
                 Ochrana súkromia
               </Text>
-            </Pressable>
+            </MotionPressable>
           </Link>
           <Text accessible={false} style={{ color: palette.mutedForeground }}>
             ·
           </Text>
           <Link href="/legal/terms" asChild>
-            <Pressable
+            <MotionPressable
               accessibilityRole="link"
               style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 4 }}
             >
@@ -393,7 +390,7 @@ export function LandingScreen() {
               >
                 Podmienky
               </Text>
-            </Pressable>
+            </MotionPressable>
           </Link>
         </View>
       </View>
