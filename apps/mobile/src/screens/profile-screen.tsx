@@ -982,11 +982,13 @@ function MusicSheet({
           fontSize: 15,
         }}
       />
-      <ProfileAction
-        label={searching ? "Hľadám…" : "Hľadať"}
-        disabled={searching || query.trim().length < 2 || busy}
-        onPress={submit}
-      />
+      <View style={{ alignItems: "flex-end" }}>
+        <ProfileAction
+          label={searching ? "Hľadám…" : "Hľadať"}
+          disabled={searching || query.trim().length < 2 || busy}
+          onPress={submit}
+        />
+      </View>
       {failed && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
           Skladby sa nepodarilo načítať. Skús to znova.
@@ -1000,20 +1002,34 @@ function MusicSheet({
       {!searching && !failed && results.length === 0 && (
         <Text style={{ color: palette.mutedForeground }}>Nenašli sa žiadne skladby.</Text>
       )}
+      {!searching && results.length > 0 && (
+        <Text
+          accessibilityRole="header"
+          style={{ color: palette.foreground, fontWeight: "700" }}
+        >
+          {query.trim().length < 2 ? "Návrhy skladieb" : "Výsledky vyhľadávania"}
+        </Text>
+      )}
       <View style={{ gap: 8 }}>
         {results.map((song) => (
-          <View key={song.id} style={{ gap: 5 }}>
-            <ProfileSong
-              song={song}
-              beforePlay={() => pause.current?.()}
-              registerPause={(fn) => {
-                pause.current = fn;
-              }}
-            />
-            <View style={{ alignItems: "flex-end" }}>
-              <ProfileAction label="Vybrať" disabled={busy} onPress={() => void save(song)} />
-            </View>
-          </View>
+          <ProfileSong
+            key={song.id}
+            song={song}
+            beforePlay={() => pause.current?.()}
+            registerPause={(fn) => {
+              pause.current = fn;
+            }}
+            selectionAction={
+              <View style={{ alignItems: "flex-end" }}>
+                <ProfileAction
+                  label="Vybrať"
+                  primary
+                  disabled={busy}
+                  onPress={() => void save(song)}
+                />
+              </View>
+            }
+          />
         ))}
       </View>
       {current && (

@@ -17,8 +17,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-const slideInEasing = Easing.bezier(0.22, 1, 0.36, 1);
-const slideOutEasing = Easing.in(Easing.cubic);
+const sheetEasing = Easing.bezier(0.23, 1, 0.32, 1);
 
 export function SheetModal({
   visible = true,
@@ -48,7 +47,7 @@ export function SheetModal({
       }
       translateY.set(targetY);
       translateY.set(
-        withTiming(0, { duration: 260, easing: slideInEasing, reduceMotion: ReduceMotion.System }),
+        withTiming(0, { duration: 260, easing: sheetEasing, reduceMotion: ReduceMotion.System }),
       );
       return;
     }
@@ -65,7 +64,7 @@ export function SheetModal({
     translateY.set(
       withTiming(
         targetY,
-        { duration: 200, easing: slideOutEasing, reduceMotion: ReduceMotion.System },
+        { duration: 200, easing: sheetEasing, reduceMotion: ReduceMotion.System },
         (finished) => {
           if (finished) scheduleOnRN(finishClose);
         },

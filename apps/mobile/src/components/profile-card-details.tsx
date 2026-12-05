@@ -301,10 +301,12 @@ export function ProfileSong({
   song,
   beforePlay,
   registerPause,
+  selectionAction,
 }: {
   song: FavoriteSong;
   beforePlay?: () => void;
   registerPause?: (pause: () => void) => void;
+  selectionAction?: ReactNode;
 }) {
   const { palette } = useAppTheme();
   const audio = useProfileAudio(song.previewUrl, { lazy: true });
@@ -327,15 +329,26 @@ export function ProfileSong({
     }
   };
   return (
-    <View style={{ gap: 5 }}>
+    <View
+      style={
+        selectionAction
+          ? {
+              padding: 8,
+              borderRadius: 14,
+              backgroundColor: palette.muted,
+              gap: 6,
+            }
+          : { gap: 5 }
+      }
+    >
       <View
         style={{
           flexDirection: "row",
           alignItems: "center",
           gap: 8,
-          padding: 8,
+          padding: selectionAction ? 0 : 8,
           borderRadius: 14,
-          backgroundColor: palette.muted,
+          backgroundColor: selectionAction ? "transparent" : palette.muted,
         }}
       >
         <View
@@ -369,7 +382,7 @@ export function ProfileSong({
             accessibilityLabel={`${playing || buffering ? "Pozastaviť" : "Prehrať"} ukážku ${song.title}`}
             accessibilityState={{ selected: playing, busy: buffering }}
             onPress={() => void toggle()}
-            style={{ padding: 12 }}
+            style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
           >
             {buffering ? (
               <ActivityIndicator size="small" color={palette.foreground} />
@@ -387,11 +400,12 @@ export function ProfileSong({
             audio.pause();
             void Linking.openURL(song.spotifyUrl).catch(() => setFailed(true));
           }}
-          style={{ padding: 12 }}
+          style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
         >
           <ExternalLink size={17} color={palette.foreground} />
         </Pressable>
       </View>
+      {selectionAction}
       {playbackError && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
           Skladbu sa nepodarilo prehrať alebo otvoriť.
