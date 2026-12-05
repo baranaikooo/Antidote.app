@@ -54,8 +54,7 @@ describe("app-updates-logic", () => {
   it("resolves update notice visibility and dismissal state", () => {
     expect(
       resolveUpdateNoticeKind({
-        isUpdatePending: true,
-        pendingUpdateId: "update-2",
+        availableUpdateId: "update-2",
         dismissedUpdateId: null,
         installedJustNow: false,
       }),
@@ -63,8 +62,7 @@ describe("app-updates-logic", () => {
 
     expect(
       resolveUpdateNoticeKind({
-        isUpdatePending: true,
-        pendingUpdateId: "update-2",
+        availableUpdateId: "update-2",
         dismissedUpdateId: "update-2",
         installedJustNow: false,
       }),
@@ -72,8 +70,7 @@ describe("app-updates-logic", () => {
 
     expect(
       resolveUpdateNoticeKind({
-        isUpdatePending: false,
-        pendingUpdateId: null,
+        availableUpdateId: null,
         dismissedUpdateId: null,
         installedJustNow: true,
       }),

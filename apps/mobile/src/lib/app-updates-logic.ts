@@ -1,5 +1,5 @@
 export const SEEN_UPDATE_ID_KEY = "antidote:seen-update-id";
-export const AUTO_CHECK_COOLDOWN_MS = 30 * 60 * 1000;
+export const AUTO_CHECK_COOLDOWN_MS = 60 * 1000;
 
 export type UpdateNoticeKind = "available" | "installed" | null;
 
@@ -42,20 +42,15 @@ export function didJustApplyOtaUpdate({
 }
 
 export function resolveUpdateNoticeKind({
-  isUpdatePending,
-  pendingUpdateId,
+  availableUpdateId,
   dismissedUpdateId,
   installedJustNow,
 }: {
-  isUpdatePending: boolean;
-  pendingUpdateId?: string | null;
+  availableUpdateId: string | null;
   dismissedUpdateId?: string | null;
   installedJustNow: boolean;
 }): UpdateNoticeKind {
-  if (isUpdatePending) {
-    const key = pendingUpdateId ?? "__pending__";
-    if (key !== dismissedUpdateId) return "available";
-  }
+  if (availableUpdateId && availableUpdateId !== dismissedUpdateId) return "available";
   if (installedJustNow) return "installed";
   return null;
 }
