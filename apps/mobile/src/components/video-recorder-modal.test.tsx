@@ -1,16 +1,18 @@
 import type { ReactNode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { VideoRecorderModal } from "./video-recorder-modal";
 
 const mocks = vi.hoisted(() => ({
   record: vi.fn(),
+  cameraProps: {} as Record<string, unknown>,
 }));
 
 vi.mock("expo-camera", async () => {
   const React = await import("react");
   return {
-    CameraView: React.forwardRef((_props, ref) => {
+    CameraView: React.forwardRef((props: Record<string, unknown>, ref) => {
+      mocks.cameraProps = props;
       React.useImperativeHandle(ref, () => ({ recordAsync: mocks.record, stopRecording: vi.fn() }));
       return null;
     }),
@@ -63,6 +65,11 @@ vi.mock("@/lib/haptics", () => ({ useHaptic: () => vi.fn() }));
 vi.mock("@/lib/theme-context", () => ({ useAppTheme: () => ({ palette: {} }) }));
 
 describe("VideoRecorderModal", () => {
+  beforeEach(() => {
+    mocks.record.mockReset();
+    mocks.cameraProps = {};
+  });
+
   it("plays each newly recorded clip in review, including a retake", async () => {
     mocks.record.mockResolvedValueOnce({ uri: "file://first.mp4" }).mockResolvedValueOnce({ uri: "file://second.mp4" });
     render(<VideoRecorderModal slotIndex={0} onCapture={vi.fn()} onClose={vi.fn()} />);
@@ -71,5 +78,12 @@ describe("VideoRecorderModal", () => {
     fireEvent.click(screen.getByText("Znova"));
     fireEvent.click(screen.getByLabelText("Spustiť nahrávanie"));
     await waitFor(() => expect(screen.getByTestId("video").textContent).toBe("file://second.mp4:true"));
+  });
+
+  it("disables video stabilization on Android while preserving front-camera mirroring", () => {
+    render(<VideoRecorderModal slotIndex={0} onCapture={vi.fn()} onClose={vi.fn()} />);
+    expect(mocks.cameraProps.videoQuality).toBe("720p");
+    expect(mocks.cameraProps.videoStabilizationMode).toBe("off");
+    expect(mocks.cameraProps.mirror).toBe(true);
   });
 });
