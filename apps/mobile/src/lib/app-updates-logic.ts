@@ -17,9 +17,15 @@ export function canCheckForOtaUpdates({
   return !isDev && platform !== "web" && updatesEnabled && Boolean(channel);
 }
 
-export function shouldRunAutoUpdateCheck(now: number, lastCheckedAt: number | null): boolean {
+export const ANDROID_CHECK_COOLDOWN_MS = 60 * 1000;
+
+export function shouldRunAutoUpdateCheck(
+  now: number,
+  lastCheckedAt: number | null,
+  cooldownMs = AUTO_CHECK_COOLDOWN_MS,
+): boolean {
   if (lastCheckedAt === null) return true;
-  return now - lastCheckedAt >= AUTO_CHECK_COOLDOWN_MS;
+  return now - lastCheckedAt >= cooldownMs;
 }
 
 export function didJustApplyOtaUpdate({

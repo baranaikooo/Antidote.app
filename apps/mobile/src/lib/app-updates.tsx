@@ -18,7 +18,7 @@ import {
   type AndroidRelease,
 } from "./android-release";
 import {
-  AUTO_CHECK_COOLDOWN_MS,
+  ANDROID_CHECK_COOLDOWN_MS,
   SEEN_UPDATE_ID_KEY,
   canCheckForOtaUpdates,
   didJustApplyOtaUpdate,
@@ -88,7 +88,9 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
   const runAndroidAutoCheck = useCallback(async () => {
     if (__DEV__ || Platform.OS !== "android" || androidCheckRunning.current) return;
     const now = Date.now();
-    if (!shouldRunAutoUpdateCheck(now, lastAndroidCheckAt.current)) return;
+    if (!shouldRunAutoUpdateCheck(now, lastAndroidCheckAt.current, ANDROID_CHECK_COOLDOWN_MS)) {
+      return;
+    }
     androidCheckRunning.current = true;
     lastAndroidCheckAt.current = now;
     try {
@@ -102,7 +104,7 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     void runAndroidAutoCheck();
-    const interval = setInterval(() => void runAndroidAutoCheck(), AUTO_CHECK_COOLDOWN_MS);
+    const interval = setInterval(() => void runAndroidAutoCheck(), ANDROID_CHECK_COOLDOWN_MS);
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") void runAndroidAutoCheck();
     });

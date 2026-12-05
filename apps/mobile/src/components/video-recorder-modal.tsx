@@ -26,6 +26,35 @@ function RecordedClipPreview({ uri }: { uri: string }) {
   return <VideoView player={player} style={{ flex: 1 }} contentFit="cover" nativeControls={false} />;
 }
 
+const RecordingBadge = React.memo(function RecordingBadge({ color }: { color: string }) {
+  const [secondsLeft, setSecondsLeft] = useState(SNIPPET_SECONDS);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setSecondsLeft((prev) => Math.max(1, prev - 1));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <View
+      style={{
+        position: "absolute",
+        top: 16,
+        alignSelf: "center",
+        backgroundColor: color,
+        paddingHorizontal: 14,
+        paddingVertical: 6,
+        borderRadius: 999,
+      }}
+    >
+      <Text style={{ color: "#ffffff", fontWeight: "800", fontSize: 14 }}>
+        Nahrávam · {secondsLeft}s
+      </Text>
+    </View>
+  );
+});
+
 export function VideoRecorderModal({
   slotIndex,
   title = "Moment do profilu",
@@ -42,7 +71,6 @@ export function VideoRecorderModal({
 
   const [facing, setFacing] = useState<"front" | "back">("front");
   const [phase, setPhase] = useState<"preview" | "recording" | "review" | "saving">("preview");
-  const [secondsLeft, setSecondsLeft] = useState(SNIPPET_SECONDS);
   const [recordedUri, setRecordedUri] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -51,18 +79,8 @@ export function VideoRecorderModal({
       setPhase("preview");
       setRecordedUri(null);
       setErrorMsg(null);
-      setSecondsLeft(SNIPPET_SECONDS);
     }
   }, [slotIndex]);
-
-  useEffect(() => {
-    if (phase !== "recording") return;
-    setSecondsLeft(SNIPPET_SECONDS);
-    const interval = setInterval(() => {
-      setSecondsLeft((prev) => Math.max(1, prev - 1));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [phase]);
 
   const hasPermissions = Boolean(cameraPerm?.granted && micPerm?.granted);
 
@@ -236,9 +254,10 @@ export function VideoRecorderModal({
             <View
               style={{
                 flex: 1,
-                borderRadius: 28,
-                borderCurve: "continuous",
-                overflow: "hidden",
+                // Clipping a live camera surface forces an extra GPU pass per frame on Android.
+                ...(Platform.OS === "android"
+                  ? {}
+                  : { borderRadius: 28, borderCurve: "continuous" as const, overflow: "hidden" as const }),
                 backgroundColor: "#000",
               }}
             >
@@ -256,23 +275,7 @@ export function VideoRecorderModal({
                 />
               )}
 
-              {phase === "recording" && (
-                <View
-                  style={{
-                    position: "absolute",
-                    top: 16,
-                    alignSelf: "center",
-                    backgroundColor: palette.accent,
-                    paddingHorizontal: 14,
-                    paddingVertical: 6,
-                    borderRadius: 999,
-                  }}
-                >
-                  <Text style={{ color: "#ffffff", fontWeight: "800", fontSize: 14 }}>
-                    Nahrávam · {secondsLeft}s
-                  </Text>
-                </View>
-              )}
+              {phase === "recording" && <RecordingBadge color={palette.accent} />}
             </View>
           )}
         </View>
