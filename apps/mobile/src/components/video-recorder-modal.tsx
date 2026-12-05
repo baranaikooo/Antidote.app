@@ -270,6 +270,8 @@ export function VideoRecorderModal({
                   mode="video"
                   facing={facing}
                   mirror={facing === "front"}
+                  // CameraX uses this resolution for Preview even in video mode.
+                  pictureSize={Platform.OS === "android" ? "1280x720" : undefined}
                   videoQuality={Platform.OS === "android" ? "720p" : "1080p"}
                   videoStabilizationMode={Platform.OS === "android" ? "off" : "auto"}
                 />

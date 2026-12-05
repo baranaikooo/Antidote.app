@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -18,15 +18,18 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-const sheetEasing = Easing.bezier(0.23, 1, 0.32, 1);
+const enterEasing = Easing.bezier(0.16, 1, 0.3, 1);
+const exitEasing = Easing.bezier(0.4, 0, 0.8, 0.55);
 
 export function SheetModal({
   visible = true,
   onRequestClose,
   children,
   avoidKeyboard = false,
+  onClosed,
 }: Pick<ModalProps, "visible" | "onRequestClose" | "children"> & {
   avoidKeyboard?: boolean;
+  onClosed?: () => void;
 }) {
   const reduceMotion = useReducedMotion();
   const { height } = useWindowDimensions();
@@ -34,13 +37,15 @@ export function SheetModal({
   const offscreenYRef = useRef(offscreenY);
   const [rendered, setRendered] = useState(visible);
   const renderedRef = useRef(visible);
+  const onClosedRef = useRef(onClosed);
   const translateY = useSharedValue(visible && !reduceMotion ? offscreenY : 0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     offscreenYRef.current = offscreenY;
-  }, [offscreenY]);
+    onClosedRef.current = onClosed;
+  }, [offscreenY, onClosed]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const targetY = offscreenYRef.current;
     if (visible) {
       if (!renderedRef.current && !reduceMotion) translateY.set(targetY);
@@ -51,29 +56,34 @@ export function SheetModal({
         return;
       }
       translateY.set(
-        withTiming(0, { duration: 300, easing: sheetEasing, reduceMotion: ReduceMotion.System }),
+        withTiming(0, { duration: 280, easing: enterEasing, reduceMotion: ReduceMotion.System }),
       );
       return;
     }
     if (!renderedRef.current) return;
-    if (reduceMotion) {
+    let active = true;
+    const finishClose = () => {
+      if (!active) return;
       renderedRef.current = false;
       setRendered(false);
+      onClosedRef.current?.();
+    };
+    if (reduceMotion) {
+      finishClose();
       return;
     }
-    const finishClose = () => {
-      renderedRef.current = false;
-      setRendered(false);
-    };
     translateY.set(
       withTiming(
         targetY,
-        { duration: 240, easing: sheetEasing, reduceMotion: ReduceMotion.System },
+        { duration: 220, easing: exitEasing, reduceMotion: ReduceMotion.System },
         (finished) => {
           if (finished) scheduleOnRN(finishClose);
         },
       ),
     );
+    return () => {
+      active = false;
+    };
   }, [reduceMotion, translateY, visible]);
 
   const sheetStyle = useAnimatedStyle(() => ({
@@ -99,7 +109,9 @@ export function SheetModal({
       >
         <Pressable accessible={false} onPress={requestClose} style={StyleSheet.absoluteFill} />
         <Animated.View
-          pointerEvents="box-none"
+          pointerEvents={visible ? "box-none" : "none"}
+          accessibilityElementsHidden={!visible}
+          importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
           style={[{ flex: 1, justifyContent: "flex-end" }, sheetStyle]}
         >
           {avoidKeyboard ? (

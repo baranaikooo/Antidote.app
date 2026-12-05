@@ -80,8 +80,9 @@ describe("VideoRecorderModal", () => {
     await waitFor(() => expect(screen.getByTestId("video").textContent).toBe("file://second.mp4:true"));
   });
 
-  it("disables video stabilization on Android while preserving front-camera mirroring", () => {
+  it("requests a 720p Android preview and video with front-camera mirroring", () => {
     render(<VideoRecorderModal slotIndex={0} onCapture={vi.fn()} onClose={vi.fn()} />);
+    expect(mocks.cameraProps.pictureSize).toBe("1280x720");
     expect(mocks.cameraProps.videoQuality).toBe("720p");
     expect(mocks.cameraProps.videoStabilizationMode).toBe("off");
     expect(mocks.cameraProps.mirror).toBe(true);
