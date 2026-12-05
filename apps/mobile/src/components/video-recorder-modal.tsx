@@ -17,6 +17,15 @@ type Props = {
   onClose: () => void;
 };
 
+function RecordedClipPreview({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = true;
+    p.play();
+  });
+
+  return <VideoView player={player} style={{ flex: 1 }} contentFit="cover" nativeControls={false} />;
+}
+
 export function VideoRecorderModal({
   slotIndex,
   title = "Moment do profilu",
@@ -36,11 +45,6 @@ export function VideoRecorderModal({
   const [secondsLeft, setSecondsLeft] = useState(SNIPPET_SECONDS);
   const [recordedUri, setRecordedUri] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const player = useVideoPlayer(recordedUri, (p) => {
-    p.loop = true;
-    if (recordedUri) p.play();
-  });
 
   useEffect(() => {
     if (slotIndex === null) {
@@ -238,13 +242,8 @@ export function VideoRecorderModal({
                 backgroundColor: "#000",
               }}
             >
-              {phase === "review" || phase === "saving" ? (
-                <VideoView
-                  player={player}
-                  style={{ flex: 1 }}
-                  contentFit="cover"
-                  nativeControls={false}
-                />
+              {(phase === "review" || phase === "saving") && recordedUri ? (
+                <RecordedClipPreview uri={recordedUri} />
               ) : (
                 <CameraView
                   ref={cameraRef}
@@ -252,7 +251,7 @@ export function VideoRecorderModal({
                   mode="video"
                   facing={facing}
                   mirror={facing === "front"}
-                  videoQuality="1080p"
+                  videoQuality={Platform.OS === "android" ? "720p" : "1080p"}
                 />
               )}
 

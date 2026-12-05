@@ -1026,7 +1026,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   );
 }
 
-const STAGE_ENTRANCE = FadeInUp.duration(220).reduceMotion(ReduceMotion.System);
+const STAGE_ENTRANCE = FadeInUp.duration(270).reduceMotion(ReduceMotion.System);
 
 function SnippetPreview({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri, (clip) => {

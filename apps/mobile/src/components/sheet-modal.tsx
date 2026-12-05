@@ -51,7 +51,7 @@ export function SheetModal({
         return;
       }
       translateY.set(
-        withTiming(0, { duration: 260, easing: sheetEasing, reduceMotion: ReduceMotion.System }),
+        withTiming(0, { duration: 300, easing: sheetEasing, reduceMotion: ReduceMotion.System }),
       );
       return;
     }
@@ -68,7 +68,7 @@ export function SheetModal({
     translateY.set(
       withTiming(
         targetY,
-        { duration: 200, easing: sheetEasing, reduceMotion: ReduceMotion.System },
+        { duration: 240, easing: sheetEasing, reduceMotion: ReduceMotion.System },
         (finished) => {
           if (finished) scheduleOnRN(finishClose);
         },
