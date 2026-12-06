@@ -776,6 +776,8 @@ export function AssetDossier({
           <ProfileOverview
             customization={customization}
             snippets={snippets}
+            name={user.name}
+            age={user.age}
             onEdit={(section) => openProfileEditor("edit", section)}
           />
           {activeSheet !== "editor" &&

@@ -22,6 +22,7 @@ export function StoryMomentsCard({
   prompt,
   onNextProfile,
   onPrevProfile,
+  videoLabelPrefix = "Profilové video",
   className = "",
 }: {
   videos: ReadonlyArray<string | StoryMomentItem>;
@@ -30,6 +31,7 @@ export function StoryMomentsCard({
   prompt?: string | null;
   onNextProfile?: () => void;
   onPrevProfile?: () => void;
+  videoLabelPrefix?: string;
   className?: string;
 }) {
   const haptic = useHaptic();
@@ -242,7 +244,7 @@ export function StoryMomentsCard({
         muted={muted}
         playsInline
         preload="auto"
-        aria-label={`Profilové video ${activeIndex + 1}`}
+        aria-label={`${videoLabelPrefix} ${activeIndex + 1}`}
         onTimeUpdate={(e) => {
           const v = e.currentTarget;
           if (Number.isFinite(v.duration) && v.duration > 3.2 && v.currentTime >= loopSeconds) {
