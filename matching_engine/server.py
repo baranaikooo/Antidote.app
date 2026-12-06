@@ -1,3 +1,4 @@
+import hmac
 import os
 from collections import Counter
 from fastapi import FastAPI, HTTPException, status, Header, Depends
@@ -129,6 +130,41 @@ async def get_current_user_id(authorization: Optional[str] = Header(None)) -> st
         detail="Invalid or expired JWT token."
     )
 
+
+async def verify_cron_secret(authorization: Optional[str] = Header(None)) -> None:
+    """Requires a configured bearer secret for scheduled maintenance jobs."""
+    expected = os.getenv("MATCHING_ENGINE_CRON_SECRET") or os.getenv("CRON_SECRET") or ""
+    if not expected:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Cron authentication is not configured."
+        )
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing or invalid Authorization header."
+        )
+    token = authorization.split(" ", 1)[1].strip()
+    if not hmac.compare_digest(token, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid cron credentials."
+        )
+
+
+def _require_active_match_member(match_id: UUID, current_user_id: str) -> dict:
+    """Fetches a match and ensures the authenticated caller is an active participant."""
+    match_res = supabase_client.table("matches").select("*").eq("id", str(match_id)).execute()
+    if not match_res.data:
+        raise HTTPException(status_code=404, detail="Match not found.")
+    match_info = match_res.data[0]
+    if current_user_id not in (match_info.get("user_p"), match_info.get("user_q")):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not a participant in this match.")
+    match_status = match_info.get("status")
+    if match_status is not None and match_status != "active":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Match is not active.")
+    return match_info
+
 # --- Endpoints ---
 
 @app.post("/api/verify/liveness")
@@ -167,11 +203,16 @@ async def record_ledger_jwt(
         )
 
 @app.post("/api/profile/submit", status_code=status.HTTP_201_CREATED)
-async def submit_profile(profile: ProfileSubmit):
+async def submit_profile(
+    profile: ProfileSubmit,
+    current_user_id: str = Depends(get_current_user_id)
+):
     """
     Saves or updates a user profile, formats their similarity vector
     [cognitive_depth, conscientiousness] and writes to profiles table.
     """
+    if str(profile.user_id) != current_user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot modify another user's profile.")
     if not supabase_client:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -208,12 +249,17 @@ async def submit_profile(profile: ProfileSubmit):
         raise HTTPException(status_code=500, detail=f"Database update failed: {e}")
 
 @app.get("/api/matches/daily/{user_id}", response_model=List[MatchResponse])
-async def get_daily_matches(user_id: UUID):
+async def get_daily_matches(
+    user_id: UUID,
+    current_user_id: str = Depends(get_current_user_id)
+):
     """
     Finds nearest neighbors by similarity vector, filters candidates,
     calculates EV metrics locally, inserts pairings in matches,
     and returns 3 top matched recommendations.
     """
+    if str(user_id) != current_user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot request matches for another user.")
     if not supabase_client:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -426,15 +472,22 @@ async def get_daily_matches(user_id: UUID):
                 )
 
         return output
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Matches generation failed: {e}")
 
 @app.post("/api/messages/send-voice", status_code=status.HTTP_201_CREATED)
-async def send_voice_message(msg: VoiceMessageSend):
+async def send_voice_message(
+    msg: VoiceMessageSend,
+    current_user_id: str = Depends(get_current_user_id)
+):
     """
     Inserts a voice message. Evaluates cumulative audio duration in the match.
     Returns status and whether the 180s threshold has been reached.
     """
+    if str(msg.sender_id) != current_user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot send a voice message as another user.")
     if not supabase_client:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -442,6 +495,7 @@ async def send_voice_message(msg: VoiceMessageSend):
         )
 
     try:
+        _require_active_match_member(msg.match_id, current_user_id)
         # Insert message record
         payload = {
             "match_id": str(msg.match_id),
@@ -463,16 +517,23 @@ async def send_voice_message(msg: VoiceMessageSend):
             "total_duration": total_duration,
             "blind_vote_trigger": blind_vote_trigger
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to record message: {e}")
 
 @app.post("/api/matches/vote", status_code=status.HTTP_200_OK)
-async def submit_blind_vote(vote: VoteSubmit):
+async def submit_blind_vote(
+    vote: VoteSubmit,
+    current_user_id: str = Depends(get_current_user_id)
+):
     """
     Registers a vote in Prisoner's Dilemma. 
     If both choose 'unlock', sets matches.is_unlocked = True.
     If either chooses 'cancel', deletes the match.
     """
+    if str(vote.user_id) != current_user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot submit a vote as another user.")
     if not supabase_client:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -480,6 +541,7 @@ async def submit_blind_vote(vote: VoteSubmit):
         )
 
     try:
+        _require_active_match_member(vote.match_id, current_user_id)
         # Record vote
         vote_payload = {
             "match_id": str(vote.match_id),
@@ -529,6 +591,8 @@ async def submit_blind_vote(vote: VoteSubmit):
                 return {"status": "ok", "outcome": "deleted"}
         
         return {"status": "ok", "outcome": "waiting_for_partner"}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Vote processing failed: {e}")
 
@@ -538,18 +602,24 @@ class ClosureSubmit(BaseModel):
     reason: str
 
 @app.post("/api/matches/closure")
-async def close_match_protocol(closure: ClosureSubmit):
+async def close_match_protocol(
+    closure: ClosureSubmit,
+    current_user_id: str = Depends(get_current_user_id)
+):
     """
     Closure Protocol (Honorable Exit).
     Closes the match by setting status to 'closed', saving the closure reason,
     and making the chat read-only for both sides. No penalties are applied.
     """
+    if str(closure.user_id) != current_user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot close a match as another user.")
     if not supabase_client:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Supabase connection not initialized on backend."
         )
     try:
+        _require_active_match_member(closure.match_id, current_user_id)
         supabase_client.table("matches").update({
             "status": "closed",
             "closure_reason": closure.reason
@@ -557,11 +627,18 @@ async def close_match_protocol(closure: ClosureSubmit):
         
         print(f"[closure-protocol] Match {closure.match_id} closed by {closure.user_id}. Reason: {closure.reason}")
         return {"status": "ok", "message": "Match closed under the Closure Protocol."}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Closure failed: {e}")
 
 @app.post("/api/matches/pressure-submit")
-async def submit_pressure_test(data: PressureSubmit):
+async def submit_pressure_test(
+    data: PressureSubmit,
+    current_user_id: str = Depends(get_current_user_id)
+):
+    if str(data.user_id) != current_user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot submit a pressure response as another user.")
     if not supabase_client:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -569,11 +646,8 @@ async def submit_pressure_test(data: PressureSubmit):
         )
 
     try:
-        # 1. Fetch match to determine if the user is user_p or user_q
-        match_res = supabase_client.table("matches").select("*").eq("id", str(data.match_id)).execute()
-        if not match_res.data:
-            raise HTTPException(status_code=404, detail="Match not found.")
-        match_info = match_res.data[0]
+        # 1. Fetch match and enforce active membership
+        match_info = _require_active_match_member(data.match_id, current_user_id)
 
         user_p_id = match_info["user_p"]
         user_q_id = match_info["user_q"]
@@ -700,11 +774,13 @@ async def submit_pressure_test(data: PressureSubmit):
             "pressure_test_status": "active",
             "message": "Response submitted, waiting for partner."
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Pressure test submit failed: {e}")
 
 @app.post("/api/cron/ghosting-check")
-async def run_ghosting_check():
+async def run_ghosting_check(_: None = Depends(verify_cron_secret)):
     """
     Cron endpoint that scans active matches, identifies those idle for 48h (warns)
     or 72h (ghosted - deletes match and penalises the ghoster).

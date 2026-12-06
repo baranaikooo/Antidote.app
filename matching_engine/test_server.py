@@ -9,6 +9,16 @@ from httpx import AsyncClient, ASGITransport
 with patch("matching_engine.server.supabase_client") as mock_sb:
     from matching_engine.server import app
 
+USER_1 = "00000000-0000-0000-0000-000000000001"
+USER_2 = "00000000-0000-0000-0000-000000000002"
+USER_3 = "00000000-0000-0000-0000-000000000003"
+
+
+def auth_headers_for(mock_supabase, user_id: str) -> dict:
+    mock_supabase.auth.get_user.return_value.user.id = user_id
+    return {"Authorization": f"Bearer token-{user_id}"}
+
+
 @pytest.fixture
 def mock_supabase():
     """Fixture providing a mocked Supabase client."""
@@ -85,20 +95,24 @@ async def test_submit_profile_success(mock_supabase):
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        response = await ac.post("/api/profile/submit", json={
-            "user_id": "00000000-0000-0000-0000-000000000001",
-            "name": "TestUser",
-            "age": 25,
-            "city": "Bratislava",
-            "gender": "male",
-            "orientation": "hetero",
-            "cognitive_depth": 0.7,
-            "conscientiousness": 0.8,
-            "extraversion": 0.4,
-            "attachment_style": "Secure",
-            "avg_response_time": 3.5,
-            "top_priority": "stabilita"
-        })
+        response = await ac.post(
+            "/api/profile/submit",
+            json={
+                "user_id": USER_1,
+                "name": "TestUser",
+                "age": 25,
+                "city": "Bratislava",
+                "gender": "male",
+                "orientation": "hetero",
+                "cognitive_depth": 0.7,
+                "conscientiousness": 0.8,
+                "extraversion": 0.4,
+                "attachment_style": "Secure",
+                "avg_response_time": 3.5,
+                "top_priority": "stabilita"
+            },
+            headers=auth_headers_for(mock_supabase, USER_1)
+        )
 
     assert response.status_code == 201
     body = response.json()
@@ -134,7 +148,10 @@ async def test_daily_matches_returns_scored_list(mock_supabase, sample_profile, 
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        response = await ac.get("/api/matches/daily/00000000-0000-0000-0000-000000000001")
+        response = await ac.get(
+            f"/api/matches/daily/{USER_1}",
+            headers=auth_headers_for(mock_supabase, USER_1)
+        )
 
     assert response.status_code == 200
     matches = response.json()
@@ -159,25 +176,32 @@ async def test_send_voice_message_tracks_duration(mock_supabase):
     mock_table.insert.return_value = mock_insert
     mock_insert.execute.return_value = MagicMock(data=[{}])
 
-    # Mock select for duration sum (simulate 3 messages totaling 95s)
+    # Mock select for active match membership, then duration sum (simulate 3 messages totaling 95s)
     mock_select = MagicMock()
     mock_table.select.return_value = mock_select
     mock_eq = MagicMock()
     mock_select.eq.return_value = mock_eq
-    mock_eq.execute.return_value = MagicMock(data=[
-        {"duration": 30.0},
-        {"duration": 45.0},
-        {"duration": 20.0}
-    ])
+    mock_eq.execute.side_effect = [
+        MagicMock(data=[{"id": "00000000-0000-0000-0000-bbbbbbbbbbbb", "user_p": USER_1, "user_q": USER_2, "status": "active"}]),
+        MagicMock(data=[
+            {"duration": 30.0},
+            {"duration": 45.0},
+            {"duration": 20.0}
+        ]),
+    ]
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        response = await ac.post("/api/messages/send-voice", json={
-            "match_id": "00000000-0000-0000-0000-bbbbbbbbbbbb",
-            "sender_id": "00000000-0000-0000-0000-000000000001",
-            "media_url": "https://storage.supabase.co/voice-messages/matches/test/msg1.wav",
-            "duration": 20.0
-        })
+        response = await ac.post(
+            "/api/messages/send-voice",
+            json={
+                "match_id": "00000000-0000-0000-0000-bbbbbbbbbbbb",
+                "sender_id": USER_1,
+                "media_url": "https://storage.supabase.co/voice-messages/matches/test/msg1.wav",
+                "duration": 20.0
+            },
+            headers=auth_headers_for(mock_supabase, USER_1)
+        )
 
     assert response.status_code == 201
     body = response.json()
@@ -199,20 +223,27 @@ async def test_send_voice_triggers_blind_vote_at_180s(mock_supabase):
     mock_table.select.return_value = mock_select
     mock_eq = MagicMock()
     mock_select.eq.return_value = mock_eq
-    mock_eq.execute.return_value = MagicMock(data=[
-        {"duration": 90.0},
-        {"duration": 60.0},
-        {"duration": 35.0}
-    ])
+    mock_eq.execute.side_effect = [
+        MagicMock(data=[{"id": "00000000-0000-0000-0000-bbbbbbbbbbbb", "user_p": USER_1, "user_q": USER_2, "status": "active"}]),
+        MagicMock(data=[
+            {"duration": 90.0},
+            {"duration": 60.0},
+            {"duration": 35.0}
+        ]),
+    ]
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        response = await ac.post("/api/messages/send-voice", json={
-            "match_id": "00000000-0000-0000-0000-bbbbbbbbbbbb",
-            "sender_id": "00000000-0000-0000-0000-000000000001",
-            "media_url": "https://storage.supabase.co/voice-messages/matches/test/msg4.wav",
-            "duration": 35.0
-        })
+        response = await ac.post(
+            "/api/messages/send-voice",
+            json={
+                "match_id": "00000000-0000-0000-0000-bbbbbbbbbbbb",
+                "sender_id": USER_1,
+                "media_url": "https://storage.supabase.co/voice-messages/matches/test/msg4.wav",
+                "duration": 35.0
+            },
+            headers=auth_headers_for(mock_supabase, USER_1)
+        )
 
     body = response.json()
     assert body["total_duration"] == 185.0
@@ -237,10 +268,16 @@ async def test_blind_vote_both_unlock(mock_supabase):
     mock_table.select.return_value = mock_select
     mock_eq = MagicMock()
     mock_select.eq.return_value = mock_eq
-    mock_eq.execute.return_value = MagicMock(data=[
-        {"match_id": "00000000-0000-0000-0000-cccccccccccc", "user_id": "user1", "vote": "unlock"},
-        {"match_id": "00000000-0000-0000-0000-cccccccccccc", "user_id": "user2", "vote": "unlock"}
-    ])
+    mock_eq.execute.side_effect = [
+        MagicMock(data=[{"id": "00000000-0000-0000-0000-cccccccccccc", "user_p": USER_1, "user_q": USER_2, "status": "active"}]),
+        MagicMock(data=[
+            {"match_id": "00000000-0000-0000-0000-cccccccccccc", "user_id": "user1", "vote": "unlock"},
+            {"match_id": "00000000-0000-0000-0000-cccccccccccc", "user_id": "user2", "vote": "unlock"}
+        ]),
+        MagicMock(data=[{"user_p": USER_1, "user_q": USER_2}]),
+        MagicMock(data=[{"attachment_style": "Secure"}]),
+        MagicMock(data=[{"attachment_style": "Secure"}]),
+    ]
 
     mock_update = MagicMock()
     mock_table.update.return_value = mock_update
@@ -250,11 +287,15 @@ async def test_blind_vote_both_unlock(mock_supabase):
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        response = await ac.post("/api/matches/vote", json={
-            "match_id": "00000000-0000-0000-0000-cccccccccccc",
-            "user_id": "00000000-0000-0000-0000-000000000001",
-            "vote": "unlock"
-        })
+        response = await ac.post(
+            "/api/matches/vote",
+            json={
+                "match_id": "00000000-0000-0000-0000-cccccccccccc",
+                "user_id": USER_1,
+                "vote": "unlock"
+            },
+            headers=auth_headers_for(mock_supabase, USER_1)
+        )
 
     body = response.json()
     assert body["outcome"] == "unlocked"
@@ -274,10 +315,16 @@ async def test_blind_vote_one_cancels_deletes_match(mock_supabase):
     mock_table.select.return_value = mock_select
     mock_eq = MagicMock()
     mock_select.eq.return_value = mock_eq
-    mock_eq.execute.return_value = MagicMock(data=[
-        {"match_id": "00000000-0000-0000-0000-cccccccccccc", "user_id": "user1", "vote": "unlock"},
-        {"match_id": "00000000-0000-0000-0000-cccccccccccc", "user_id": "user2", "vote": "cancel"}
-    ])
+    mock_eq.execute.side_effect = [
+        MagicMock(data=[{"id": "00000000-0000-0000-0000-cccccccccccc", "user_p": USER_1, "user_q": USER_2, "status": "active"}]),
+        MagicMock(data=[
+            {"match_id": "00000000-0000-0000-0000-cccccccccccc", "user_id": "user1", "vote": "unlock"},
+            {"match_id": "00000000-0000-0000-0000-cccccccccccc", "user_id": "user2", "vote": "cancel"}
+        ]),
+        MagicMock(data=[{"user_p": USER_1, "user_q": USER_2}]),
+        MagicMock(data=[{"attachment_style": "Secure"}]),
+        MagicMock(data=[{"attachment_style": "Secure"}]),
+    ]
 
     mock_delete = MagicMock()
     mock_table.delete.return_value = mock_delete
@@ -287,11 +334,15 @@ async def test_blind_vote_one_cancels_deletes_match(mock_supabase):
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        response = await ac.post("/api/matches/vote", json={
-            "match_id": "00000000-0000-0000-0000-cccccccccccc",
-            "user_id": "00000000-0000-0000-0000-000000000002",
-            "vote": "cancel"
-        })
+        response = await ac.post(
+            "/api/matches/vote",
+            json={
+                "match_id": "00000000-0000-0000-0000-cccccccccccc",
+                "user_id": USER_2,
+                "vote": "cancel"
+            },
+            headers=auth_headers_for(mock_supabase, USER_2)
+        )
 
     body = response.json()
     assert body["outcome"] == "deleted"
@@ -301,6 +352,13 @@ async def test_closure_protocol_success(mock_supabase):
     """Verifies that match closure protocol sets match status to closed with reason."""
     mock_table = MagicMock()
     mock_supabase.table.return_value = mock_table
+    mock_select = MagicMock()
+    mock_table.select.return_value = mock_select
+    mock_select_eq = MagicMock()
+    mock_select.eq.return_value = mock_select_eq
+    mock_select_eq.execute.return_value = MagicMock(
+        data=[{"id": "00000000-0000-0000-0000-cccccccccccc", "user_p": USER_1, "user_q": USER_2, "status": "active"}]
+    )
     mock_update = MagicMock()
     mock_table.update.return_value = mock_update
     mock_eq = MagicMock()
@@ -309,11 +367,15 @@ async def test_closure_protocol_success(mock_supabase):
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        response = await ac.post("/api/matches/closure", json={
-            "match_id": "00000000-0000-0000-0000-cccccccccccc",
-            "user_id": "00000000-0000-0000-0000-000000000001",
-            "reason": "Necítim romantickú chémiu"
-        })
+        response = await ac.post(
+            "/api/matches/closure",
+            json={
+                "match_id": "00000000-0000-0000-0000-cccccccccccc",
+                "user_id": USER_1,
+                "reason": "Necítim romantickú chémiu"
+            },
+            headers=auth_headers_for(mock_supabase, USER_1)
+        )
 
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
@@ -351,8 +413,12 @@ async def test_ghosting_detector_cron(mock_supabase):
     mock_update_eq.execute.return_value = MagicMock(data=[{}])
 
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        response = await ac.post("/api/cron/ghosting-check")
+    with patch.dict("os.environ", {"MATCHING_ENGINE_CRON_SECRET": "cron-secret-test"}):
+        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+            response = await ac.post(
+                "/api/cron/ghosting-check",
+                headers={"Authorization": "Bearer cron-secret-test"}
+            )
 
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
@@ -426,14 +492,18 @@ async def test_submit_pressure_test_success(mock_supabase):
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        response = await ac.post("/api/matches/pressure-submit", json={
-            "match_id": "00000000-0000-0000-0000-cccccccccccc",
-            "user_id": "00000000-0000-0000-0000-000000000001",
-            "scenario_id": "scenario_01_ghosting",
-            "style": "Secure",
-            "response_time": 2.5,
-            "hesitated": False
-        })
+        response = await ac.post(
+            "/api/matches/pressure-submit",
+            json={
+                "match_id": "00000000-0000-0000-0000-cccccccccccc",
+                "user_id": USER_1,
+                "scenario_id": "scenario_01_ghosting",
+                "style": "Secure",
+                "response_time": 2.5,
+                "hesitated": False
+            },
+            headers=auth_headers_for(mock_supabase, USER_1)
+        )
 
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
@@ -478,6 +548,61 @@ async def test_record_ledger_jwt_success(mock_supabase):
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
     assert response.json()["user_id"] == "00000000-0000-0000-0000-000000000001"
+
+
+@pytest.mark.anyio
+async def test_legacy_routes_reject_unauthenticated_and_cross_user_calls(mock_supabase):
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        unauth_res = await ac.post("/api/matches/closure", json={
+            "match_id": "00000000-0000-0000-0000-cccccccccccc",
+            "user_id": USER_1,
+            "reason": "test"
+        })
+        assert unauth_res.status_code == 401
+
+        cross_user_res = await ac.get(
+            f"/api/matches/daily/{USER_2}",
+            headers=auth_headers_for(mock_supabase, USER_1)
+        )
+        assert cross_user_res.status_code == 403
+
+        mock_table = MagicMock()
+        mock_supabase.table.return_value = mock_table
+        mock_select = MagicMock()
+        mock_table.select.return_value = mock_select
+        mock_eq = MagicMock()
+        mock_select.eq.return_value = mock_eq
+        mock_eq.execute.return_value = MagicMock(
+            data=[{"id": "00000000-0000-0000-0000-cccccccccccc", "user_p": USER_1, "user_q": USER_2, "status": "active"}]
+        )
+        outsider_res = await ac.post(
+            "/api/matches/closure",
+            json={
+                "match_id": "00000000-0000-0000-0000-cccccccccccc",
+                "user_id": USER_3,
+                "reason": "test"
+            },
+            headers=auth_headers_for(mock_supabase, USER_3)
+        )
+        assert outsider_res.status_code == 403
+
+
+@pytest.mark.anyio
+async def test_ghosting_cron_requires_configured_secret(mock_supabase):
+    transport = ASGITransport(app=app)
+    with patch.dict("os.environ", {}, clear=True):
+        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+            unconfigured = await ac.post("/api/cron/ghosting-check")
+        assert unconfigured.status_code == 503
+
+    with patch.dict("os.environ", {"MATCHING_ENGINE_CRON_SECRET": "cron-secret-test"}):
+        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+            wrong = await ac.post(
+                "/api/cron/ghosting-check",
+                headers={"Authorization": "Bearer wrong-secret"}
+            )
+        assert wrong.status_code == 401
 
 
 
