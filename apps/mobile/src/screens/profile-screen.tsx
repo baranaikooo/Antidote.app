@@ -59,8 +59,9 @@ import {
   VoiceIntroPlayer,
 } from "@/components/profile-card-details";
 import { ProfileAction, ProfileSheet } from "@/components/profile-sheet";
-import { ProfileClip, ProfileVideoGrid } from "@/components/profile-visibility-preview";
+import { ProfileVideoGrid } from "@/components/profile-visibility-preview";
 import { ResonanceAvatar } from "@/components/resonance-avatar";
+import { StoryMomentsCard } from "@/components/story-moments-card";
 import { VideoRecorderModal } from "@/components/video-recorder-modal";
 import { VoiceIntroDrawer } from "@/components/voice-intro-drawer";
 import { useAuth, type AuthUserProfile } from "@/lib/auth-context";
@@ -457,6 +458,14 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         </Text>
       )}
       {mediaBusy && <ActivityIndicator color={palette.accent} />}
+      {filled.length > 0 && (
+        <StoryMomentsCard
+          videos={filled.map((slot) => videos[slot])}
+          name={profile.name}
+          age={profile.age}
+          prompt={featuredProfileAnswer(draft)}
+        />
+      )}
       <View
         style={{
           flexDirection: "row",
@@ -470,31 +479,24 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             key={slot}
             style={{
               width: "48%",
-              gap: 5,
-              borderColor: palette.border,
-              borderWidth: 1,
-              borderRadius: 14,
-              padding: 8,
+              gap: 6,
+              backgroundColor: videos[slot] ? palette.resonanceGlow : palette.muted,
+              borderRadius: 20,
+              borderCurve: "continuous",
+              padding: 10,
             }}
           >
-            {videos[slot] ? (
-              <ProfileClip url={videos[slot]} label={`Video ${slot + 1}`} />
-            ) : (
-              <View
-                style={{
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: palette.muted,
-                  aspectRatio: 3 / 4,
-                  borderRadius: 12,
-                }}
-              >
-                <Film size={24} color={palette.mutedForeground} />
-              </View>
-            )}
-            <Text style={{ color: palette.foreground, fontWeight: "700" }}>
-              {videos[slot] ? "Video" : "Moment"} {slot + 1}
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Film size={16} color={videos[slot] ? palette.accentInk : palette.mutedForeground} />
+              <Text style={{ color: palette.foreground, fontWeight: "700", flex: 1 }}>
+                {videos[slot] ? `Moment ${position + 1}` : `Slot ${slot + 1}`}
+              </Text>
+              {videos[slot] && (
+                <Text style={{ color: palette.accentInk, fontSize: 12, fontWeight: "700" }}>
+                  Nahraté
+                </Text>
+              )}
+            </View>
             {videos[slot] ? (
               <>
                 <View style={{ flexDirection: "row", gap: 4 }}>
@@ -514,7 +516,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                           alignItems: "center",
                           justifyContent: "center",
                           minHeight: 44,
-                          backgroundColor: palette.muted,
+                          backgroundColor: palette.surface,
                           borderRadius: 12,
                           opacity: disabled ? 0.45 : 1,
                         }}

@@ -1,4 +1,5 @@
 import { Film, Pencil, Plus } from "lucide-react";
+import { StoryMomentsCard } from "@/components/StoryMomentsCard";
 import { DisclosureSummary } from "@/components/ui/disclosure-summary";
 import type { ProfileEditorSection } from "@/components/ProfileEditor";
 import {
@@ -10,10 +11,14 @@ import {
 export function ProfileOverview({
   customization,
   snippets,
+  name,
+  age,
   onEdit,
 }: {
   customization: ProfileCustomization;
   snippets: string[];
+  name?: string | null;
+  age?: number | null;
   onEdit: (section: ProfileEditorSection) => void;
 }) {
   const { answers, featuredPrompt, videoOrder } = customization;
@@ -82,6 +87,14 @@ export function ProfileOverview({
             <Pencil size={16} aria-hidden="true" /> Upraviť
           </button>
         </div>
+        {filled.length > 0 && (
+          <StoryMomentsCard
+            videos={filled.map((slot) => snippets[slot]!)}
+            name={name}
+            age={age}
+            videoLabelPrefix="Tvoj videomoment"
+          />
+        )}
         <ol className="profile-moment-slots" aria-label="Poradie videomomentov">
           {all.map((slot, position) => (
             <li key={slot} data-filled={Boolean(snippets[slot])}>

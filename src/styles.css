@@ -1521,11 +1521,11 @@ html.dark {
 .video-slot-media {
   position: relative;
   display: grid;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 4 / 5;
   width: 100%;
   place-items: center;
   overflow: hidden;
-  border-radius: 1.125rem;
+  border-radius: 1.5rem;
   background: var(--app-tint);
 }
 
