@@ -6,6 +6,8 @@ import { VideoRecorderModal } from "./video-recorder-modal";
 const mocks = vi.hoisted(() => ({
   record: vi.fn(),
   cameraProps: {} as Record<string, unknown>,
+  cameraMounts: 0,
+  videoProps: {} as Record<string, unknown>,
 }));
 
 vi.mock("expo-camera", async () => {
@@ -13,6 +15,7 @@ vi.mock("expo-camera", async () => {
   return {
     CameraView: React.forwardRef((props: Record<string, unknown>, ref) => {
       mocks.cameraProps = props;
+      mocks.cameraMounts += 1;
       React.useImperativeHandle(ref, () => ({ recordAsync: mocks.record, stopRecording: vi.fn() }));
       return null;
     }),
@@ -43,8 +46,20 @@ vi.mock("expo-video", async () => {
       player.source = source;
       return player;
     },
-    VideoView: ({ player }: { player: { source: string | null; playing: boolean } }) =>
-      <div data-testid="video">{player.source}:{String(player.playing)}</div>,
+    VideoView: ({
+      player,
+      ...rest
+    }: {
+      player: { source: string | null; playing: boolean };
+      [key: string]: unknown;
+    }) => {
+      mocks.videoProps = rest;
+      return (
+        <div data-testid="video">
+          {player.source}:{String(player.playing)}
+        </div>
+      );
+    },
   };
 });
 vi.mock("lucide-react-native", () => ({
@@ -52,7 +67,7 @@ vi.mock("lucide-react-native", () => ({
 }));
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
-  Modal: ({ children, visible }: { children: ReactNode; visible: boolean }) => visible ? children : null,
+  Modal: ({ children }: { children: ReactNode; visible: boolean }) => children,
   Platform: { OS: "android" },
   Pressable: ({ children, onPress, accessibilityLabel }: { children: ReactNode; onPress?: () => void; accessibilityLabel?: string }) =>
     <button aria-label={accessibilityLabel} onClick={onPress}>{children}</button>,
@@ -68,16 +83,24 @@ describe("VideoRecorderModal", () => {
   beforeEach(() => {
     mocks.record.mockReset();
     mocks.cameraProps = {};
+    mocks.cameraMounts = 0;
+    mocks.videoProps = {};
   });
 
-  it("plays each newly recorded clip in review, including a retake", async () => {
+  it("plays each newly recorded clip in review with textureView, including a retake", async () => {
     mocks.record.mockResolvedValueOnce({ uri: "file://first.mp4" }).mockResolvedValueOnce({ uri: "file://second.mp4" });
     render(<VideoRecorderModal slotIndex={0} onCapture={vi.fn()} onClose={vi.fn()} />);
     fireEvent.click(screen.getByLabelText("Spustiť nahrávanie"));
     await waitFor(() => expect(screen.getByTestId("video").textContent).toBe("file://first.mp4:true"));
+    expect(mocks.videoProps.surfaceType).toBe("textureView");
     fireEvent.click(screen.getByText("Znova"));
     fireEvent.click(screen.getByLabelText("Spustiť nahrávanie"));
     await waitFor(() => expect(screen.getByTestId("video").textContent).toBe("file://second.mp4:true"));
+  });
+
+  it("does not mount CameraView while the modal is closed", () => {
+    render(<VideoRecorderModal slotIndex={null} onCapture={vi.fn()} onClose={vi.fn()} />);
+    expect(mocks.cameraMounts).toBe(0);
   });
 
   it("requests a lighter Android preview while recording the mirrored clip at 1080p", () => {

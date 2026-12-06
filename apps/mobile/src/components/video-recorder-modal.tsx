@@ -23,7 +23,15 @@ function RecordedClipPreview({ uri }: { uri: string }) {
     p.play();
   });
 
-  return <VideoView player={player} style={{ flex: 1 }} contentFit="cover" nativeControls={false} />;
+  return (
+    <VideoView
+      player={player}
+      style={{ flex: 1 }}
+      contentFit="cover"
+      surfaceType="textureView"
+      nativeControls={false}
+    />
+  );
 }
 
 const RecordingBadge = React.memo(function RecordingBadge({ color }: { color: string }) {
@@ -250,7 +258,7 @@ export function VideoRecorderModal({
                 </Text>
               </Pressable>
             </View>
-          ) : (
+          ) : slotIndex !== null ? (
             <View
               style={{
                 flex: 1,
@@ -275,12 +283,15 @@ export function VideoRecorderModal({
                   videoQuality="1080p"
                   videoBitrate={Platform.OS === "android" ? 8_000_000 : undefined}
                   videoStabilizationMode={Platform.OS === "android" ? "off" : "auto"}
+                  onMountError={() => {
+                    setErrorMsg("Kameru sa nepodarilo spustiť. Skús ju zavrieť a otvoriť znova.");
+                  }}
                 />
               )}
 
               {phase === "recording" && <RecordingBadge color={palette.accent} />}
             </View>
-          )}
+          ) : null}
         </View>
 
         {errorMsg && hasPermissions && (
