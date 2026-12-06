@@ -37,8 +37,8 @@ export default defineConfig({
         : [],
     define: { __ANTIDOTE_BUILD_ID__: JSON.stringify(buildId) },
     server: {
-      host: true,
-      allowedHosts: true,
+      host: process.env.VITE_TUNNEL === "1" ? true : "localhost",
+      allowedHosts: process.env.VITE_TUNNEL === "1" ? true : ["localhost"],
       ...(process.env.VITE_TUNNEL === "1" ? { hmr: { clientPort: 443 } } : {}),
     },
   },
