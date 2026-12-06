@@ -97,7 +97,8 @@ export function isSpotifyTrackUrl(query: string) {
   );
 }
 
-const HTTPS_URL = /^https:\/\/\S+$/i;
+const ARTWORK_URL = /^https:\/\/(?:[a-z0-9-]+\.)?(?:mzstatic\.com|spotifycdn\.com|scdn\.co)\/\S+$/i;
+const PREVIEW_URL = /^https:\/\/audio-ssl\.itunes\.apple\.com\/\S+$/i;
 const SPOTIFY_URL = /^https:\/\/open\.spotify\.com\/\S+$/i;
 
 function cleanString(value: unknown, maxLength: number) {
@@ -121,8 +122,8 @@ export function parseFavoriteSong(raw: unknown): FavoriteSong | null {
   return {
     title,
     artist,
-    artworkUrl: cleanHttpsUrl(record.artworkUrl, HTTPS_URL),
-    previewUrl: cleanHttpsUrl(record.previewUrl, HTTPS_URL),
+    artworkUrl: cleanHttpsUrl(record.artworkUrl, ARTWORK_URL),
+    previewUrl: cleanHttpsUrl(record.previewUrl, PREVIEW_URL),
     spotifyUrl,
   };
 }
