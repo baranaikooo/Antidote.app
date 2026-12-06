@@ -5,17 +5,26 @@ import { SnippetRows } from "@/components/SnippetRows";
 import { PROFILE_SLOTS } from "@/lib/profile-customization";
 import { VideoRecorderModal } from "@/components/VideoRecorderModal";
 import { useHaptic } from "@/hooks/use-haptics";
-import { saveVideoBlob, getVideoBlob, clearVideoBlobs } from "@/lib/indexeddb";
+import {
+  saveVideoBlob,
+  getVideoBlob,
+  deleteVideoBlob,
+  onboardingSnippetKey,
+} from "@/lib/indexeddb";
 
-async function syncSnippetsToDB(urls: string[]) {
+async function syncSnippetsToDB(urls: string[], userId?: string | null) {
+  if (!userId) return;
   try {
-    await clearVideoBlobs();
     for (let i = 0; i < 4; i++) {
+      const key = onboardingSnippetKey(userId, i);
       const url = urls[i];
-      if (!url) continue;
+      if (!url) {
+        await deleteVideoBlob(key);
+        continue;
+      }
       const res = await fetch(url);
       const blob = await res.blob();
-      await saveVideoBlob(`snippet_${i + 1}`, blob);
+      await saveVideoBlob(key, blob);
     }
   } catch (err) {
     console.error("[syncSnippetsToDB] Failed to sync blobs:", err);
@@ -23,11 +32,16 @@ async function syncSnippetsToDB(urls: string[]) {
 }
 
 interface SnippetsOnboardingProps {
+  userId?: string | null;
   initialSnippets?: string[];
   onDone: (urls: string[]) => void | Promise<void>;
 }
 
-export function SnippetsOnboarding({ initialSnippets = [], onDone }: SnippetsOnboardingProps) {
+export function SnippetsOnboarding({
+  userId,
+  initialSnippets = [],
+  onDone,
+}: SnippetsOnboardingProps) {
   const haptic = useHaptic();
 
   // Initialize snippets list preserving slot indices 0..3
@@ -38,11 +52,13 @@ export function SnippetsOnboarding({ initialSnippets = [], onDone }: SnippetsOnb
     async function loadSnippets() {
       const loaded: string[] =
         initialSnippets && initialSnippets.length > 0 ? [...initialSnippets] : [];
-      for (let idx = 0; idx < 4; idx++) {
-        if (!loaded[idx]) {
-          const blob = await getVideoBlob(`snippet_${idx + 1}`);
-          if (blob) {
-            loaded[idx] = URL.createObjectURL(blob);
+      if (userId) {
+        for (let idx = 0; idx < 4; idx++) {
+          if (!loaded[idx]) {
+            const blob = await getVideoBlob(onboardingSnippetKey(userId, idx));
+            if (blob) {
+              loaded[idx] = URL.createObjectURL(blob);
+            }
           }
         }
       }
@@ -51,7 +67,7 @@ export function SnippetsOnboarding({ initialSnippets = [], onDone }: SnippetsOnb
       }
     }
     loadSnippets().catch((err) => console.error("Failed to load snippets on mount:", err));
-  }, [initialSnippets]);
+  }, [initialSnippets, userId]);
   const [recordingIndex, setRecordingIndex] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeUploadIndex, setActiveUploadIndex] = useState<number | null>(null);
@@ -63,7 +79,9 @@ export function SnippetsOnboarding({ initialSnippets = [], onDone }: SnippetsOnb
 
   async function handleCapturedSnippet(index: number, blob: Blob) {
     const videoUrl = URL.createObjectURL(blob);
-    await saveVideoBlob(`snippet_${index + 1}`, blob);
+    if (userId) {
+      await saveVideoBlob(onboardingSnippetKey(userId, index), blob);
+    }
     setSnippets((prev) => {
       const next = [...prev];
       next[index] = videoUrl;
@@ -106,7 +124,7 @@ export function SnippetsOnboarding({ initialSnippets = [], onDone }: SnippetsOnb
       setSnippets((prev) => {
         const next = [...prev];
         next[index] = videoUrl;
-        syncSnippetsToDB(next).catch(console.error);
+        syncSnippetsToDB(next, userId).catch(console.error);
         return next;
       });
       haptic("success");
@@ -146,7 +164,7 @@ export function SnippetsOnboarding({ initialSnippets = [], onDone }: SnippetsOnb
     setSnippets((prev) => {
       const next = [...prev];
       next[index] = "";
-      syncSnippetsToDB(next).catch(console.error);
+      syncSnippetsToDB(next, userId).catch(console.error);
       return next;
     });
   }

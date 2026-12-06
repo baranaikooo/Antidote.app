@@ -1,5 +1,6 @@
 package com.antidote.app;
 
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.content.SharedPreferences;
@@ -18,10 +19,45 @@ import java.util.UUID;
 
 @CapacitorPlugin(name = "AppChrome")
 public class AppChromePlugin extends Plugin {
+    static final Object PREVIEW_LOCK = new Object();
     static final String PREVIEW_PREFERENCES = "antidote_notification_previews";
     static final String PREVIEW_AUDIENCE = "audience";
+    static final String PREVIEW_OWNER = "owner";
     static final String STARTUP_NOTIFICATION_PREFERENCES = "antidote_startup_notifications";
     static final String STARTUP_NOTIFICATION_PENDING = "grant_pending";
+
+    static String preparePreviewAudience(Context context, String owner) {
+        synchronized (PREVIEW_LOCK) {
+            SharedPreferences preferences = context.getSharedPreferences(PREVIEW_PREFERENCES, Context.MODE_PRIVATE);
+            String currentOwner = preferences.getString(PREVIEW_OWNER, null);
+            String audience = preferences.getString(PREVIEW_AUDIENCE, null);
+            if (!owner.equals(currentOwner) || audience == null) {
+                if (!owner.equals(currentOwner)) {
+                    NotificationManager manager = context.getSystemService(NotificationManager.class);
+                    if (manager != null) manager.cancelAll();
+                }
+                audience = UUID.randomUUID().toString();
+                preferences.edit().clear().putString(PREVIEW_OWNER, owner).putString(PREVIEW_AUDIENCE, audience).commit();
+            }
+            return audience;
+        }
+    }
+
+    static void clearPreviewAudience(Context context) {
+        synchronized (PREVIEW_LOCK) {
+            context.getSharedPreferences(PREVIEW_PREFERENCES, Context.MODE_PRIVATE).edit().clear().commit();
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            if (manager != null) manager.cancelAll();
+        }
+    }
+
+    static boolean hasMatchingPreviewAudience(Context context, String audience) {
+        if (audience == null) return false;
+        String activeAudience = context
+            .getSharedPreferences(PREVIEW_PREFERENCES, Context.MODE_PRIVATE)
+            .getString(PREVIEW_AUDIENCE, null);
+        return audience.equals(activeAudience);
+    }
 
     static boolean hasFirebaseConfiguration(Context context) {
         return context.getResources().getIdentifier("google_app_id", "string", context.getPackageName()) != 0;
@@ -60,18 +96,13 @@ public class AppChromePlugin extends Plugin {
             call.reject("Account required");
             return;
         }
-        SharedPreferences preferences = getContext().getSharedPreferences(PREVIEW_PREFERENCES, 0);
-        String audience = preferences.getString(PREVIEW_AUDIENCE, null);
-        if (!owner.equals(preferences.getString("owner", null)) || audience == null) {
-            audience = UUID.randomUUID().toString();
-            preferences.edit().putString("owner", owner).putString(PREVIEW_AUDIENCE, audience).apply();
-        }
+        String audience = preparePreviewAudience(getContext(), owner);
         call.resolve(new JSObject().put("audience", audience));
     }
 
     @PluginMethod
     public void clearNotificationPreview(PluginCall call) {
-        getContext().getSharedPreferences(PREVIEW_PREFERENCES, 0).edit().clear().apply();
+        clearPreviewAudience(getContext());
         call.resolve();
     }
 

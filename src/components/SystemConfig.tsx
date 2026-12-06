@@ -30,6 +30,7 @@ import { UserProfile, ThemeMode } from "@/lib/resonance";
 import { useHaptic } from "@/hooks/use-haptics";
 import { deleteOwnAccount, supabase } from "@/lib/supabase";
 import { clearVoiceDrafts } from "@/lib/voice-drafts";
+import { clearVideoBlobs } from "@/lib/indexeddb";
 import { BackgroundGeoEngine } from "@/lib/geo";
 
 interface SystemConfigProps {
@@ -268,6 +269,7 @@ export function SystemConfig({
 
   async function clearLocalAccount() {
     await clearVoiceDrafts().catch(() => {});
+    await clearVideoBlobs().catch(() => {});
     try {
       localStorage.clear();
     } catch {

@@ -1,6 +1,10 @@
 const DB_NAME = "reson-onboarding-db";
 const STORE_NAME = "video-snippets";
 
+export function onboardingSnippetKey(userId: string, slotIndex: number): string {
+  return `${userId}:snippet_${slotIndex + 1}`;
+}
+
 function getDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, 1);
