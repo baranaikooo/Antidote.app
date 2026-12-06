@@ -124,15 +124,6 @@ async def get_current_user_id(authorization: Optional[str] = Header(None)) -> st
         except Exception as e:
             print(f"[jwt] JWT signature decode notice: {e}")
 
-    # 3. Fallback: unverified decode for development/testing if secret not yet injected
-    try:
-        import jwt
-        unverified = jwt.decode(token, options={"verify_signature": False})
-        if "sub" in unverified:
-            return str(unverified["sub"])
-    except Exception:
-        pass
-
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid or expired JWT token."
