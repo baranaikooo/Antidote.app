@@ -1,8 +1,19 @@
 import { useEvent } from "expo";
 import { useFocusEffect } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { ChevronLeft, ChevronRight, Volume2, VolumeX } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  Film,
+  Trash2,
+  Upload,
+  Volume2,
+  VolumeX,
+} from "lucide-react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
@@ -13,6 +24,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { MotionPressable } from "@/components/motion-pressable";
 import { swipeDirection } from "@/lib/discover-swipe";
 import { useHaptic } from "@/lib/haptics";
 import { SNIPPET_SECONDS } from "@/lib/snippet-video-limits";
@@ -24,9 +36,35 @@ export type StoryMomentItem = {
   prompt?: string | null;
 };
 
-function normalizeMoments(videos: ReadonlyArray<string | StoryMomentItem>): StoryMomentItem[] {
+export type StoryMomentSlot = {
+  slot: number;
+  url?: string | null;
+  prompt?: string | null;
+};
+
+type NormalizedSlot = {
+  slot: number;
+  url: string;
+  prompt?: string | null;
+};
+
+function normalizeMoments(
+  videos: ReadonlyArray<string | StoryMomentItem>,
+  slots?: ReadonlyArray<StoryMomentSlot>,
+): NormalizedSlot[] {
+  if (slots && slots.length > 0) {
+    return slots.map((entry) => ({
+      slot: entry.slot,
+      url: entry.url ?? "",
+      prompt: entry.prompt,
+    }));
+  }
   return videos
-    .map((entry) => (typeof entry === "string" ? { url: entry } : entry))
+    .map((entry, idx) =>
+      typeof entry === "string"
+        ? { slot: idx, url: entry }
+        : { slot: idx, url: entry.url, prompt: entry.prompt },
+    )
     .filter((entry) => Boolean(entry.url));
 }
 
@@ -93,39 +131,80 @@ function StoryVideoSurface({
 }
 
 export function StoryMomentsCard({
-  videos,
+  videos = [],
+  slots,
   name,
   age,
   prompt,
   onNextProfile,
   onPrevProfile,
+  onRecord,
+  onUpload,
+  onRemove,
+  onMove,
+  busy = false,
 }: {
-  videos: ReadonlyArray<string | StoryMomentItem>;
+  videos?: ReadonlyArray<string | StoryMomentItem>;
+  slots?: ReadonlyArray<StoryMomentSlot>;
   name?: string | null;
   age?: number | null;
   prompt?: string | null;
   onNextProfile?: () => void;
   onPrevProfile?: () => void;
+  onRecord?: (slot: number) => void;
+  onUpload?: (slot: number) => void;
+  onRemove?: (slot: number) => void;
+  onMove?: (slot: number, direction: -1 | 1) => void;
+  busy?: boolean;
 }) {
-  const { palette } = useAppTheme();
+  const { palette, isDark } = useAppTheme();
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
 
-  const items = useMemo(() => normalizeMoments(videos), [videos]);
+  const isSlotMode = Boolean(slots && slots.length > 0);
+  const items = useMemo(() => normalizeMoments(videos, slots), [slots, videos]);
   const [rawIndex, setRawIndex] = useState(0);
   const activeIndex = items.length ? Math.min(rawIndex, items.length - 1) : 0;
   const activeItem = items[activeIndex];
+  const hasVideo = Boolean(activeItem?.url);
   const [muted, setMuted] = useState(true);
   const [progress, setProgress] = useState(0);
   const [videoFailed, setVideoFailed] = useState(false);
 
+  const prevItemsRef = useRef(items);
   const dragX = useSharedValue(0);
-  const dragStyle = useAnimatedStyle(() => ({
+  const slideX = useSharedValue(0);
+  const cardStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: dragX.get() },
       { rotate: `${(dragX.get() * 0.04).toFixed(2)}deg` },
     ],
   }));
+  const slideStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: slideX.get() }],
+  }));
+
+  const triggerSlide = useCallback(
+    (direction: -1 | 1) => {
+      if (reduceMotion) return;
+      slideX.set(direction * 34);
+      slideX.set(withSpring(0, { duration: 240, dampingRatio: 0.88 }));
+    },
+    [reduceMotion, slideX],
+  );
+
+  // Follow newly filled slot if it moved into the filled prefix.
+  useEffect(() => {
+    const prevItems = prevItemsRef.current;
+    prevItemsRef.current = items;
+    if (!isSlotMode || !items.length) return;
+    const prevActive = prevItems[Math.min(rawIndex, Math.max(0, prevItems.length - 1))];
+    if (!prevActive || prevActive.url) return;
+    const nextIdx = items.findIndex((entry) => entry.slot === prevActive.slot && Boolean(entry.url));
+    if (nextIdx !== -1 && nextIdx !== rawIndex) {
+      setRawIndex(nextIdx);
+    }
+  }, [isSlotMode, items, rawIndex]);
 
   useEffect(() => {
     setProgress(0);
@@ -136,6 +215,7 @@ export function StoryMomentsCard({
     if (!items.length) return;
     if (activeIndex > 0) {
       haptic("tap");
+      triggerSlide(-1);
       setRawIndex(activeIndex - 1);
       return;
     }
@@ -146,14 +226,16 @@ export function StoryMomentsCard({
     }
     if (items.length > 1) {
       haptic("tap");
+      triggerSlide(-1);
       setRawIndex(items.length - 1);
     }
-  }, [activeIndex, haptic, items.length, onPrevProfile]);
+  }, [activeIndex, haptic, items.length, onPrevProfile, triggerSlide]);
 
   const goNext = useCallback(() => {
     if (!items.length) return;
     if (activeIndex < items.length - 1) {
       haptic("tap");
+      triggerSlide(1);
       setRawIndex(activeIndex + 1);
       return;
     }
@@ -164,9 +246,10 @@ export function StoryMomentsCard({
     }
     if (items.length > 1) {
       haptic("tap");
+      triggerSlide(1);
       setRawIndex(0);
     }
-  }, [activeIndex, haptic, items.length, onNextProfile]);
+  }, [activeIndex, haptic, items.length, onNextProfile, triggerSlide]);
 
   const swipe = usePanGesture({
     enabled: items.length > 1 || Boolean(onPrevProfile) || Boolean(onNextProfile),
@@ -175,7 +258,7 @@ export function StoryMomentsCard({
     onUpdate: ({ translationX }) => {
       "worklet";
       if (reduceMotion) return;
-      dragX.set(Math.max(-44, Math.min(44, translationX * 0.35)));
+      dragX.set(Math.max(-48, Math.min(48, translationX * 0.38)));
     },
     onDeactivate: ({ canceled, translationX, translationY, velocityX }) => {
       "worklet";
@@ -191,7 +274,7 @@ export function StoryMomentsCard({
         return;
       }
       if (!reduceMotion && dragX.get() !== 0) {
-        dragX.set(withSpring(0, { duration: 360, dampingRatio: 0.82, velocity: velocityX * 0.2 }));
+        dragX.set(withSpring(0, { duration: 320, dampingRatio: 0.84, velocity: velocityX * 0.2 }));
       }
     },
   });
@@ -209,6 +292,13 @@ export function StoryMomentsCard({
     ? `${name}${typeof age === "number" && age > 0 ? `, ${age}` : ""}`
     : "";
   const showSideArrows = items.length > 1 || Boolean(onPrevProfile) || Boolean(onNextProfile);
+  const canManage = isSlotMode && Boolean(onRemove || onMove);
+  const canMoveLeft = Boolean(onMove) && activeIndex > 0 && Boolean(items[activeIndex - 1]?.url);
+  const canMoveRight =
+    Boolean(onMove) && activeIndex < items.length - 1 && Boolean(items[activeIndex + 1]?.url);
+  const emptyBg = isDark ? palette.muted : "#F7F4EF";
+  const emptyTrackBg = isDark ? "rgba(255, 255, 255, 0.24)" : "rgba(30, 24, 23, 0.16)";
+  const emptyTrackFill = isDark ? "#ffffff" : "#1e1817";
 
   return (
     <GestureDetector gesture={swipe} touchAction="pan-y">
@@ -223,40 +313,49 @@ export function StoryMomentsCard({
             borderRadius: 24,
             borderCurve: "continuous",
             overflow: "hidden",
-            backgroundColor: "#121011",
-            boxShadow: "0 18px 40px -14px rgba(0, 0, 0, 0.45)",
+            backgroundColor: hasVideo ? "#121011" : emptyBg,
+            borderWidth: hasVideo ? 0 : 1,
+            borderColor: palette.border,
+            boxShadow: hasVideo
+              ? "0 18px 40px -14px rgba(0, 0, 0, 0.45)"
+              : "0 12px 28px -14px rgba(30, 24, 23, 0.16)",
           },
-          dragStyle,
+          cardStyle,
         ]}
       >
-        {/* Active 3s looping video */}
-        <StoryVideoSurface
-          key={activeItem.url}
-          url={activeItem.url}
-          muted={muted}
-          onProgress={setProgress}
-          onError={() => setVideoFailed(true)}
-        />
+        <Animated.View style={[StyleSheet.absoluteFill, slideStyle]}>
+          {hasVideo ? (
+            <>
+              <StoryVideoSurface
+                key={activeItem.url}
+                url={activeItem.url}
+                muted={muted}
+                onProgress={setProgress}
+                onError={() => setVideoFailed(true)}
+              />
 
-        {videoFailed && (
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                backgroundColor: "rgba(0,0,0,0.72)",
-                alignItems: "center",
-                justifyContent: "center",
-                paddingHorizontal: 24,
-              },
-            ]}
-          >
-            <Text accessibilityRole="alert" style={{ color: "#ffffff", textAlign: "center" }}>
-              Moment sa nepodarilo načítať.
-            </Text>
-          </View>
-        )}
+              {videoFailed && (
+                <View
+                  style={[
+                    StyleSheet.absoluteFill,
+                    {
+                      backgroundColor: "rgba(0,0,0,0.72)",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      paddingHorizontal: 24,
+                    },
+                  ]}
+                >
+                  <Text accessibilityRole="alert" style={{ color: "#ffffff", textAlign: "center" }}>
+                    Moment sa nepodarilo načítať.
+                  </Text>
+                </View>
+              )}
+            </>
+          ) : null}
+        </Animated.View>
 
-        {/* Left & right third tap zones */}
+        {/* Left & right third tap zones (placed beneath interactive controls) */}
         <View
           pointerEvents="box-none"
           style={[StyleSheet.absoluteFill, { flexDirection: "row", zIndex: 10 }]}
@@ -291,15 +390,21 @@ export function StoryMomentsCard({
         >
           {items.map((item, idx) => {
             const fillPct =
-              idx < activeIndex ? 100 : idx > activeIndex ? 0 : Math.round(progress * 1000) / 10;
+              idx < activeIndex
+                ? 100
+                : idx > activeIndex
+                  ? 0
+                  : hasVideo
+                    ? Math.round(progress * 1000) / 10
+                    : 100;
             return (
               <View
-                key={`${idx}:${item.url}`}
+                key={`${idx}:${item.slot}:${item.url}`}
                 style={{
                   flex: 1,
                   height: 3,
                   borderRadius: 999,
-                  backgroundColor: "rgba(255, 255, 255, 0.32)",
+                  backgroundColor: hasVideo ? "rgba(255, 255, 255, 0.32)" : emptyTrackBg,
                   overflow: "hidden",
                 }}
               >
@@ -308,13 +413,241 @@ export function StoryMomentsCard({
                     width: `${fillPct}%`,
                     height: "100%",
                     borderRadius: 999,
-                    backgroundColor: "#ffffff",
+                    backgroundColor: hasVideo ? "#ffffff" : emptyTrackFill,
                   }}
                 />
               </View>
             );
           })}
         </View>
+
+        {/* Empty slot card content (rendered above tap zones so buttons always receive taps) */}
+        {!hasVideo && (
+          <View
+            pointerEvents="box-none"
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                zIndex: 20,
+                alignItems: "center",
+                justifyContent: "center",
+                paddingHorizontal: 42,
+              },
+            ]}
+          >
+            <View
+              pointerEvents="none"
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: 28,
+                backgroundColor: palette.surface,
+                borderWidth: 1,
+                borderColor: palette.border,
+                alignItems: "center",
+                justifyContent: "center",
+                marginBottom: 12,
+              }}
+            >
+              <Film size={24} color={palette.foreground} />
+            </View>
+            <Text
+              pointerEvents="none"
+              style={{
+                color: palette.foreground,
+                fontSize: 19,
+                fontFamily: typography.title,
+                textAlign: "center",
+              }}
+            >
+              {`Slot ${activeIndex + 1} z ${items.length}`}
+            </Text>
+            <Text
+              pointerEvents="none"
+              style={{
+                color: palette.mutedForeground,
+                fontSize: 13.5,
+                lineHeight: 19,
+                textAlign: "center",
+                marginTop: 4,
+              }}
+            >
+              Pridaj krátke 3-sekundové video do tohto slotu.
+            </Text>
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                justifyContent: "center",
+                gap: 10,
+                marginTop: 18,
+              }}
+            >
+              {onRecord && (
+                <MotionPressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Nahrať video ${activeItem.slot + 1} kamerou`}
+                  accessibilityState={{ disabled: busy }}
+                  disabled={busy}
+                  onPress={() => onRecord(activeItem.slot)}
+                  style={{
+                    minHeight: 44,
+                    paddingHorizontal: 16,
+                    paddingVertical: 10,
+                    borderRadius: 999,
+                    backgroundColor: palette.accent,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 7,
+                    opacity: busy ? 0.5 : 1,
+                  }}
+                >
+                  <Camera size={16} color={palette.accentForeground} />
+                  <Text
+                    style={{
+                      color: palette.accentForeground,
+                      fontSize: 14,
+                      fontFamily: typography.strong,
+                    }}
+                  >
+                    Nahrať
+                  </Text>
+                </MotionPressable>
+              )}
+              {onUpload && (
+                <MotionPressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Nahrať video ${activeItem.slot + 1} z galérie`}
+                  accessibilityState={{ disabled: busy }}
+                  disabled={busy}
+                  onPress={() => onUpload(activeItem.slot)}
+                  style={{
+                    minHeight: 44,
+                    paddingHorizontal: 16,
+                    paddingVertical: 10,
+                    borderRadius: 999,
+                    backgroundColor: palette.surface,
+                    borderWidth: 1,
+                    borderColor: palette.border,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 7,
+                    opacity: busy ? 0.5 : 1,
+                  }}
+                >
+                  <Upload size={16} color={palette.foreground} />
+                  <Text
+                    style={{
+                      color: palette.foreground,
+                      fontSize: 14,
+                      fontFamily: typography.strong,
+                    }}
+                  >
+                    Z galérie
+                  </Text>
+                </MotionPressable>
+              )}
+            </View>
+          </View>
+        )}
+
+        {/* Top-right compact management buttons for editable filled slots */}
+        {hasVideo && canManage && (
+          <View
+            pointerEvents="box-none"
+            style={{
+              position: "absolute",
+              top: 24,
+              right: 12,
+              zIndex: 25,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            {onMove && (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Posunúť video ${activeItem.slot + 1} doľava`}
+                  accessibilityState={{ disabled: !canMoveLeft || busy }}
+                  disabled={!canMoveLeft || busy}
+                  hitSlop={6}
+                  onPress={() => {
+                    haptic("tap");
+                    triggerSlide(-1);
+                    onMove(activeItem.slot, -1);
+                    setRawIndex(activeIndex - 1);
+                  }}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: "rgba(0, 0, 0, 0.48)",
+                    borderWidth: 1,
+                    borderColor: "rgba(255, 255, 255, 0.18)",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    opacity: !canMoveLeft || busy ? 0.38 : 1,
+                  }}
+                >
+                  <ArrowLeft size={16} color="#ffffff" />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Posunúť video ${activeItem.slot + 1} doprava`}
+                  accessibilityState={{ disabled: !canMoveRight || busy }}
+                  disabled={!canMoveRight || busy}
+                  hitSlop={6}
+                  onPress={() => {
+                    haptic("tap");
+                    triggerSlide(1);
+                    onMove(activeItem.slot, 1);
+                    setRawIndex(activeIndex + 1);
+                  }}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: "rgba(0, 0, 0, 0.48)",
+                    borderWidth: 1,
+                    borderColor: "rgba(255, 255, 255, 0.18)",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    opacity: !canMoveRight || busy ? 0.38 : 1,
+                  }}
+                >
+                  <ArrowRight size={16} color="#ffffff" />
+                </Pressable>
+              </>
+            )}
+            {onRemove && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Odstrániť video ${activeItem.slot + 1}`}
+                accessibilityState={{ disabled: busy }}
+                disabled={busy}
+                hitSlop={6}
+                onPress={() => onRemove(activeItem.slot)}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: "rgba(0, 0, 0, 0.48)",
+                  borderWidth: 1,
+                  borderColor: "rgba(255, 255, 255, 0.18)",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: busy ? 0.38 : 1,
+                }}
+              >
+                <Trash2 size={16} color="#ffffff" />
+              </Pressable>
+            )}
+          </View>
+        )}
 
         {/* Subtle semi-transparent side arrows */}
         {showSideArrows && (
@@ -329,16 +662,20 @@ export function StoryMomentsCard({
                 left: 10,
                 top: "50%",
                 marginTop: -18,
-                zIndex: 20,
+                zIndex: 25,
                 width: 36,
                 height: 36,
                 borderRadius: 18,
-                backgroundColor: "rgba(0, 0, 0, 0.36)",
+                backgroundColor: hasVideo
+                  ? "rgba(0, 0, 0, 0.36)"
+                  : isDark
+                    ? "rgba(255, 255, 255, 0.16)"
+                    : "rgba(30, 24, 23, 0.14)",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <ChevronLeft size={20} color="#ffffff" />
+              <ChevronLeft size={20} color={hasVideo ? "#ffffff" : palette.foreground} />
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -350,113 +687,120 @@ export function StoryMomentsCard({
                 right: 10,
                 top: "50%",
                 marginTop: -18,
-                zIndex: 20,
+                zIndex: 25,
                 width: 36,
                 height: 36,
                 borderRadius: 18,
-                backgroundColor: "rgba(0, 0, 0, 0.36)",
+                backgroundColor: hasVideo
+                  ? "rgba(0, 0, 0, 0.36)"
+                  : isDark
+                    ? "rgba(255, 255, 255, 0.16)"
+                    : "rgba(30, 24, 23, 0.14)",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <ChevronRight size={20} color="#ffffff" />
+              <ChevronRight size={20} color={hasVideo ? "#ffffff" : palette.foreground} />
             </Pressable>
           </>
         )}
 
-        {/* Bottom dark gradient overlay */}
-        <Svg
-          pointerEvents="none"
-          width="100%"
-          height="46%"
-          style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 15 }}
-        >
-          <Defs>
-            <LinearGradient id="storyMomentBottomFade" x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="0%" stopColor="#000000" stopOpacity={0} />
-              <Stop offset="48%" stopColor="#000000" stopOpacity={0.46} />
-              <Stop offset="100%" stopColor="#000000" stopOpacity={0.86} />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#storyMomentBottomFade)" />
-        </Svg>
+        {/* Bottom dark gradient overlay & identity/mute controls (only on filled video slots) */}
+        {hasVideo && (
+          <>
+            <Svg
+              pointerEvents="none"
+              width="100%"
+              height="46%"
+              style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 15 }}
+            >
+              <Defs>
+                <LinearGradient id="storyMomentBottomFade" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <Stop offset="0%" stopColor="#000000" stopOpacity={0} />
+                  <Stop offset="48%" stopColor="#000000" stopOpacity={0.46} />
+                  <Stop offset="100%" stopColor="#000000" stopOpacity={0.86} />
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill="url(#storyMomentBottomFade)" />
+            </Svg>
 
-        {/* Bottom identity, prompt, and mute/unmute icon */}
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            zIndex: 20,
-            padding: 16,
-            paddingTop: 32,
-            flexDirection: "row",
-            alignItems: "flex-end",
-            justifyContent: "space-between",
-            gap: 12,
-          }}
-        >
-          <View pointerEvents="none" style={{ flex: 1, gap: 4 }}>
-            {!!identityLabel && (
-              <Text
-                numberOfLines={1}
+            <View
+              pointerEvents="box-none"
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                zIndex: 25,
+                padding: 16,
+                paddingTop: 32,
+                flexDirection: "row",
+                alignItems: "flex-end",
+                justifyContent: "space-between",
+                gap: 12,
+              }}
+            >
+              <View pointerEvents="none" style={{ flex: 1, gap: 4 }}>
+                {!!identityLabel && (
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: "#ffffff",
+                      fontSize: 21,
+                      fontFamily: typography.title,
+                      textShadowColor: "rgba(0, 0, 0, 0.45)",
+                      textShadowOffset: { width: 0, height: 1 },
+                      textShadowRadius: 4,
+                    }}
+                  >
+                    {identityLabel}
+                  </Text>
+                )}
+                {!!caption && (
+                  <Text
+                    numberOfLines={2}
+                    style={{
+                      color: "rgba(255, 255, 255, 0.92)",
+                      fontSize: 13.5,
+                      lineHeight: 18,
+                      textShadowColor: "rgba(0, 0, 0, 0.45)",
+                      textShadowOffset: { width: 0, height: 1 },
+                      textShadowRadius: 4,
+                    }}
+                  >
+                    {caption}
+                  </Text>
+                )}
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={muted ? "Zapnúť zvuk" : "Vypnúť zvuk"}
+                accessibilityState={{ selected: !muted }}
+                hitSlop={8}
+                onPress={() => {
+                  haptic("tap");
+                  setMuted((prev) => !prev);
+                }}
                 style={{
-                  color: "#ffffff",
-                  fontSize: 21,
-                  fontFamily: typography.title,
-                  textShadowColor: "rgba(0, 0, 0, 0.45)",
-                  textShadowOffset: { width: 0, height: 1 },
-                  textShadowRadius: 4,
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  backgroundColor: "rgba(0, 0, 0, 0.48)",
+                  borderWidth: 1,
+                  borderColor: "rgba(255, 255, 255, 0.18)",
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
               >
-                {identityLabel}
-              </Text>
-            )}
-            {!!caption && (
-              <Text
-                numberOfLines={2}
-                style={{
-                  color: "rgba(255, 255, 255, 0.92)",
-                  fontSize: 13.5,
-                  lineHeight: 18,
-                  textShadowColor: "rgba(0, 0, 0, 0.45)",
-                  textShadowOffset: { width: 0, height: 1 },
-                  textShadowRadius: 4,
-                }}
-              >
-                {caption}
-              </Text>
-            )}
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={muted ? "Zapnúť zvuk" : "Vypnúť zvuk"}
-            accessibilityState={{ selected: !muted }}
-            hitSlop={8}
-            onPress={() => {
-              haptic("tap");
-              setMuted((prev) => !prev);
-            }}
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: "rgba(0, 0, 0, 0.48)",
-              borderWidth: 1,
-              borderColor: "rgba(255, 255, 255, 0.18)",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            {muted ? (
-              <VolumeX size={18} color="#ffffff" />
-            ) : (
-              <Volume2 size={18} color="#ffffff" />
-            )}
-          </Pressable>
-        </View>
+                {muted ? (
+                  <VolumeX size={18} color="#ffffff" />
+                ) : (
+                  <Volume2 size={18} color="#ffffff" />
+                )}
+              </Pressable>
+            </View>
+          </>
+        )}
       </Animated.View>
     </GestureDetector>
   );

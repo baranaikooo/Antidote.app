@@ -150,7 +150,14 @@ export function MessagesScreen() {
         </View>
       ) : failed && visibleConversations.length === 0 ? null : ordered.length === 0 ? (
         <View
-          style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 28, gap: 10 }}
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 28,
+            paddingBottom: 120 + insets.bottom,
+            gap: 10,
+          }}
         >
           <MessageCircle size={30} color={palette.accent} />
           <Text style={{ color: palette.foreground, fontSize: 18, fontWeight: "700" }}>
@@ -180,7 +187,7 @@ export function MessagesScreen() {
               tintColor={palette.accent}
             />
           }
-          contentContainerStyle={{ padding: 14, paddingBottom: 96 + insets.bottom }}
+          contentContainerStyle={{ padding: 14, paddingBottom: 120 + insets.bottom }}
           renderItem={({ item }) => {
             const partner = partnersById.get(item.matchId);
             if (!partner) return null;

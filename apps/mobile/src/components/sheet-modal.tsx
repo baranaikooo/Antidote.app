@@ -7,6 +7,7 @@ import {
   useWindowDimensions,
   type ModalProps,
 } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
@@ -103,28 +104,30 @@ export function SheetModal({
       animationType="none"
       onRequestClose={requestClose}
     >
-      <View
-        accessibilityViewIsModal
-        style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "transparent" }}
-      >
-        <Pressable accessible={false} onPress={requestClose} style={StyleSheet.absoluteFill} />
-        <Animated.View
-          pointerEvents={visible ? "box-none" : "none"}
-          accessibilityElementsHidden={!visible}
-          importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
-          style={[{ flex: 1, justifyContent: "flex-end" }, sheetStyle]}
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <View
+          accessibilityViewIsModal
+          style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "transparent" }}
         >
-          {avoidKeyboard ? (
-            <KeyboardAvoidingView
-              behavior="padding"
-              pointerEvents="box-none"
-              style={{ flex: 1, justifyContent: "flex-end" }}
-            >
-              {children}
-            </KeyboardAvoidingView>
-          ) : children}
-        </Animated.View>
-      </View>
+          <Pressable accessible={false} onPress={requestClose} style={StyleSheet.absoluteFill} />
+          <Animated.View
+            pointerEvents={visible ? "box-none" : "none"}
+            accessibilityElementsHidden={!visible}
+            importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
+            style={[{ flex: 1, justifyContent: "flex-end" }, sheetStyle]}
+          >
+            {avoidKeyboard ? (
+              <KeyboardAvoidingView
+                behavior="padding"
+                pointerEvents="box-none"
+                style={{ flex: 1, justifyContent: "flex-end" }}
+              >
+                {children}
+              </KeyboardAvoidingView>
+            ) : children}
+          </Animated.View>
+        </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

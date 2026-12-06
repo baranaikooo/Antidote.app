@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { MatchCardIdentity } from "@/components/MatchCardIdentity";
 import { ProfileCardDetails } from "@/components/ProfileCardDetails";
 import { ProfileVideoGrid } from "@/components/ProfileVisibilityPreview";
-import { SnippetRows } from "@/components/SnippetRows";
+import { StoryMomentsCard } from "@/components/StoryMomentsCard";
 import { useHaptic } from "@/hooks/use-haptics";
 import { computeMatchCompatibility } from "@/lib/match-compatibility";
 import {
@@ -29,6 +29,7 @@ export function ProfileEditor({
   onRecord,
   onUpload,
   onRemove,
+  busy = false,
 }: {
   user: UserProfile;
   snippets: string[];
@@ -40,6 +41,7 @@ export function ProfileEditor({
   onRecord: (slot: number) => void;
   onUpload: (slot: number) => void;
   onRemove: (slot: number) => void;
+  busy?: boolean;
 }) {
   const group = useId();
   const haptic = useHaptic();
@@ -146,15 +148,19 @@ export function ProfileEditor({
               Videomomenty
             </h3>
             <p className="text-sm text-muted-foreground">
-              Videá sa sprístupnia po vzájomnom súhlase. Poradie zmeníš šípkami.
+              Videá sa sprístupnia po vzájomnom súhlase. Potiahnutím prepínaš sloty.
             </p>
-            <SnippetRows
-              snippets={snippets}
-              slotIndices={orderedSlots}
+            <StoryMomentsCard
+              slots={orderedSlots.map((slot) => ({ slot, url: snippets[slot] || "" }))}
+              name={user.name}
+              age={user.age}
+              prompt={featuredProfileAnswer(draft)}
+              busy={busy}
               onRecord={onRecord}
               onUpload={onUpload}
               onRemove={onRemove}
               onMove={moveVideo}
+              videoLabelPrefix="Tvoj videomoment"
             />
           </section>
         </div>

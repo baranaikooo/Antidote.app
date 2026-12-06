@@ -19,6 +19,9 @@ vi.mock("react-native", () => ({
   StyleSheet: { absoluteFill: {} },
   useWindowDimensions: () => ({ height: 800 }),
 }));
+vi.mock("react-native-gesture-handler", () => ({
+  GestureHandlerRootView: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock("react-native-keyboard-controller", () => ({ KeyboardAvoidingView: () => null }));
 vi.mock("react-native-worklets", () => ({
   scheduleOnRN: (callback: () => void) => {

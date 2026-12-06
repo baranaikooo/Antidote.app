@@ -90,5 +90,58 @@ describe("StoryMomentsCard", () => {
     fireEvent.pointerMove(card, { clientX: 180, clientY: 202 });
     fireEvent.pointerUp(card, { clientX: 180, clientY: 202 });
     expect(screen.getByLabelText("Profilové video 1")).toHaveAttribute("src", videos[0]);
+
+    expect(screen.queryByRole("button", { name: /Odstrániť video/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Nahrať video/ })).not.toBeInTheDocument();
+  });
+
+  it("supports 4-slot editable mode with empty slot actions, move left/right, and delete", () => {
+    const onRecord = vi.fn();
+    const onUpload = vi.fn();
+    const onRemove = vi.fn();
+    const onMove = vi.fn();
+
+    render(
+      <StoryMomentsCard
+        slots={[
+          { slot: 0, url: videos[0] },
+          { slot: 1, url: videos[1] },
+          { slot: 2, url: "" },
+          { slot: 3, url: "" },
+        ]}
+        name="Ema"
+        age={27}
+        onRecord={onRecord}
+        onUpload={onUpload}
+        onRemove={onRemove}
+        onMove={onMove}
+      />,
+    );
+
+    // Slot 1 filled: can move right, cannot move left, can delete
+    expect(screen.getByLabelText("Profilové video 1")).toHaveAttribute("src", videos[0]);
+    expect(screen.getByRole("button", { name: "Posunúť video 1 doľava" })).toBeDisabled();
+    const moveRightBtn = screen.getByRole("button", { name: "Posunúť video 1 doprava" });
+    expect(moveRightBtn).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Odstrániť video 1" }));
+    expect(onRemove).toHaveBeenCalledWith(0);
+
+    fireEvent.click(moveRightBtn);
+    expect(onMove).toHaveBeenCalledWith(0, 1);
+
+    // Move to empty slot 3 (index 2)
+    fireEvent.click(screen.getByRole("button", { name: "Nasledujúci moment" }));
+    expect(screen.getByText("Slot 3 z 4")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Nahrať video 3 kamerou" }));
+    expect(onRecord).toHaveBeenCalledWith(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Nahrať video 3 z galérie" }));
+    expect(onUpload).toHaveBeenCalledWith(2);
+
+    // Move to empty slot 4 (index 3)
+    fireEvent.click(screen.getByRole("button", { name: "Nasledujúci moment" }));
+    expect(screen.getByText("Slot 4 z 4")).toBeVisible();
   });
 });
