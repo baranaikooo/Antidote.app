@@ -1,4 +1,5 @@
 import { DisclosureSummary } from "@/components/ui/disclosure-summary";
+import { StoryMomentsCard } from "@/components/StoryMomentsCard";
 import {
   Drawer,
   DrawerClose,
@@ -772,7 +773,10 @@ export function MessageThread({
                   type="button"
                   className="personal-action"
                   aria-expanded={showVideos}
-                  onClick={() => setShowVideos((value) => !value)}
+                  onClick={() => {
+                    haptic("tap");
+                    setShowVideos((value) => !value);
+                  }}
                 >
                   {showVideos ? "Skryť videá" : "Zobraziť videá"}
                 </button>
@@ -781,28 +785,22 @@ export function MessageThread({
                     <p role="alert">Videá sa nepodarilo načítať. Skry ich a otvor znova.</p>
                   ) : videos === null ? (
                     <div
-                      className="mt-3 grid grid-cols-2 gap-2"
+                      className="mt-3 mx-auto w-full max-w-sm"
                       role="status"
                       aria-label="Načítavam videá"
                     >
-                      <Skeleton className="aspect-[3/4] w-full rounded-2xl" />
-                      <Skeleton className="aspect-[3/4] w-full rounded-2xl" />
+                      <Skeleton className="aspect-[4/5] w-full rounded-3xl" />
                     </div>
                   ) : videos.length === 0 ? (
                     <p>Profil nemá dostupné videá.</p>
                   ) : (
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      {videos.map((url, index) => (
-                        <video
-                          key={url}
-                          src={url}
-                          controls
-                          playsInline
-                          preload="metadata"
-                          aria-label={"Profilové video " + (index + 1)}
-                          className="w-full rounded-2xl bg-black"
-                        />
-                      ))}
+                    <div className="mt-3">
+                      <StoryMomentsCard
+                        videos={videos}
+                        name={match.name}
+                        age={match.age}
+                        prompt={match.shared_reflection}
+                      />
                     </div>
                   ))}
               </>

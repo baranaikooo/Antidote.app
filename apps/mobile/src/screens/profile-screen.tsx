@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEvent } from "expo";
 import { useNetworkState } from "expo-network";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -69,6 +70,7 @@ import { useHaptic } from "@/lib/haptics";
 import { pickSnippetVideo } from "@/lib/snippet-video";
 import {
   deleteSnippetVideo,
+  getSignedMediaUrl,
   removeProfileVoiceIntro,
   saveProfileCustomization,
   saveProfileVoiceIntroFile,
@@ -153,6 +155,13 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const lead = answered.find(({ id }) => id === draft.featuredPrompt) ?? answered[0];
   const rest = answered.filter(({ id }) => id !== lead?.id);
   const introExists = Boolean(profile.voiceIntroPath || profile.voiceIntroUrl);
+  const voiceFallbackQuery = useQuery({
+    queryKey: ["own-voice-intro-url", ownerId, profile.voiceIntroPath],
+    enabled: Boolean(profile.voiceIntroPath && !profile.voiceIntroUrl),
+    queryFn: () => getSignedMediaUrl("voice-intros", profile.voiceIntroPath!),
+    staleTime: 60_000,
+  });
+  const resolvedVoiceIntroUrl = profile.voiceIntroUrl || voiceFallbackQuery.data || null;
   const attachment = ATTACHMENT_LABELS[profile.attachmentStyle ?? "Secure"] ?? "Bezpečný";
   const cognitiveDepth = Math.round((profile.cognitiveDepth ?? 0.55) * 100);
   const priority = PRIORITY_CATEGORIES.find(({ id }) => id === profile.topPriority)?.label;
@@ -263,6 +272,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   function move(slot: number, direction: -1 | 1) {
     const target = filled[filled.indexOf(slot) + direction];
     if (target === undefined) return;
+    haptic("tap");
     schedule({
       ...draft,
       videoOrder: draft.videoOrder.map((current) =>
@@ -306,6 +316,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
   async function pickClip(slot: number) {
     if (mediaBusy) return;
+    haptic("tap");
     setMediaError("");
     setMediaBusy(true);
     try {
@@ -322,12 +333,14 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   }
 
   function removeClip(slot: number) {
+    haptic("tap");
     Alert.alert(`Odstrániť video ${slot + 1}?`, "Video sa odstráni z tvojho profilu.", [
       { text: "Zrušiť", style: "cancel" },
       {
         text: "Odstrániť video",
         style: "destructive",
         onPress: () => {
+          haptic("warning");
           setMediaError("");
           setMediaBusy(true);
           void (async () => {
@@ -338,7 +351,9 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 nextVideos[slot] = "";
                 return { ...current, videoUrls: nextVideos };
               });
+              haptic("tap");
             } catch {
+              haptic("error");
               setMediaError("Video sa nepodarilo odstrániť z profilu.");
             } finally {
               setMediaBusy(false);
@@ -523,7 +538,10 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 <ProfileAction
                   label="Nahrať"
                   disabled={mediaBusy}
-                  onPress={() => setRecorderSlot(slot)}
+                  onPress={() => {
+                    haptic("tap");
+                    setRecorderSlot(slot);
+                  }}
                 >
                   <Camera size={16} color={palette.foreground} />
                 </ProfileAction>
@@ -1017,6 +1035,9 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                         : "Nahratá"
                       : "Nahrať (10 s)"}
                   </Text>
+                  <Text numberOfLines={1} style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                    {introExists ? "Tvoj hlas · Zmeniť" : "Krátky pozdrav"}
+                  </Text>
                 </View>
               </MotionPressable>
 
@@ -1190,7 +1211,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               </MotionPressable>
             </View>
 
-            {profile.voiceIntroUrl && (
+            {introExists && (
               <View style={panel}>
                 {sectionTitle(
                   "Hlasová vizitka",
@@ -1199,9 +1220,10 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   <Mic size={16} color={palette.foreground} />,
                 )}
                 <VoiceIntroPlayer
-                  key={profile.voiceIntroPath ?? profile.voiceIntroUrl}
-                  url={profile.voiceIntroUrl}
+                  key={profile.voiceIntroPath ?? resolvedVoiceIntroUrl ?? "voice-intro"}
+                  url={resolvedVoiceIntroUrl}
                   duration={profile.voiceIntroDuration}
+                  loading={voiceFallbackQuery.isLoading}
                   title="Tvoj hlas na karte"
                   beforePlay={() => pause.current.song?.()}
                   registerPause={(fn) => {
@@ -1235,7 +1257,10 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                     <ProfileDisclosure
                       title={`Ďalšie odpovede (${rest.length})`}
                       open={otherAnswersOpen}
-                      onPress={() => setOtherAnswersOpen(!otherAnswersOpen)}
+                      onPress={() => {
+                        haptic("tap");
+                        setOtherAnswersOpen(!otherAnswersOpen);
+                      }}
                     />
                   )}
                   {otherAnswersOpen &&
@@ -1312,6 +1337,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         >
           {saveFeedback}
           {modeButtons(["Upraviť", "Náhľad"], editorMode === "preview" ? 1 : 0, (index) => {
+            haptic("tap");
             if (index === 1) void flush();
             setEditorMode(index === 1 ? "preview" : "edit");
           })}
@@ -1329,15 +1355,21 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             )
           ) : (
             <>
-              {modeButtons(["V Spojeniach", "Po súhlase"], consented ? 1 : 0, (index) =>
-                setConsented(index === 1),
-              )}
+              {modeButtons(["V Spojeniach", "Po súhlase"], consented ? 1 : 0, (index) => {
+                haptic("tap");
+                setConsented(index === 1);
+              })}
               {consented ? (
-                <View style={panel}>
+                <View style={{ gap: 10 }}>
                   <Text style={mutedText}>
                     Tvoje videá sa v rozhovore zobrazia, keď so zdieľaním súhlasíte obaja.
                   </Text>
-                  <ProfileVideoGrid videos={filled.map((slot) => videos[slot])} />
+                  <ProfileVideoGrid
+                    videos={filled.map((slot) => videos[slot])}
+                    name={profile.name}
+                    age={profile.age}
+                    prompt={featuredProfileAnswer(draft)}
+                  />
                 </View>
               ) : (
                 <View style={panel}>
@@ -1351,8 +1383,9 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                     answer={featuredProfileAnswer(draft)}
                     prompt={draft.featuredPrompt}
                     favoriteSong={profile.favoriteSong}
-                    voiceIntroUrl={profile.voiceIntroUrl}
+                    voiceIntroUrl={resolvedVoiceIntroUrl}
                     voiceIntroDuration={profile.voiceIntroDuration}
+                    voiceIntroLoading={voiceFallbackQuery.isLoading}
                     compatibility={computeMatchCompatibility({
                       viewerPriorities: profile.priorityDistribution,
                       viewerTopPriority: profile.topPriority,

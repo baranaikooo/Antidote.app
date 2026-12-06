@@ -301,6 +301,12 @@ function AntidoteApp() {
   );
   const profileRef = useRef(profile);
   const profileId = profile?.id;
+  const profileHaptic = profile?.haptic_profile;
+  useEffect(() => {
+    if (typeof window !== "undefined" && profileHaptic) {
+      localStorage.setItem("reson_haptic_profile", profileHaptic);
+    }
+  }, [profileHaptic]);
   const profileAutosave = useProfileCustomizationAutosave(profileId, setProfile);
   const geoDensity = profile?.geo_density;
   const hasProfile = profile !== null;

@@ -253,8 +253,9 @@ export function DiscoverScreen() {
     backgroundColor: palette.surface,
     borderRadius: 24,
     borderCurve: "continuous" as const,
-    borderWidth: 1,
-    borderColor: palette.border,
+    boxShadow: palette.dark
+      ? "0 16px 36px -14px rgba(0, 0, 0, 0.55)"
+      : "0 14px 32px -14px rgba(30, 24, 23, 0.14)",
   };
   const button = {
     backgroundColor: palette.muted,
@@ -378,9 +379,63 @@ export function DiscoverScreen() {
               <Animated.View
                 key={current.id}
                 entering={forward ? cardEntranceRight : cardEntranceLeft}
-                style={[{ ...panel, overflow: "hidden" }, dragStyle]}
+                style={[{ ...panel, overflow: "hidden", position: "relative" }, dragStyle]}
               >
-                <View style={{ backgroundColor: palette.glassBgStrong, padding: 16, gap: 12 }}>
+                {candidates.length > 1 && (
+                  <>
+                    <MotionPressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Predchádzajúci profil"
+                      disabled={!canGoBack}
+                      hitSlop={8}
+                      onPress={() => selectProfile(activeIndex - 1)}
+                      style={{
+                        position: "absolute",
+                        left: 10,
+                        top: "50%",
+                        marginTop: -18,
+                        zIndex: 10,
+                        width: 36,
+                        height: 36,
+                        borderRadius: 18,
+                        backgroundColor: palette.dark
+                          ? "rgba(255, 255, 255, 0.12)"
+                          : "rgba(30, 24, 23, 0.08)",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        opacity: canGoBack ? 0.85 : 0.25,
+                      }}
+                    >
+                      <ChevronLeft size={18} color={palette.foreground} />
+                    </MotionPressable>
+                    <MotionPressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Ďalší profil"
+                      disabled={!canGoForward}
+                      hitSlop={8}
+                      onPress={() => selectProfile(activeIndex + 1)}
+                      style={{
+                        position: "absolute",
+                        right: 10,
+                        top: "50%",
+                        marginTop: -18,
+                        zIndex: 10,
+                        width: 36,
+                        height: 36,
+                        borderRadius: 18,
+                        backgroundColor: palette.dark
+                          ? "rgba(255, 255, 255, 0.12)"
+                          : "rgba(30, 24, 23, 0.08)",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        opacity: canGoForward ? 0.85 : 0.25,
+                      }}
+                    >
+                      <ChevronRight size={18} color={palette.foreground} />
+                    </MotionPressable>
+                  </>
+                )}
+                <View style={{ backgroundColor: palette.glassBgStrong, padding: 18, gap: 12 }}>
                   <MatchCardIdentity
                     name={current.name}
                     age={current.age}
@@ -474,7 +529,10 @@ export function DiscoverScreen() {
             {matchesQuery.isError && (
               <MotionPressable
                 accessibilityRole="button"
-                onPress={() => void matchesQuery.refetch()}
+                onPress={() => {
+                  haptic("tap");
+                  void matchesQuery.refetch();
+                }}
                 style={{ ...button, alignSelf: "flex-start" }}
               >
                 <RefreshCw size={17} color={palette.foreground} />
@@ -513,7 +571,10 @@ export function DiscoverScreen() {
               accessibilityRole="button"
               accessibilityLabel="Zavrieť filtre"
               disabled={savingFilters}
-              onPress={() => setFilterOpen(false)}
+              onPress={() => {
+                haptic("tap");
+                setFilterOpen(false);
+              }}
               style={button}
             >
               <X size={20} color={palette.foreground} />
@@ -570,7 +631,10 @@ export function DiscoverScreen() {
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   disabled={savingFilters}
-                  onPress={() => setDraftOrientation(orientation)}
+                  onPress={() => {
+                    haptic("tap");
+                    setDraftOrientation(orientation);
+                  }}
                   style={{
                     ...button,
                     flexGrow: 1,
@@ -608,7 +672,10 @@ export function DiscoverScreen() {
           <MotionPressable
             accessibilityRole="button"
             disabled={savingFilters}
-            onPress={() => setFilterOpen(false)}
+            onPress={() => {
+              haptic("tap");
+              setFilterOpen(false);
+            }}
             style={button}
           >
             <Text style={{ color: palette.foreground, fontWeight: "700" }}>Zrušiť</Text>

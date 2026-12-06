@@ -2,6 +2,7 @@ import { Disc3, ExternalLink, Pause, Play, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { VoiceIntroPlayer } from "@/components/VoiceIntroPlayer";
 import { DisclosureSummary } from "@/components/ui/disclosure-summary";
+import { useHaptic } from "@/hooks/use-haptics";
 import type { FavoriteSong } from "@/lib/favorite-song";
 import type { MatchCompatibility } from "@/lib/match-compatibility";
 import { profilePromptQuestion } from "@/lib/profile-customization";
@@ -25,6 +26,7 @@ export function ProfileCardDetails({
   voiceIntroLoading?: boolean;
   opener?: ReactNode;
 }) {
+  const haptic = useHaptic();
   const [expanded, setExpanded] = useState(false);
   const [songPlaying, setSongPlaying] = useState(false);
   const songAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -54,6 +56,7 @@ export function ProfileCardDetails({
   async function toggleSongPreview() {
     const el = songAudioRef.current;
     if (!el || !favoriteSong?.previewUrl) return;
+    haptic("tap");
     if (songPlaying) {
       el.pause();
       return;
@@ -77,7 +80,10 @@ export function ProfileCardDetails({
           type="button"
           className="match-card-more"
           aria-expanded={expanded}
-          onClick={() => setExpanded((open) => !open)}
+          onClick={() => {
+            haptic("tap");
+            setExpanded((open) => !open);
+          }}
         >
           {expanded ? "Zobraziť menej" : "Čítať ďalej"}
         </button>
