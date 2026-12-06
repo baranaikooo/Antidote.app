@@ -1,5 +1,6 @@
 import { Loader2, Mic, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useHaptic } from "@/hooks/use-haptics";
 
 const WAVE_BARS = [0.42, 0.78, 0.56, 0.96, 0.64, 0.88, 0.5, 0.74];
 
@@ -27,6 +28,7 @@ export function VoiceIntroPlayer({
   onBeforePlay?: () => void;
   registerPause?: (pauseFn: () => void) => void;
 }) {
+  const haptic = useHaptic();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -64,6 +66,7 @@ export function VoiceIntroPlayer({
   async function togglePlay() {
     const el = audioRef.current;
     if (!el || !url || loading) return;
+    haptic("tap");
     setError(null);
 
     if (playing) {

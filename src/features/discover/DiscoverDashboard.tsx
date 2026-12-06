@@ -238,6 +238,7 @@ export function Dashboard({
 
   function openFilters() {
     if (savingFilters) return;
+    haptic("tap");
     setRadiusChoice(savedRadius);
     setOrientationChoice(profile.orientation);
     setFiltersFailed(false);
@@ -253,9 +254,11 @@ export function Dashboard({
         ...(radiusChoice !== savedRadius && { radiusKm: radiusChoice }),
         ...(orientationChoice !== profile.orientation && { orientation: orientationChoice }),
       });
+      haptic("success");
       setMatchIndex(0);
       closeFilters();
     } catch {
+      haptic("error");
       setFiltersFailed(true);
     }
   }
@@ -356,7 +359,10 @@ export function Dashboard({
                           className="personal-segment"
                           disabled={savingFilters}
                           aria-pressed={orientationChoice === orientation}
-                          onClick={() => setOrientationChoice(orientation)}
+                          onClick={() => {
+                            haptic("tap");
+                            setOrientationChoice(orientation);
+                          }}
                         >
                           {label}
                         </button>

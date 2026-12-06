@@ -51,7 +51,12 @@ import { type UserProfile } from "@/lib/resonance";
 import { useHaptic } from "@/hooks/use-haptics";
 import type { ProfileCustomizationAutosave } from "@/hooks/use-profile-customization-autosave";
 import { createMediaRecorder, pickVideoMime, stopStream } from "@/lib/media";
-import { removeProfileVoiceIntro, saveProfileVoiceIntro, supabase } from "@/lib/supabase";
+import {
+  getSignedMediaUrl,
+  removeProfileVoiceIntro,
+  saveProfileVoiceIntro,
+  supabase,
+} from "@/lib/supabase";
 import { readProfileCustomization } from "@/lib/profile-customization";
 
 interface AssetDossierProps {
@@ -599,7 +604,38 @@ export function AssetDossier({
     user.customization ?? readProfileCustomization(null, null, null, user.sharedReflection);
   const filledVideosCount = snippets.filter(Boolean).length;
   const topPriorityLabel = PRIORITY_CATEGORIES.find((c) => c.id === user.topPriority)?.label;
-  const hasVoiceIntro = Boolean(user.voiceIntroUrl);
+  const hasVoiceIntro = Boolean(user.voiceIntroUrl || user.voiceIntroPath);
+  const [fallbackVoiceIntroUrl, setFallbackVoiceIntroUrl] = useState<string | null>(null);
+  const [loadingFallbackVoice, setLoadingFallbackVoice] = useState(false);
+
+  useEffect(() => {
+    const path = user.voiceIntroPath ?? null;
+    if (user.voiceIntroUrl || !path || typeof getSignedMediaUrl !== "function") {
+      setFallbackVoiceIntroUrl(null);
+      setLoadingFallbackVoice(false);
+      return;
+    }
+    let active = true;
+    setLoadingFallbackVoice(true);
+    void getSignedMediaUrl("voice-intros", path)
+      .then((url) => {
+        if (active) {
+          setFallbackVoiceIntroUrl(url || null);
+          setLoadingFallbackVoice(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setFallbackVoiceIntroUrl(null);
+          setLoadingFallbackVoice(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [user.voiceIntroPath, user.voiceIntroUrl]);
+
+  const resolvedVoiceIntroUrl = user.voiceIntroUrl || fallbackVoiceIntroUrl;
   const song = user.favoriteSong ?? null;
   const saveStatus = profileAutosave.status;
   const saveFeedback = (
@@ -712,22 +748,21 @@ export function AssetDossier({
               <button
                 type="button"
                 className="profile-section-action"
-                aria-label={
-                  user.voiceIntroUrl ? "Zmeniť hlasovú vizitku" : "Nahrať hlasovú vizitku"
-                }
+                aria-label={hasVoiceIntro ? "Zmeniť hlasovú vizitku" : "Nahrať hlasovú vizitku"}
                 onClick={() => {
                   haptic("tap");
                   setActiveSheet("voice-intro");
                 }}
               >
                 <Mic size={16} aria-hidden="true" />
-                {user.voiceIntroUrl ? "Zmeniť" : "Nahrať (10 s)"}
+                {hasVoiceIntro ? "Zmeniť" : "Nahrať (10 s)"}
               </button>
             </div>
-            {user.voiceIntroUrl ? (
+            {hasVoiceIntro ? (
               <VoiceIntroPlayer
-                url={user.voiceIntroUrl}
+                url={resolvedVoiceIntroUrl}
                 duration={user.voiceIntroDuration}
+                loading={loadingFallbackVoice}
                 title="Tvoj hlas na karte"
               />
             ) : (

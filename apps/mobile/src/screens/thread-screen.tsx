@@ -2,7 +2,6 @@ import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
-import { useVideoPlayer, VideoView } from "expo-video";
 import {
   ArrowDown,
   ArrowLeft,
@@ -37,6 +36,7 @@ import {
 import { introductionFor } from "@antidote/shared/match-intro";
 import { MotionPressable } from "@/components/motion-pressable";
 import { SheetModal } from "@/components/sheet-modal";
+import { StoryMomentsCard } from "@/components/story-moments-card";
 import { VoiceRecorderBox } from "@/components/voice-recorder-box";
 import { ThreadAction, ThreadSharedQuestion } from "@/components/thread-shared-question";
 import { ThreadVoicePlayer } from "@/components/thread-voice-player";
@@ -127,23 +127,6 @@ function ThreadModal({
         </ScrollView>
       </KeyboardAvoidingView>
     </SheetModal>
-  );
-}
-
-function SharedVideoTile({ url }: { url: string }) {
-  const player = useVideoPlayer(url);
-  return (
-    <View
-      style={{
-        aspectRatio: 3 / 4,
-        borderRadius: 20,
-        borderCurve: "continuous",
-        overflow: "hidden",
-        backgroundColor: "#000",
-      }}
-    >
-      <VideoView player={player} style={{ flex: 1 }} contentFit="contain" nativeControls />
-    </View>
   );
 }
 
@@ -466,10 +449,14 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       queryClient.setQueryData(statusKey, next);
       void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
       if (next.status === "deleted") {
+        haptic("warning");
         setOptionPanel(null);
         backToInbox();
+      } else {
+        haptic("success");
       }
     } catch {
+      haptic("error");
       setChoiceFailed(true);
     } finally {
       choiceLock.current = false;
@@ -1257,7 +1244,12 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               <ThreadAction label="Skúsiť znova" onPress={() => void videosQuery.refetch()} />
             </>
           ) : videosQuery.data?.length ? (
-            videosQuery.data.map((url) => <SharedVideoTile key={url} url={url} />)
+            <StoryMomentsCard
+              videos={videosQuery.data}
+              name={partner?.name}
+              age={partner?.age}
+              prompt={partner?.shared_reflection}
+            />
           ) : (
             <Text style={{ color: palette.mutedForeground }}>Profil nemá dostupné videá.</Text>
           )}

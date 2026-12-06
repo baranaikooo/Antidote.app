@@ -10,6 +10,7 @@ import {
   type MatchCompatibility,
 } from "@antidote/shared";
 import { ResonanceAvatar } from "@/components/resonance-avatar";
+import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
@@ -82,7 +83,7 @@ export function ProfileDisclosure({
   );
 }
 
-const WAVE_BARS = [0.42, 0.78, 0.56, 0.96, 0.64, 0.88, 0.5, 0.74];
+const WAVE_BARS = [0.38, 0.72, 0.52, 0.94, 0.62, 0.86, 0.48, 0.78, 0.58, 0.9, 0.44, 0.68];
 
 export function formatMediaTime(seconds: number) {
   const rounded = Math.max(0, Math.round(seconds));
@@ -180,13 +181,16 @@ export function VoiceIntroPlayer({
   registerPause?: (pause: () => void) => void;
 }) {
   const { palette } = useAppTheme();
+  const haptic = useHaptic();
   const audio = useProfileAudio(url);
   const [failed, setFailed] = useState(false);
   const { playing, currentTime, duration: measured } = audio.status;
+  const buffering = loading || audio.loading;
   const total = measured > 0 ? measured : duration;
   const progress = total ? currentTime / total : 0;
   const toggle = async () => {
-    if (playing) {
+    haptic("tap");
+    if (playing || audio.loading) {
       audio.pause();
       return;
     }
@@ -196,6 +200,7 @@ export function VoiceIntroPlayer({
     try {
       await audio.play();
     } catch {
+      haptic("error");
       setFailed(true);
     }
   };
@@ -204,18 +209,19 @@ export function VoiceIntroPlayer({
       style={{
         backgroundColor: palette.muted,
         borderWidth: 1,
-        borderColor: palette.border,
-        borderRadius: 16,
-        padding: 10,
+        borderColor: playing ? palette.accent : palette.border,
+        borderRadius: 18,
+        borderCurve: "continuous",
+        padding: 12,
         flexDirection: "row",
         alignItems: "center",
-        gap: 10,
+        gap: 12,
       }}
     >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${playing ? "Pozastaviť" : "Prehrať"}: ${title}`}
-        accessibilityState={{ selected: playing, disabled: loading || !url }}
+        accessibilityState={{ selected: playing, busy: buffering, disabled: loading || !url }}
         disabled={loading || !url}
         onPress={() => void toggle()}
         style={{
@@ -225,9 +231,10 @@ export function VoiceIntroPlayer({
           backgroundColor: palette.accent,
           justifyContent: "center",
           alignItems: "center",
+          opacity: loading || !url ? 0.55 : 1,
         }}
       >
-        {loading ? (
+        {buffering ? (
           <ActivityIndicator color={palette.accentForeground} />
         ) : playing ? (
           <Pause size={17} color={palette.accentForeground} />
@@ -235,17 +242,18 @@ export function VoiceIntroPlayer({
           <Play size={17} color={palette.accentForeground} />
         )}
       </Pressable>
-      <View style={{ flex: 1, gap: 5 }}>
+      <View style={{ flex: 1, gap: 6 }}>
         <View
           style={{
             flexDirection: "row",
             justifyContent: "space-between",
             alignItems: "center",
-            gap: 5,
+            gap: 6,
           }}
         >
           <Mic size={13} color={palette.accentInk} />
           <Text
+            numberOfLines={1}
             style={{
               flex: 1,
               color: palette.accentInk,
@@ -270,19 +278,19 @@ export function VoiceIntroPlayer({
         </View>
         <View
           importantForAccessibility="no-hide-descendants"
-          style={{ height: 17, flexDirection: "row", alignItems: "center", gap: 3 }}
+          style={{ height: 18, flexDirection: "row", alignItems: "center", gap: 4 }}
         >
           {WAVE_BARS.map((height, index) => (
             <View
               key={index}
               style={{
-                width: 3,
-                height: height * 17,
-                borderRadius: 2,
+                flex: 1,
+                height: Math.max(4, Math.round(height * 18)),
+                borderRadius: 999,
                 backgroundColor:
-                  playing && progress >= (index + 1) / WAVE_BARS.length - 0.12
+                  playing && progress >= (index + 1) / WAVE_BARS.length - 0.1
                     ? palette.accentInk
-                    : palette.mutedForeground,
+                    : palette.border,
               }}
             />
           ))}
@@ -309,12 +317,14 @@ export function ProfileSong({
   selectionAction?: ReactNode;
 }) {
   const { palette } = useAppTheme();
+  const haptic = useHaptic();
   const audio = useProfileAudio(song.previewUrl, { lazy: true });
   const [failed, setFailed] = useState(false);
   const playing = audio.status.playing;
   const buffering = audio.loading;
   const playbackError = failed || Boolean(audio.status.error);
   const toggle = async () => {
+    haptic("tap");
     if (playing || buffering) {
       audio.pause();
       return;
@@ -325,6 +335,7 @@ export function ProfileSong({
     try {
       await audio.play();
     } catch {
+      haptic("error");
       setFailed(true);
     }
   };
@@ -435,6 +446,7 @@ export function ProfileCardDetails({
   opener?: ReactNode;
 }) {
   const { palette } = useAppTheme();
+  const haptic = useHaptic();
   const [expanded, setExpanded] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const pause = useRef<{ voice?: () => void; song?: () => void }>({});
@@ -484,7 +496,10 @@ export function ProfileCardDetails({
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded }}
-              onPress={() => setExpanded(!expanded)}
+              onPress={() => {
+                haptic("tap");
+                setExpanded(!expanded);
+              }}
               style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
             >
               <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
@@ -500,6 +515,7 @@ export function ProfileCardDetails({
           title="Viac o profile"
           open={detailOpen}
           onPress={() => {
+            haptic("tap");
             if (detailOpen) {
               pause.current.song?.();
               delete pause.current.song;

@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ThemeMode, UserProfile } from "@antidote/shared";
 import { AppUpdateSettings } from "@/components/update-notice";
 import { useAuth } from "@/lib/auth-context";
-import { useHaptic } from "@/lib/haptics";
+import { triggerHapticForProfile, useHaptic } from "@/lib/haptics";
 import { messageAlertsStorageKey } from "@antidote/shared/message-notifications";
 import {
   clearSnippetDraftFiles,
@@ -196,20 +196,31 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
     onSuccess: (change) => {
       setProfile((current) => (current?.id === userId ? { ...current, ...change } : current));
       if (change.status) {
+        haptic("success");
         setNotice(
           change.status === "FROZEN"
             ? "Tvoj profil je dočasne skrytý."
             : "Ostatní už znova vidia tvoj profil.",
         );
+      } else if (!change.haptic_profile) {
+        haptic("success");
       }
     },
-    onError: () => setNotice("Nastavenie sa nepodarilo uložiť. Skús to znova."),
+    onError: () => {
+      haptic("error");
+      setNotice("Nastavenie sa nepodarilo uložiť. Skús to znova.");
+    },
   });
   const locate = useMutation({
     mutationFn: refreshLocation,
-    onSuccess: () => setNotice("Poloha bola aktualizovaná."),
-    onError: () =>
-      setNotice("Polohu sa nepodarilo zistiť. Zapni polohu v zariadení a povoľ k nej prístup."),
+    onSuccess: () => {
+      haptic("success");
+      setNotice("Poloha bola aktualizovaná.");
+    },
+    onError: () => {
+      haptic("error");
+      setNotice("Polohu sa nepodarilo zistiť. Zapni polohu v zariadení a povoľ k nej prístup.");
+    },
   });
 
   const leave = async (deleting: boolean) => {
@@ -281,7 +292,11 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Späť na profil"
-        onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/profile"))}
+        onPress={() => {
+          haptic("tap");
+          if (router.canGoBack()) router.back();
+          else router.replace("/(tabs)/profile");
+        }}
         style={{
           minHeight: 48,
           flexDirection: "row",
@@ -326,7 +341,10 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
           value={profile.haptic_profile ?? "TACTILE"}
           options={HAPTIC_CHOICES}
           disabled={save.isPending}
-          onChange={(haptic_profile) => save.mutate({ haptic_profile })}
+          onChange={(haptic_profile) => {
+            triggerHapticForProfile("tap", haptic_profile);
+            save.mutate({ haptic_profile });
+          }}
         />
       </SettingsPanel>
 
@@ -343,14 +361,20 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
           label={locate.isPending ? "Vyhľadávam polohu…" : "Aktualizovať polohu"}
           detail={profile.coords ? "Dostupná" : "Nezistená"}
           disabled={locate.isPending}
-          onPress={() => locate.mutate()}
+          onPress={() => {
+            haptic("tap");
+            locate.mutate();
+          }}
         />
         <Choices
           label="Poloha sa aktualizuje po zmene o"
           value={profile.geo_density ?? "BALANCED_2KM"}
           options={GEO_CHOICES}
           disabled={save.isPending}
-          onChange={(geo_density) => save.mutate({ geo_density })}
+          onChange={(geo_density) => {
+            haptic("tap");
+            save.mutate({ geo_density });
+          }}
         />
         <Text style={{ color: palette.mutedForeground }}>
           Upozornenia na neaktivitu a koniec hlasového chatu sú zapnuté.
@@ -381,21 +405,30 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
             label="Skryť profil"
             detail={frozen ? "Zapnuté" : "Vypnuté"}
             disabled={save.isPending}
-            onPress={() => save.mutate({ status: frozen ? "ACTIVE" : "FROZEN" })}
+            onPress={() => {
+              haptic("warning");
+              save.mutate({ status: frozen ? "ACTIVE" : "FROZEN" });
+            }}
           />
         )}
         <SettingsRow
           label="Odhlásiť sa"
           disabled={accountBusy}
           icon={<LogOut size={18} color={palette.foreground} />}
-          onPress={() => confirm(false)}
+          onPress={() => {
+            haptic("tap");
+            confirm(false);
+          }}
         />
         <SettingsRow
           label="Vymazať účet"
           disabled={accountBusy}
           destructive
           icon={<Trash2 size={18} color={palette.destructive} />}
-          onPress={() => confirm(true)}
+          onPress={() => {
+            haptic("warning");
+            confirm(true);
+          }}
         />
       </SettingsPanel>
     </ScrollView>

@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform, Switch, Text, View } from "react-native";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { MotionPressable } from "@/components/motion-pressable";
+import { useHaptic } from "@/lib/haptics";
 import { supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
@@ -66,6 +67,7 @@ async function loadVerification(action: "status" | "start" | "withdraw") {
 
 export function ProfileLivenessVerification({ userId }: { userId: string }) {
   const { palette } = useAppTheme();
+  const haptic = useHaptic();
   const queryKey = ["didit-live", userId];
   const queryClient = useQueryClient();
   const [consent, setConsent] = useState(false);
@@ -212,7 +214,10 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
             <Switch
               accessibilityLabel="Súhlas so spracovaním selfie a biometrickou analýzou"
               value={consent}
-              onValueChange={setConsent}
+              onValueChange={(next) => {
+                haptic("tap");
+                setConsent(next);
+              }}
               disabled={busy}
             />
             <Text style={{ flex: 1, color: palette.foreground, lineHeight: 20 }}>
@@ -229,11 +234,14 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
             label="Spustiť overenie"
             primary
             disabled={busy || !consent}
-            onPress={() => change.mutate("start", {
-              onSuccess: (next) => {
-                if (next.state === "pending" && next.url) void openVerification(next.url);
-              },
-            })}
+            onPress={() => {
+              haptic("tap");
+              change.mutate("start", {
+                onSuccess: (next) => {
+                  if (next.state === "pending" && next.url) void openVerification(next.url);
+                },
+              });
+            }}
           />
         </>
       )}
@@ -250,6 +258,7 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
           label="Skontrolovať výsledok"
           disabled={busy}
           onPress={() => {
+            haptic("tap");
             change.reset();
             setOpenFailed(false);
             void status.refetch();
@@ -265,9 +274,15 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
         <Action
           label={confirmWithdrawal ? "Potvrdiť odvolanie súhlasu" : "Odvolať súhlas"}
           disabled={busy}
-          onPress={() =>
-            confirmWithdrawal ? change.mutate("withdraw") : setConfirmWithdrawal(true)
-          }
+          onPress={() => {
+            if (confirmWithdrawal) {
+              haptic("warning");
+              change.mutate("withdraw");
+            } else {
+              haptic("tap");
+              setConfirmWithdrawal(true);
+            }
+          }}
         />
       )}
       {confirmWithdrawal && (

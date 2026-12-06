@@ -3,6 +3,7 @@ import { MatchCardIdentity } from "@/components/MatchCardIdentity";
 import { ProfileCardDetails } from "@/components/ProfileCardDetails";
 import { ProfileVideoGrid } from "@/components/ProfileVisibilityPreview";
 import { SnippetRows } from "@/components/SnippetRows";
+import { useHaptic } from "@/hooks/use-haptics";
 import { computeMatchCompatibility } from "@/lib/match-compatibility";
 import {
   featuredProfileAnswer,
@@ -41,6 +42,7 @@ export function ProfileEditor({
   onRemove: (slot: number) => void;
 }) {
   const group = useId();
+  const haptic = useHaptic();
   const [mode, setMode] = useState(initialMode);
   const [consented, setConsented] = useState(false);
   const [draft, setDraft] = useState(initialCustomization);
@@ -78,6 +80,7 @@ export function ProfileEditor({
   function moveVideo(slot: number, direction: -1 | 1) {
     const nextSlot = filledSlots[filledSlots.indexOf(slot) + direction];
     if (nextSlot === undefined) return;
+    haptic("tap");
     const videoOrder = draft.videoOrder.map((index) =>
       index === slot ? nextSlot : index === nextSlot ? slot : index,
     );
@@ -92,7 +95,10 @@ export function ProfileEditor({
           type="button"
           className="personal-segment"
           aria-pressed={mode === "edit"}
-          onClick={() => setMode("edit")}
+          onClick={() => {
+            haptic("tap");
+            setMode("edit");
+          }}
         >
           Upraviť
         </button>
@@ -100,7 +106,10 @@ export function ProfileEditor({
           type="button"
           className="personal-segment"
           aria-pressed={mode === "preview"}
-          onClick={() => setMode("preview")}
+          onClick={() => {
+            haptic("tap");
+            setMode("preview");
+          }}
         >
           Náhľad
         </button>
@@ -156,7 +165,10 @@ export function ProfileEditor({
               type="button"
               className="personal-segment"
               aria-pressed={!consented}
-              onClick={() => setConsented(false)}
+              onClick={() => {
+                haptic("tap");
+                setConsented(false);
+              }}
             >
               V Spojeniach
             </button>
@@ -164,13 +176,21 @@ export function ProfileEditor({
               type="button"
               className="personal-segment"
               aria-pressed={consented}
-              onClick={() => setConsented(true)}
+              onClick={() => {
+                haptic("tap");
+                setConsented(true);
+              }}
             >
               Po súhlase
             </button>
           </div>
           {consented ? (
-            <ProfileVideoGrid videos={filledSlots.map((slot) => snippets[slot]!)} />
+            <ProfileVideoGrid
+              videos={filledSlots.map((slot) => snippets[slot]!)}
+              name={user.name}
+              age={user.age}
+              prompt={featuredProfileAnswer(draft)}
+            />
           ) : (
             <article className="match-card" aria-label="Náhľad karty v Spojeniach">
               <MatchCardIdentity

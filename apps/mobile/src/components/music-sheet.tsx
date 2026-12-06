@@ -3,6 +3,7 @@ import { Text, TextInput, View } from "react-native";
 import type { FavoriteSong } from "@antidote/shared";
 import { ProfileSong } from "@/components/profile-card-details";
 import { ProfileAction, ProfileSheet } from "@/components/profile-sheet";
+import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { useFavoriteSongSearch } from "@/lib/use-favorite-song-search";
 
@@ -20,6 +21,7 @@ export function MusicSheet({
   onSave: (song: FavoriteSong | null) => Promise<void>;
 }) {
   const { palette } = useAppTheme();
+  const haptic = useHaptic();
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,6 +37,7 @@ export function MusicSheet({
       await onSave(song);
       onClose();
     } catch {
+      haptic("error");
       setError("Skladbu sa nepodarilo uložiť.");
     } finally {
       setBusy(false);
@@ -79,7 +82,10 @@ export function MusicSheet({
         <ProfileAction
           label={searching ? "Hľadám…" : "Hľadať"}
           disabled={searching || query.trim().length < 2 || busy}
-          onPress={submit}
+          onPress={() => {
+            haptic("tap");
+            submit();
+          }}
         />
       </View>
       {failed && (

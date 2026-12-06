@@ -1,15 +1,18 @@
 import { DisclosureSummary } from "@/components/ui/disclosure-summary";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StoryMomentsCard } from "@/components/StoryMomentsCard";
 import { useEffect, useState } from "react";
 import { MatchCardIdentity } from "./MatchCardIdentity";
 import { fetchSharedProfileVideos } from "@/lib/conversations";
+import { useHaptic } from "@/hooks/use-haptics";
 import type { UserProfile } from "@/lib/resonance";
 
 export function ProfileVisibilityPreview({
   user,
 }: {
-  user: Pick<UserProfile, "id" | "name" | "age" | "city" | "videoUrls">;
+  user: Pick<UserProfile, "id" | "name" | "age" | "city" | "videoUrls" | "sharedReflection">;
 }) {
+  const haptic = useHaptic();
   const [showConsented, setShowConsented] = useState(false);
 
   return (
@@ -23,7 +26,10 @@ export function ProfileVisibilityPreview({
             type="button"
             className="personal-segment"
             aria-pressed={!showConsented}
-            onClick={() => setShowConsented(false)}
+            onClick={() => {
+              haptic("tap");
+              setShowConsented(false);
+            }}
           >
             Karta v Spojeniach
           </button>
@@ -31,19 +37,29 @@ export function ProfileVisibilityPreview({
             type="button"
             className="personal-segment"
             aria-pressed={showConsented}
-            onClick={() => setShowConsented(true)}
+            onClick={() => {
+              haptic("tap");
+              setShowConsented(true);
+            }}
           >
             Po vzájomnom súhlase
           </button>
         </div>
 
         {showConsented ? (
-          <section className="match-card" aria-label="Profilové videá v rozhovore">
+          <section className="grid gap-3" aria-label="Profilové videá v rozhovore">
             <p className="personal-status">
               Tvoje videá sa v rozhovore zobrazia, keď so zdieľaním súhlasíte obaja.
             </p>
             {user.id ? (
-              <ConsentedVideos key={user.id} ownerId={user.id} savedVideos={user.videoUrls} />
+              <ConsentedVideos
+                key={user.id}
+                ownerId={user.id}
+                savedVideos={user.videoUrls}
+                name={user.name}
+                age={user.age}
+                prompt={user.sharedReflection}
+              />
             ) : (
               <p>Na profile zatiaľ nemáš žiadne videá.</p>
             )}
@@ -61,9 +77,15 @@ export function ProfileVisibilityPreview({
 export function ConsentedVideos({
   ownerId,
   savedVideos,
+  name,
+  age,
+  prompt,
 }: {
   ownerId: string;
   savedVideos?: string[];
+  name?: string | null;
+  age?: number | null;
+  prompt?: string | null;
 }) {
   const [result, setResult] = useState<{ savedVideos?: string[]; videos: string[] | "error" }>();
 
@@ -85,30 +107,25 @@ export function ConsentedVideos({
   const videos = result?.savedVideos === savedVideos ? result?.videos : undefined;
   if (!videos)
     return (
-      <div className="grid grid-cols-2 gap-2" role="status" aria-label="Načítavam videá">
-        <Skeleton className="aspect-[3/4] w-full rounded-2xl" />
-        <Skeleton className="aspect-[3/4] w-full rounded-2xl" />
+      <div className="mx-auto w-full max-w-sm" role="status" aria-label="Načítavam videá">
+        <Skeleton className="aspect-[4/5] w-full rounded-3xl" />
       </div>
     );
   if (videos === "error") return <p role="alert">Náhľad videí sa nepodarilo načítať.</p>;
-  return <ProfileVideoGrid videos={videos} />;
+  return <ProfileVideoGrid videos={videos} name={name} age={age} prompt={prompt} />;
 }
 
-export function ProfileVideoGrid({ videos }: { videos: string[] }) {
+export function ProfileVideoGrid({
+  videos,
+  name,
+  age,
+  prompt,
+}: {
+  videos: string[];
+  name?: string | null;
+  age?: number | null;
+  prompt?: string | null;
+}) {
   if (!videos.length) return <p>Na profile zatiaľ nemáš žiadne videá.</p>;
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      {videos.map((url, index) => (
-        <video
-          key={url}
-          src={url}
-          controls
-          playsInline
-          preload="metadata"
-          aria-label={`Profilové video ${index + 1}`}
-          className="w-full rounded-2xl bg-black"
-        />
-      ))}
-    </div>
-  );
+  return <StoryMomentsCard videos={videos} name={name} age={age} prompt={prompt} />;
 }

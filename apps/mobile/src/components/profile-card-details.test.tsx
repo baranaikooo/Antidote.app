@@ -53,6 +53,7 @@ vi.mock("expo-audio", () => ({
 }));
 vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("expo-router", () => ({ useFocusEffect: () => {} }));
+vi.mock("@/lib/haptics", () => ({ useHaptic: () => () => {} }));
 vi.mock("@/lib/theme-context", () => ({ useAppTheme: () => ({ palette: {} }) }));
 vi.mock("@/components/resonance-avatar", () => ({ ResonanceAvatar: () => null }));
 

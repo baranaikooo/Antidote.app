@@ -3,15 +3,24 @@ import { useCallback } from "react";
 import type { UserProfile } from "@antidote/shared";
 import { useAuth } from "./auth-context";
 
-export type HapticKind = "tap" | "medium" | "heavy" | "success" | "warning" | "error";
+export type HapticKind = "tap" | "tick" | "medium" | "heavy" | "success" | "warning" | "error";
 
-function triggerHaptic(kind: HapticKind, profile: NonNullable<UserProfile["haptic_profile"]>) {
+export function triggerHapticForProfile(
+  kind: HapticKind,
+  profile: NonNullable<UserProfile["haptic_profile"]> = "TACTILE",
+) {
   if (profile === "STEALTH") return;
-  if (profile === "MECHANICAL" && (kind === "tap" || kind === "medium" || kind === "heavy")) {
+  if (
+    profile === "MECHANICAL" &&
+    (kind === "tap" || kind === "tick" || kind === "medium" || kind === "heavy")
+  ) {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
     return;
   }
   switch (kind) {
+    case "tick":
+      void Haptics.selectionAsync().catch(() => {});
+      break;
     case "tap":
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       break;
@@ -38,7 +47,7 @@ export function useHaptic() {
   const preference = profile?.haptic_profile ?? "TACTILE";
   return useCallback(
     (kind: HapticKind = "tap") => {
-      triggerHaptic(kind, preference);
+      triggerHapticForProfile(kind, preference);
     },
     [preference],
   );
