@@ -22,7 +22,7 @@ export default defineConfig({
   nitro: {
     preset: "vercel",
   },
-  // KompletnĂˇ konfigurĂˇcia pre bezproblĂ©movĂ˝ chod cez ngrok tunel (VITE_TUNNEL=1)
+  // Kompletná konfigurácia pre bezproblémový chod cez ngrok tunel (VITE_TUNNEL=1)
   vite: {
     plugins:
       process.env.VERCEL_ENV === "production" && sentryAuthToken
