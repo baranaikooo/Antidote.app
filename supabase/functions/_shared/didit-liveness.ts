@@ -25,22 +25,29 @@ export async function eraseDiditSession(
   retryDelaysMs: readonly number[] = defaultErasureRetryDelaysMs,
 ) {
   for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
+    let response: Response;
     try {
-      const response = await diditRequest(key, `${sessionId}/delete/`, {
-        method: "DELETE",
-        body: JSON.stringify({ deletion_instruction: "privacy_erasure" }),
-      }, fetchFn);
-      if (response.ok || response.status === 404) return;
-      const retryable = response.status === 429 || response.status >= 500;
-      if (!retryable || attempt === retryDelaysMs.length) {
+      response = await diditRequest(
+        key,
+        `${sessionId}/delete/`,
+        {
+          method: "DELETE",
+          body: JSON.stringify({ deletion_instruction: "privacy_erasure" }),
+        },
+        fetchFn,
+      );
+    } catch {
+      if (attempt === retryDelaysMs.length) {
         throw new Error("Didit erasure failed");
       }
-    } catch (error) {
-      if (attempt === retryDelaysMs.length) {
-        throw error instanceof Error && error.message === "Didit erasure failed"
-          ? error
-          : new Error("Didit erasure failed");
-      }
+      await new Promise((resolve) => setTimeout(resolve, retryDelaysMs[attempt]));
+      continue;
+    }
+
+    if (response.ok || response.status === 404) return;
+    const retryable = response.status === 429 || response.status >= 500;
+    if (!retryable || attempt === retryDelaysMs.length) {
+      throw new Error("Didit erasure failed");
     }
     await new Promise((resolve) => setTimeout(resolve, retryDelaysMs[attempt]));
   }
