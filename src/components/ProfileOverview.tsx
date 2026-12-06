@@ -1,10 +1,12 @@
-import { Film, Pencil, Plus } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { StoryMomentsCard } from "@/components/StoryMomentsCard";
 import { DisclosureSummary } from "@/components/ui/disclosure-summary";
 import type { ProfileEditorSection } from "@/components/ProfileEditor";
+import { useHaptic } from "@/hooks/use-haptics";
 import {
   orderProfileVideoSlots,
   PROFILE_PROMPTS,
+  readProfileCustomization,
   type ProfileCustomization,
 } from "@/lib/profile-customization";
 
@@ -14,18 +16,40 @@ export function ProfileOverview({
   name,
   age,
   onEdit,
+  onRecord,
+  onUpload,
+  onRemove,
+  onCustomizationChange,
+  busy = false,
 }: {
   customization: ProfileCustomization;
   snippets: string[];
   name?: string | null;
   age?: number | null;
   onEdit: (section: ProfileEditorSection) => void;
+  onRecord?: (slot: number) => void;
+  onUpload?: (slot: number) => void;
+  onRemove?: (slot: number) => void;
+  onCustomizationChange?: (customization: ProfileCustomization) => void;
+  busy?: boolean;
 }) {
+  const haptic = useHaptic();
   const { answers, featuredPrompt, videoOrder } = customization;
   const answered = PROFILE_PROMPTS.filter(({ id }) => answers[id]?.trim());
   const lead = answered.find(({ id }) => id === featuredPrompt) ?? answered[0];
   const otherAnswers = answered.filter(({ id }) => id !== lead?.id);
   const { filled, all } = orderProfileVideoSlots(videoOrder, snippets);
+
+  function moveVideo(slot: number, direction: -1 | 1) {
+    if (!onCustomizationChange) return;
+    const nextSlot = filled[filled.indexOf(slot) + direction];
+    if (nextSlot === undefined) return;
+    haptic("tap");
+    const nextOrder = videoOrder.map((index) =>
+      index === slot ? nextSlot : index === nextSlot ? slot : index,
+    );
+    onCustomizationChange(readProfileCustomization(answers, featuredPrompt, nextOrder));
+  }
 
   return (
     <>
@@ -87,34 +111,17 @@ export function ProfileOverview({
             <Pencil size={16} aria-hidden="true" /> Upraviť
           </button>
         </div>
-        {filled.length > 0 && (
-          <StoryMomentsCard
-            videos={filled.map((slot) => snippets[slot]!)}
-            name={name}
-            age={age}
-            videoLabelPrefix="Tvoj videomoment"
-          />
-        )}
-        <ol className="profile-moment-slots" aria-label="Poradie videomomentov">
-          {all.map((slot, position) => (
-            <li key={slot} data-filled={Boolean(snippets[slot])}>
-              {snippets[slot] ? (
-                <>
-                  <Film size={18} aria-hidden="true" />
-                  <span className="text-sm tabular-nums" aria-hidden="true">
-                    {position + 1}
-                  </span>
-                  <span className="sr-only">{`Video ${slot + 1}, poradie ${position + 1}`}</span>
-                </>
-              ) : (
-                <>
-                  <Plus size={18} aria-hidden="true" />
-                  <span className="sr-only">Voľné miesto</span>
-                </>
-              )}
-            </li>
-          ))}
-        </ol>
+        <StoryMomentsCard
+          slots={all.map((slot) => ({ slot, url: snippets[slot] || "" }))}
+          name={name}
+          age={age}
+          busy={busy}
+          onRecord={onRecord}
+          onUpload={onUpload}
+          onRemove={onRemove}
+          onMove={onCustomizationChange ? moveVideo : undefined}
+          videoLabelPrefix="Tvoj videomoment"
+        />
         <p className="text-sm text-muted-foreground">
           {filled.length} zo 4 videomomentov · Po vzájomnom súhlase
         </p>

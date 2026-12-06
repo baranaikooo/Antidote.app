@@ -196,7 +196,8 @@ describe("AssetDossier Bento Profile", () => {
     expect(screen.queryByRole("radio", { name: /Ukázať v Spojeniach/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Uložiť profil" })).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Záujmy" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Posunúť video 2 vyššie" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nasledujúci moment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Posunúť video 2 doľava" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Náhľad" }));
     const preview = screen.getByRole("article", { name: "Náhľad karty v Spojeniach" });
@@ -329,6 +330,7 @@ describe("AssetDossier Bento Profile", () => {
     fireEvent.click(screen.getByRole("button", { name: "Upraviť videomomenty" }));
     await screen.findByRole("dialog", { name: "Tvoj profil" });
 
+    fireEvent.click(screen.getByRole("button", { name: "Nasledujúci moment" }));
     fireEvent.click(screen.getByRole("button", { name: "Nahrať video 2 kamerou" }));
     expect(screen.getByRole("dialog", { name: "Tvoj profil" })).toHaveAttribute(
       "data-state",
@@ -376,6 +378,7 @@ describe("AssetDossier Bento Profile", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Upraviť videomomenty" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Nasledujúci moment" }));
     fireEvent.click(await screen.findByRole("button", { name: "Nahrať video 2 kamerou" }));
     fireEvent.click(await screen.findByRole("button", { name: "Uložiť mock video" }));
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledExactlyOnceWith(blob));

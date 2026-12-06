@@ -778,7 +778,12 @@ export function AssetDossier({
             snippets={snippets}
             name={user.name}
             age={user.age}
+            busy={isUploading}
             onEdit={(section) => openProfileEditor("edit", section)}
+            onRecord={startRecording}
+            onUpload={triggerFileUpload}
+            onRemove={requestDeleteSnippet}
+            onCustomizationChange={profileAutosave.schedule}
           />
           {activeSheet !== "editor" &&
             (saveStatus === "error" || saveStatus === "waiting") &&
@@ -944,6 +949,7 @@ export function AssetDossier({
               onRecord={startRecording}
               onUpload={triggerFileUpload}
               onRemove={requestDeleteSnippet}
+              busy={isUploading}
             />
           </div>
         </DrawerContent>

@@ -4,9 +4,6 @@ import { useNetworkState } from "expo-network";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import {
-  ArrowDown,
-  ArrowUp,
-  Camera,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -21,8 +18,6 @@ import {
   Pencil,
   Settings,
   Sun,
-  Trash2,
-  Upload,
 } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -450,7 +445,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         )}
       </View>
       <Text style={mutedText}>
-        Videá sa sprístupnia po vzájomnom súhlase. Poradie zmeníš šípkami.
+        Videá sa sprístupnia po vzájomnom súhlase. Potiahnutím prepínaš sloty.
       </Text>
       {!!mediaError && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
@@ -458,107 +453,20 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         </Text>
       )}
       {mediaBusy && <ActivityIndicator color={palette.accent} />}
-      {filled.length > 0 && (
-        <StoryMomentsCard
-          videos={filled.map((slot) => videos[slot])}
-          name={profile.name}
-          age={profile.age}
-          prompt={featuredProfileAnswer(draft)}
-        />
-      )}
-      <View
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          justifyContent: "space-between",
-          rowGap: 10,
+      <StoryMomentsCard
+        slots={all.map((slot) => ({ slot, url: videos[slot] || "" }))}
+        name={profile.name}
+        age={profile.age}
+        prompt={featuredProfileAnswer(draft)}
+        busy={mediaBusy}
+        onRecord={(slot) => {
+          haptic("tap");
+          setRecorderSlot(slot);
         }}
-      >
-        {all.map((slot, position) => (
-          <View
-            key={slot}
-            style={{
-              width: "48%",
-              gap: 6,
-              backgroundColor: videos[slot] ? palette.resonanceGlow : palette.muted,
-              borderRadius: 20,
-              borderCurve: "continuous",
-              padding: 10,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Film size={16} color={videos[slot] ? palette.accentInk : palette.mutedForeground} />
-              <Text style={{ color: palette.foreground, fontWeight: "700", flex: 1 }}>
-                {videos[slot] ? `Moment ${position + 1}` : `Slot ${slot + 1}`}
-              </Text>
-              {videos[slot] && (
-                <Text style={{ color: palette.accentInk, fontSize: 12, fontWeight: "700" }}>
-                  Nahraté
-                </Text>
-              )}
-            </View>
-            {videos[slot] ? (
-              <>
-                <View style={{ flexDirection: "row", gap: 4 }}>
-                  {([-1, 1] as const).map((direction) => {
-                    const MoveIcon = direction === -1 ? ArrowUp : ArrowDown;
-                    const disabled = !videos[all[position + direction]];
-                    return (
-                      <Pressable
-                        key={direction}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Posunúť video ${slot + 1} ${direction === -1 ? "vyššie" : "nižšie"}`}
-                        accessibilityState={{ disabled }}
-                        disabled={disabled}
-                        onPress={() => move(slot, direction)}
-                        style={{
-                          flex: 1,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          minHeight: 44,
-                          backgroundColor: palette.surface,
-                          borderRadius: 12,
-                          opacity: disabled ? 0.45 : 1,
-                        }}
-                      >
-                        <MoveIcon size={17} color={palette.foreground} />
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <ProfileAction
-                  label="Odstrániť"
-                  danger
-                  disabled={mediaBusy}
-                  onPress={() => removeClip(slot)}
-                >
-                  <Trash2 size={15} color={palette.destructive} />
-                </ProfileAction>
-              </>
-            ) : (
-              <>
-                <ProfileAction
-                  label="Nahrať"
-                  disabled={mediaBusy}
-                  onPress={() => {
-                    haptic("tap");
-                    setRecorderSlot(slot);
-                  }}
-                >
-                  <Camera size={16} color={palette.foreground} />
-                </ProfileAction>
-                <ProfileAction
-                  label="Z galérie"
-                  disabled={mediaBusy}
-                  onPress={() => void pickClip(slot)}
-                >
-                  <Upload size={15} color={palette.foreground} />
-                </ProfileAction>
-              </>
-            )}
-          </View>
-        ))}
-      </View>
+        onUpload={(slot) => void pickClip(slot)}
+        onRemove={removeClip}
+        onMove={move}
+      />
     </View>
   );
   const saveFeedback = saveStatus !== "idle" && (
@@ -582,7 +490,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         scrollEventThrottle={16}
         contentContainerStyle={{
           paddingTop: insets.top + 10,
-          paddingBottom: 96 + insets.bottom,
+          paddingBottom: 120 + insets.bottom,
           paddingHorizontal: 18,
           gap: 16,
         }}

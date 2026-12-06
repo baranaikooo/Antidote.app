@@ -275,7 +275,7 @@ export function DiscoverScreen() {
         scrollEventThrottle={16}
         contentContainerStyle={{
           paddingTop: insets.top + 12,
-          paddingBottom: 96 + insets.bottom,
+          paddingBottom: 120 + insets.bottom,
           paddingHorizontal: 18,
           gap: 14,
         }}
