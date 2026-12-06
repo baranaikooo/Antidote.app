@@ -1043,7 +1043,7 @@ export function AssetDossier({
                   )}
 
                   {displayedTracks.length > 0 && (
-                    <ul className="space-y-2">
+                    <ul className="space-y-3">
                       {displayedTracks.map((track) => {
                         const isCurrent =
                           song?.title === track.title && song?.artist === track.artist;
@@ -1053,7 +1053,7 @@ export function AssetDossier({
                         return (
                           <li
                             key={track.id}
-                            className="flex items-center gap-2 rounded-2xl bg-muted/75 p-2.5"
+                            className="flex items-center gap-3 rounded-2xl border border-border/60 bg-muted/75 p-3"
                           >
                             <div className="size-12 shrink-0 overflow-hidden rounded-xl bg-background">
                               {track.artworkUrl ? (
