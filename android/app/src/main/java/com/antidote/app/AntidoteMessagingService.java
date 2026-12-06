@@ -24,38 +24,38 @@ public class AntidoteMessagingService extends MessagingService {
         }
 
         String audience = message.getData().get("audience");
-        String activeAudience = getSharedPreferences(AppChromePlugin.PREVIEW_PREFERENCES, 0)
-            .getString(AppChromePlugin.PREVIEW_AUDIENCE, null);
-        if (audience == null || !audience.equals(activeAudience)) return;
+        synchronized (AppChromePlugin.PREVIEW_LOCK) {
+            if (!AppChromePlugin.hasMatchingPreviewAudience(this, audience)) return;
 
-        KeyguardManager keyguard = getSystemService(KeyguardManager.class);
-        if (MainActivity.visible && (keyguard == null || !keyguard.isKeyguardLocked())) return;
+            KeyguardManager keyguard = getSystemService(KeyguardManager.class);
+            if (MainActivity.visible && (keyguard == null || !keyguard.isKeyguardLocked())) return;
 
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager == null || !manager.areNotificationsEnabled()) return;
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager == null || !manager.areNotificationsEnabled()) return;
 
-        boolean isMessage = "message".equals(kind);
-        String channel = notificationChannel(manager, isMessage);
-        String genericTitle = getString(isMessage ? R.string.new_chat_message : R.string.new_voice_reply);
-        String previewTitle = message.getData().get("preview_title");
-        Intent openApp = new Intent(this, MainActivity.class)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent open = PendingIntent.getActivity(this, 0, openApp, PendingIntent.FLAG_IMMUTABLE);
-        Notification publicVersion = notification(channel, open)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentTitle(genericTitle)
-            .build();
-        NotificationCompat.Builder privateVersion = notification(channel, open)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion)
-            .setContentTitle(genericTitle);
-        if (previewTitle != null && !previewTitle.trim().isEmpty()) {
-            privateVersion.setContentTitle(previewTitle);
+            boolean isMessage = "message".equals(kind);
+            String channel = notificationChannel(manager, isMessage);
+            String genericTitle = getString(isMessage ? R.string.new_chat_message : R.string.new_voice_reply);
+            String previewTitle = message.getData().get("preview_title");
+            Intent openApp = new Intent(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent open = PendingIntent.getActivity(this, 0, openApp, PendingIntent.FLAG_IMMUTABLE);
+            Notification publicVersion = notification(channel, open)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setContentTitle(genericTitle)
+                .build();
+            NotificationCompat.Builder privateVersion = notification(channel, open)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicVersion)
+                .setContentTitle(genericTitle);
+            if (previewTitle != null && !previewTitle.trim().isEmpty()) {
+                privateVersion.setContentTitle(previewTitle);
+            }
+
+            String tag = message.getData().get("notification_id");
+            if (tag == null) tag = message.getMessageId();
+            manager.notify(tag == null ? UUID.randomUUID().toString() : tag, 0, privateVersion.build());
         }
-
-        String tag = message.getData().get("notification_id");
-        if (tag == null) tag = message.getMessageId();
-        manager.notify(tag == null ? UUID.randomUUID().toString() : tag, 0, privateVersion.build());
     }
 
     private NotificationCompat.Builder notification(String channel, PendingIntent open) {

@@ -2,13 +2,15 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.108.2";
 
 export const diditEndpoint = "https://verification.didit.me/v3/session/";
 export const diditConsentVersion = "antidote-selfie-2026-12-03";
+const defaultErasureRetryDelaysMs = [250, 500];
 
 export async function diditRequest(
   key: string,
   path: string,
   init?: RequestInit,
+  fetchFn: typeof fetch = fetch,
 ) {
-  return await fetch(diditEndpoint + path, {
+  return await fetchFn(diditEndpoint + path, {
     ...init,
     headers: { "x-api-key": key, "Content-Type": "application/json" },
     redirect: "error",
@@ -16,13 +18,31 @@ export async function diditRequest(
   });
 }
 
-export async function eraseDiditSession(key: string, sessionId: string) {
-  const response = await diditRequest(key, `${sessionId}/delete/`, {
-    method: "DELETE",
-    body: JSON.stringify({ deletion_instruction: "privacy_erasure" }),
-  });
-  if (!response.ok && response.status !== 404) {
-    throw new Error("Didit erasure failed");
+export async function eraseDiditSession(
+  key: string,
+  sessionId: string,
+  fetchFn: typeof fetch = fetch,
+  retryDelaysMs: readonly number[] = defaultErasureRetryDelaysMs,
+) {
+  for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
+    try {
+      const response = await diditRequest(key, `${sessionId}/delete/`, {
+        method: "DELETE",
+        body: JSON.stringify({ deletion_instruction: "privacy_erasure" }),
+      }, fetchFn);
+      if (response.ok || response.status === 404) return;
+      const retryable = response.status === 429 || response.status >= 500;
+      if (!retryable || attempt === retryDelaysMs.length) {
+        throw new Error("Didit erasure failed");
+      }
+    } catch (error) {
+      if (attempt === retryDelaysMs.length) {
+        throw error instanceof Error && error.message === "Didit erasure failed"
+          ? error
+          : new Error("Didit erasure failed");
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, retryDelaysMs[attempt]));
   }
 }
 
