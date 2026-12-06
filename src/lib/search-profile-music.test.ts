@@ -149,6 +149,43 @@ describe("search-profile-music helpers", () => {
     expect(results[1]?.artist).toBe("Rytmus");
   });
 
+  it("ranks real artist+title studio track above cover stuffing artist name into title", () => {
+    const results = rankAndDedupeTracks({
+      query: "eminem lose yourself",
+      skTracks: [],
+      usTracks: [],
+      deezerTracks: [
+        {
+          id: 1,
+          title: "Eminem (Lose Yourself)[Epic Version]",
+          rank: 89906,
+          artist: { name: "TM." },
+          album: { cover_medium: "https://cdn-images.dzcdn.net/images/cover/tm/250x250.jpg" },
+        },
+        {
+          id: 2,
+          title: "Lose Yourself",
+          rank: 980436,
+          artist: { name: "Eminem" },
+          album: { cover_medium: "https://cdn-images.dzcdn.net/images/cover/eminem/250x250.jpg" },
+        },
+        {
+          id: 3,
+          title: 'Lose Yourself (From "8 Mile" Soundtrack)',
+          rank: 662749,
+          artist: { name: "Eminem" },
+        },
+      ],
+    });
+
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      title: "Lose Yourself",
+      artist: "Eminem",
+      artworkUrl: "https://cdn-images.dzcdn.net/images/cover/eminem/250x250.jpg",
+    });
+  });
+
   it("parses Spotify embed entity and only attaches iTunes preview when artist matches", async () => {
     const html = `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({
       props: {

@@ -41,6 +41,23 @@ describe("favorite-song", () => {
 
     expect(
       parseFavoriteSong({
+        title: "Zlatokopky",
+        artist: "Rytmus",
+        artworkUrl:
+          "https://cdn-images.dzcdn.net/images/cover/790ccbb80d2f6a2f0eb8692d27d531ed/250x250-000000-80-0-0.jpg",
+        spotifyUrl: "https://open.spotify.com/search/Rytmus%20Zlatokopky",
+      }),
+    ).toEqual({
+      title: "Zlatokopky",
+      artist: "Rytmus",
+      artworkUrl:
+        "https://cdn-images.dzcdn.net/images/cover/790ccbb80d2f6a2f0eb8692d27d531ed/250x250-000000-80-0-0.jpg",
+      previewUrl: null,
+      spotifyUrl: "https://open.spotify.com/search/Rytmus%20Zlatokopky",
+    });
+
+    expect(
+      parseFavoriteSong({
         title: "505",
         artist: "Arctic Monkeys",
         spotifyUrl: "javascript:alert(1)",

@@ -1,14 +1,20 @@
 const SPOTIFY_TRACK_PATTERN =
   /(?:https?:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/|spotify:track:)([A-Za-z0-9]{10,40})/i;
+const SPOTIFY_SHORT_LINK_PATTERN =
+  /^https:\/\/spotify(?:\.app)?\.link\/([A-Za-z0-9]{4,32})(?:[?#].*)?$/i;
 const ALLOWED_ARTWORK_PATTERN =
-  /^https:\/\/(?:[a-z0-9-]+\.)?(?:mzstatic\.com|spotifycdn\.com|scdn\.co)\/\S+$/i;
+  /^https:\/\/(?:[a-z0-9-]+\.)?(?:mzstatic\.com|spotifycdn\.com|scdn\.co|dzcdn\.net)\/\S+$/i;
 const ALLOWED_PREVIEW_PATTERN = /^https:\/\/audio-ssl\.itunes\.apple\.com\/\S+$/i;
 
 const NOISE_PATTERN =
-  /\b(?:live|cover|karaoke|tribute|originally performed by|originally by|made popular by|backing version|backing track|lullaby|instrumental|sped up|slowed|reverb|nightcore|ringtone|club edit|hardstyle|lofi|8d|acoustic(?:\s+version)?|piano version|8-bit|16-bit|emulation|soundalike|orchestra|string quartet|remix)\b|カラオケ|原曲歌手/i;
+  /\b(?:live|cover(?:\s+by)?|karaoke|tribute(?:\s+to)?|originally performed by|originally by|made popular by|backing version|backing track|lullaby|instrumental|sped(?:\s+up)?|slowed|reverb|nightcore|ringtone|club edit|hardstyle|lofi|lo-fi|8d|acoustic(?:\s+version)?|piano version|8-bit|16-bit|8 bit|16 bit|emulation|soundalike|orchestra|orchestral|symphonic|string quartet|music box|epic(?:\s+version)?|bass boosted|remix)\b|カラオケ|原曲歌手/i;
 const HARD_NOISE_PATTERN =
-  /\b(?:cover|karaoke|tribute|originally performed by|originally by|made popular by|backing version|backing track|lullaby|nightcore|ringtone|8d|8-bit|16-bit|emulation|soundalike|orchestra|string quartet)\b|カラオケ|原曲歌手/i;
+  /\b(?:cover(?:\s+by)?|karaoke|tribute(?:\s+to)?|originally performed by|originally by|made popular by|backing version|backing track|lullaby|nightcore|ringtone|8d|8-bit|16-bit|8 bit|16 bit|emulation|soundalike|orchestra|orchestral|symphonic|string quartet|music box|epic(?:\s+version)?)\b|カラオケ|原曲歌手/i;
 const STOP_TOKENS = new Set(["feat", "ft", "featuring", "vs", "x"]);
+
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_MAX_ENTRIES = 200;
+const searchCache = new Map<string, { tracks: MusicResult[]; expiresAt: number }>();
 
 export type ItunesTrack = {
   trackId?: number;
@@ -25,7 +31,13 @@ export type DeezerTrack = {
   title_short?: string;
   rank?: number;
   artist?: { name?: string };
-  album?: { title?: string };
+  album?: { title?: string; cover_medium?: string; cover_big?: string };
+};
+
+export type DeezerArtist = {
+  id?: number;
+  name?: string;
+  nb_fan?: number;
 };
 
 export type MusicResult = {
@@ -73,10 +85,13 @@ export function foldText(value: string): string {
 export function stripTitleDecorators(title: string): string {
   return title
     .replace(
-      /\s*[[(](?:feat\.?|ft\.?|with|(?:(?:19|20)\d{2}\s+)?remaster(?:ed)?|explicit|deluxe|bonus|single|ep|version|edit|radio|live)[^)\]]*[\])]/gi,
+      /\s*[[(](?:feat\.?|ft\.?|with|(?:(?:19|20)\d{2}\s+)?remaster(?:ed)?|from\s+["']?[^)\]]*soundtrack[^)\]]*|motion picture[^)\]]*|explicit|deluxe|bonus|single|ep|epic(?:\s+version)?|version|edit|radio|live)[^)\]]*[\])]/gi,
       "",
     )
-    .replace(/\s*[-–—]\s*(?:(?:(?:19|20)\d{2}\s+)?remaster(?:ed)?|single|ep|live|radio edit|acoustic).*$/i, "")
+    .replace(
+      /\s*[-–—]\s*(?:(?:(?:19|20)\d{2}\s+)?remaster(?:ed)?|single|ep|live|radio edit|acoustic|epic(?:\s+version)?).*$/i,
+      "",
+    )
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -182,7 +197,7 @@ export async function searchItunes(
     limit: String(limit),
     country,
   }).toString();
-  const response = await fetchFn(url, { signal: AbortSignal.timeout(5000) });
+  const response = await fetchFn(url, { signal: AbortSignal.timeout(4500) });
   if (!response.ok) return [];
   const data = await response.json().catch(() => null);
   return Array.isArray(data?.results) ? (data.results as ItunesTrack[]) : [];
@@ -192,14 +207,40 @@ export async function searchDeezer(
   term: string,
   limit = 25,
   fetchFn: FetchLike = fetch,
+  order: "RANKING" | "DEFAULT" = "RANKING",
 ): Promise<DeezerTrack[]> {
-  const url = new URL("https://api.deezer.com/search");
-  url.search = new URLSearchParams({
-    q: term,
-    order: "RANKING",
-    limit: String(limit),
-  }).toString();
-  const response = await fetchFn(url, { signal: AbortSignal.timeout(5000) });
+  const url = new URL("https://api.deezer.com/search/track");
+  const params: Record<string, string> = { q: term, limit: String(limit) };
+  if (order === "RANKING") params.order = "RANKING";
+  url.search = new URLSearchParams(params).toString();
+  const response = await fetchFn(url, { signal: AbortSignal.timeout(4500) });
+  if (!response.ok) return [];
+  const data = await response.json().catch(() => null);
+  return Array.isArray(data?.data) ? (data.data as DeezerTrack[]) : [];
+}
+
+async function searchDeezerArtists(
+  term: string,
+  limit = 3,
+  fetchFn: FetchLike = fetch,
+): Promise<DeezerArtist[]> {
+  const url = new URL("https://api.deezer.com/search/artist");
+  url.search = new URLSearchParams({ q: term, limit: String(limit) }).toString();
+  const response = await fetchFn(url, { signal: AbortSignal.timeout(4000) });
+  if (!response.ok) return [];
+  const data = await response.json().catch(() => null);
+  return Array.isArray(data?.data) ? (data.data as DeezerArtist[]) : [];
+}
+
+async function fetchDeezerArtistTopTracks(
+  artistId: number,
+  limit = 50,
+  fetchFn: FetchLike = fetch,
+): Promise<DeezerTrack[]> {
+  const response = await fetchFn(
+    `https://api.deezer.com/artist/${artistId}/top?limit=${limit}`,
+    { signal: AbortSignal.timeout(4000) },
+  );
   if (!response.ok) return [];
   const data = await response.json().catch(() => null);
   return Array.isArray(data?.data) ? (data.data as DeezerTrack[]) : [];
@@ -261,6 +302,21 @@ export function matchItunesForSpotifyTrack(
   };
 }
 
+async function resolveSpotifyShortLink(query: string, fetchFn: FetchLike): Promise<string | null> {
+  const match = query.trim().match(SPOTIFY_SHORT_LINK_PATTERN);
+  if (!match) return null;
+  const host = query.trim().toLowerCase().startsWith("https://spotify.app.link/")
+    ? "spotify.app.link"
+    : "spotify.link";
+  const res = await fetchFn(`https://${host}/${match[1]}`, {
+    method: "HEAD",
+    redirect: "manual",
+    signal: AbortSignal.timeout(4000),
+  }).catch(() => null);
+  const location = res?.headers?.get("location") ?? "";
+  return extractSpotifyTrackId(location);
+}
+
 export async function resolveSpotifyTrack(
   trackId: string,
   fetchFn: FetchLike = fetch,
@@ -286,12 +342,9 @@ export async function resolveSpotifyTrack(
 
   const artists = embedInfo?.artists ?? [];
   const searchTerm = normalizeSearchQuery(`${artists[0] ?? ""} ${stripTitleDecorators(title)}`);
-  const [skCandidates, usCandidates] = await Promise.all([
-    searchItunes(searchTerm, 10, "SK", fetchFn).catch(() => []),
-    searchItunes(searchTerm, 10, "US", fetchFn).catch(() => []),
-  ]);
+  const skCandidates = await searchItunes(searchTerm, 8, "SK", fetchFn).catch(() => []);
 
-  const matched = matchItunesForSpotifyTrack([...skCandidates, ...usCandidates], title, artists);
+  const matched = matchItunesForSpotifyTrack(skCandidates, title, artists);
   const artist = (artists.join(", ") || matched.artist || "Spotify").slice(0, 140);
 
   return {
@@ -309,18 +362,22 @@ export function rankAndDedupeTracks({
   skTracks,
   usTracks,
   deezerTracks,
+  matchedArtistKeys = [],
 }: {
   query: string;
   skTracks: ItunesTrack[];
   usTracks: ItunesTrack[];
   deezerTracks: DeezerTrack[];
+  matchedArtistKeys?: string[];
 }): MusicResult[] {
   const normalizedQuery = normalizeSearchQuery(query);
   const foldedQuery = foldText(normalizedQuery);
   const queryTokens = tokenize(normalizedQuery);
   const queryWantsNoise = NOISE_PATTERN.test(foldedQuery);
+  const matchedArtistSet = new Set(matchedArtistKeys);
 
   const deezerRankByKey = new Map<string, number>();
+  const deezerArtByKey = new Map<string, string>();
   for (const item of deezerTracks) {
     const title = typeof item.title === "string" ? item.title.trim() : "";
     const artist = typeof item.artist?.name === "string" ? item.artist.name.trim() : "";
@@ -329,6 +386,27 @@ export function rankAndDedupeTracks({
     const rank = typeof item.rank === "number" ? item.rank : 0;
     if (rank > (deezerRankByKey.get(key) ?? -1)) {
       deezerRankByKey.set(key, rank);
+    }
+    const art = sanitizeArtwork(item.album?.cover_medium ?? item.album?.cover_big);
+    if (art && !deezerArtByKey.has(key)) {
+      deezerArtByKey.set(key, art);
+    }
+  }
+
+  const itunesMediaByKey = new Map<string, { artworkUrl: string | null; previewUrl: string | null }>();
+  for (const item of [...skTracks, ...usTracks]) {
+    const title = typeof item.trackName === "string" ? item.trackName.trim() : "";
+    const artist = typeof item.artistName === "string" ? item.artistName.trim() : "";
+    if (!title || !artist) continue;
+    const key = `${primaryArtistKey(artist)}::${foldText(stripTitleDecorators(title))}`;
+    const artworkUrl = sanitizeArtwork(item.artworkUrl100);
+    const previewUrl = sanitizePreview(item.previewUrl);
+    const prev = itunesMediaByKey.get(key);
+    if (!prev || (!prev.previewUrl && previewUrl) || (!prev.artworkUrl && artworkUrl)) {
+      itunesMediaByKey.set(key, {
+        artworkUrl: prev?.artworkUrl ?? artworkUrl,
+        previewUrl: prev?.previewUrl ?? previewUrl,
+      });
     }
   }
 
@@ -355,7 +433,7 @@ export function rankAndDedupeTracks({
         title,
         artist,
         collection: typeof item.collectionName === "string" ? item.collectionName : "",
-        artworkUrl: sanitizeArtwork(item.artworkUrl100),
+        artworkUrl: sanitizeArtwork(item.artworkUrl100) ?? deezerArtByKey.get(key) ?? null,
         previewUrl: sanitizePreview(item.previewUrl),
         marketBoost,
         deezerRank: deezerRankByKey.get(key) ?? 0,
@@ -370,13 +448,17 @@ export function rankAndDedupeTracks({
     const title = typeof item.title === "string" ? item.title.trim().slice(0, 140) : "";
     const artist = typeof item.artist?.name === "string" ? item.artist.name.trim().slice(0, 140) : "";
     if (!title || !artist) return;
+    const key = `${primaryArtistKey(artist)}::${foldText(stripTitleDecorators(title))}`;
+    const itunesMedia = itunesMediaByKey.get(key);
     pool.push({
       id: item.id ? `deezer:${item.id}` : `deezer:${index}:${title}`,
       title,
       artist,
       collection: typeof item.album?.title === "string" ? item.album.title : "",
-      artworkUrl: null,
-      previewUrl: null,
+      artworkUrl:
+        itunesMedia?.artworkUrl ??
+        sanitizeArtwork(item.album?.cover_medium ?? item.album?.cover_big),
+      previewUrl: itunesMedia?.previewUrl ?? null,
       marketBoost: 0,
       deezerRank: typeof item.rank === "number" ? item.rank : 0,
     });
@@ -414,11 +496,18 @@ export function rankAndDedupeTracks({
     let score = coverage * 120;
 
     if (queryTokens.length > 0 && matchedCount === queryTokens.length) score += 45;
-    if (queryTokens.length >= 2 && titleHit && artistHit) score += 24;
-    if (foldedBaseTitle === foldedQuery || foldedTitle === foldedQuery) {
+    if (queryTokens.length >= 2 && titleHit && artistHit) score += 28;
+    if (
+      (foldedBaseTitle === foldedQuery || foldedTitle === foldedQuery) &&
+      (queryTokens.length === 1 || artistHit)
+    ) {
       score += entry.deezerRank > 0 || queryTokens.length >= 2 ? 36 : 20;
     }
+    if (queryTokens.length >= 2 && !artistHit && matchedCount === queryTokens.length) {
+      score -= 35;
+    }
     if (foldedPrimaryArtist === foldedQuery || foldedArtist === foldedQuery) score += 32;
+    if (matchedArtistSet.has(foldedPrimaryArtist)) score += 18;
     if (foldedBaseTitle.startsWith(foldedQuery) || foldedPrimaryArtist.startsWith(foldedQuery)) {
       score += 14;
     }
@@ -455,10 +544,10 @@ export function rankAndDedupeTracks({
 
   const hasFullMatch = ranked.some((item) => item.coverage >= 0.99);
   const minCoverage = hasFullMatch && queryTokens.length >= 2 ? 0.75 : 0.35;
+  const hasStrongMatch = ranked.some((item) => item.coverage >= minCoverage && item.score >= 120);
 
-  const hasStrongMatch = ranked.some((item) => item.coverage >= minCoverage && item.score >= 80);
   const filtered = ranked
-    .filter((item) => item.coverage >= minCoverage && (!hasStrongMatch || item.score >= 45))
+    .filter((item) => item.coverage >= minCoverage && (!hasStrongMatch || item.score >= 60))
     .sort((a, b) => b.score - a.score);
 
   const deduped: MusicResult[] = [];
@@ -473,11 +562,33 @@ export function rankAndDedupeTracks({
   return deduped;
 }
 
+function getCachedSearch(key: string): MusicResult[] | null {
+  const hit = searchCache.get(key);
+  if (!hit) return null;
+  if (Date.now() > hit.expiresAt) {
+    searchCache.delete(key);
+    return null;
+  }
+  return hit.tracks;
+}
+
+function setCachedSearch(key: string, tracks: MusicResult[]) {
+  if (searchCache.size >= CACHE_MAX_ENTRIES) {
+    const oldestKey = searchCache.keys().next().value;
+    if (oldestKey) searchCache.delete(oldestKey);
+  }
+  searchCache.set(key, { tracks, expiresAt: Date.now() + CACHE_TTL_MS });
+}
+
 export async function searchProfileMusicTracks(
   query: string,
   fetchFn: FetchLike = fetch,
 ): Promise<{ tracks: MusicResult[]; spotifyNotFound?: boolean }> {
-  const spotifyTrackId = extractSpotifyTrackId(query);
+  let spotifyTrackId = extractSpotifyTrackId(query);
+  if (!spotifyTrackId && SPOTIFY_SHORT_LINK_PATTERN.test(query.trim())) {
+    spotifyTrackId = await resolveSpotifyShortLink(query, fetchFn);
+    if (!spotifyTrackId) return { tracks: [], spotifyNotFound: true };
+  }
   if (spotifyTrackId) {
     const track = await resolveSpotifyTrack(spotifyTrackId, fetchFn);
     if (!track) return { tracks: [], spotifyNotFound: true };
@@ -487,40 +598,90 @@ export async function searchProfileMusicTracks(
   const normalizedQuery = normalizeSearchQuery(query);
   if (normalizedQuery.length < 2) return { tracks: [] };
 
-  const [skTracks, usTracks, deezerTracks] = await Promise.all([
+  const cacheKey = foldText(normalizedQuery);
+  if (fetchFn === fetch && cacheKey) {
+    const cached = getCachedSearch(cacheKey);
+    if (cached) return { tracks: cached };
+  }
+
+  const queryTokens = tokenize(normalizedQuery);
+
+  const [dzRanked, dzDefault, dzArtists, skTracks] = await Promise.all([
+    searchDeezer(normalizedQuery, 25, fetchFn, "RANKING").catch(() => []),
+    searchDeezer(normalizedQuery, 25, fetchFn, "DEFAULT").catch(() => []),
+    searchDeezerArtists(normalizedQuery, 3, fetchFn).catch(() => []),
     searchItunes(normalizedQuery, 25, "SK", fetchFn).catch(() => []),
-    searchItunes(normalizedQuery, 25, "US", fetchFn).catch(() => []),
-    searchDeezer(normalizedQuery, 25, fetchFn).catch(() => []),
   ]);
 
-  let tracks = rankAndDedupeTracks({
+  let candidateArtists = dzArtists;
+  const hasDirectArtistPrefix = candidateArtists.some((a) => {
+    const aTokens = tokenize(a.name ?? "");
+    return (
+      aTokens.length > 0 &&
+      aTokens.every((t) => queryTokens.some((qt) => qt === t || t.startsWith(qt)))
+    );
+  });
+
+  if (!hasDirectArtistPrefix && queryTokens.length >= 2) {
+    const prefixArtistQuery = queryTokens.slice(0, Math.min(2, queryTokens.length - 1)).join(" ");
+    if (prefixArtistQuery.length >= 2) {
+      const prefixArtists = await searchDeezerArtists(prefixArtistQuery, 3, fetchFn).catch(() => []);
+      candidateArtists = [...candidateArtists, ...prefixArtists];
+    }
+  }
+
+  const matchingArtists: Array<{ id: number; name: string; restTokens: string[] }> = [];
+  const seenArtistIds = new Set<number>();
+  for (const artist of candidateArtists) {
+    if (!artist.id || !artist.name || seenArtistIds.has(artist.id)) continue;
+    const aTokens = tokenize(artist.name);
+    if (aTokens.length === 0) continue;
+    const allArtistTokensMatch = aTokens.every((t) =>
+      queryTokens.some((qt) => qt === t || t.startsWith(qt) || (qt.length >= 3 && qt.startsWith(t))),
+    );
+    if (!allArtistTokensMatch) continue;
+    seenArtistIds.add(artist.id);
+    const aTokenSet = new Set(aTokens);
+    const restTokens = queryTokens.filter((qt) => !aTokenSet.has(qt));
+    matchingArtists.push({ id: artist.id, name: artist.name, restTokens });
+    if (matchingArtists.length >= 2) break;
+  }
+
+  const artistExpansions = await Promise.all(
+    matchingArtists.flatMap((artist) => {
+      const tasks: Array<Promise<DeezerTrack[]>> = [
+        fetchDeezerArtistTopTracks(artist.id, 50, fetchFn).catch(() => []),
+      ];
+      if (artist.restTokens.length > 0) {
+        tasks.push(
+          searchDeezer(
+            `artist:"${artist.name}" track:"${artist.restTokens.join(" ")}"`,
+            15,
+            fetchFn,
+            "RANKING",
+          ).catch(() => []),
+        );
+      }
+      return tasks;
+    }),
+  );
+
+  const deezerTracks = [...dzRanked, ...dzDefault, ...artistExpansions.flat()];
+  const usTracks =
+    skTracks.length === 0 && deezerTracks.length === 0
+      ? await searchItunes(normalizedQuery, 25, "US", fetchFn).catch(() => [])
+      : [];
+
+  const tracks = rankAndDedupeTracks({
     query: normalizedQuery,
     skTracks,
     usTracks,
     deezerTracks,
+    matchedArtistKeys: matchingArtists.map((a) => primaryArtistKey(a.name)),
   });
 
-  // If the top ranked match came from Deezer without iTunes artwork/preview, do one targeted
-  // iTunes lookup using its canonical artist + title so artwork and preview stay populated.
-  const missingMedia = tracks.filter((t) => t.id.startsWith("deezer:")).slice(0, 5);
-  if (missingMedia.length > 0) {
-    const extraLookups = await Promise.all(
-      missingMedia.map((t) =>
-        Promise.all([
-          searchItunes(`${t.artist} ${stripTitleDecorators(t.title)}`, 5, "SK", fetchFn).catch(() => []),
-          searchItunes(`${t.artist} ${stripTitleDecorators(t.title)}`, 5, "US", fetchFn).catch(() => []),
-        ]),
-      ),
-    );
-    const extraItunes = extraLookups.flat(2);
-    if (extraItunes.length > 0) {
-      tracks = rankAndDedupeTracks({
-        query: normalizedQuery,
-        skTracks: [...skTracks, ...extraItunes],
-        usTracks,
-        deezerTracks,
-      });
-    }
+  if (fetchFn === fetch && cacheKey && tracks.length > 0) {
+    setCachedSearch(cacheKey, tracks);
   }
 
   return { tracks };

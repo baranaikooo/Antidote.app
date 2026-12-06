@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEvent } from "expo";
+import { Image } from "expo-image";
 import { useNetworkState } from "expo-network";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
@@ -8,6 +9,7 @@ import {
   ChevronRight,
   ChevronUp,
   Compass,
+  Disc3,
   Eye,
   Film,
   Lock,
@@ -904,7 +906,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   borderColor: palette.border,
                   padding: 14,
                   gap: 10,
-                  minHeight: 96,
+                  minHeight: 104,
                   justifyContent: "space-between",
                 }}
               >
@@ -958,30 +960,73 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   borderRadius: 20,
                   borderCurve: "continuous",
                   borderWidth: 1,
-                  borderColor: palette.border,
+                  borderColor: profile.favoriteSong ? palette.inkBorder : palette.border,
                   padding: 14,
                   gap: 10,
-                  minHeight: 96,
+                  minHeight: 104,
                   justifyContent: "space-between",
                 }}
               >
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
-                    backgroundColor: profile.favoriteSong
-                      ? palette.resonanceGlow
-                      : palette.muted,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Music
-                    size={17}
-                    color={profile.favoriteSong ? palette.accentInk : palette.mutedForeground}
-                  />
-                </View>
+                {profile.favoriteSong ? (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: 12,
+                        borderCurve: "continuous",
+                        overflow: "hidden",
+                        backgroundColor: palette.secondary,
+                        borderWidth: 1,
+                        borderColor: palette.border,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {profile.favoriteSong.artworkUrl ? (
+                        <Image
+                          source={{ uri: profile.favoriteSong.artworkUrl }}
+                          style={{ width: 44, height: 44 }}
+                          contentFit="cover"
+                        />
+                      ) : (
+                        <Disc3 size={20} color={palette.accentInk} />
+                      )}
+                    </View>
+                    <View
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 14,
+                        backgroundColor: palette.resonanceGlow,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Music size={14} color={palette.accentInk} />
+                    </View>
+                  </View>
+                ) : (
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 18,
+                      backgroundColor: palette.muted,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Music size={17} color={palette.mutedForeground} />
+                  </View>
+                )}
                 <View style={{ gap: 2 }}>
                   <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
                     Spotify hymna
