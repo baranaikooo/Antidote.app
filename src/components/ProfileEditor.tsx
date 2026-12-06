@@ -79,13 +79,10 @@ export function ProfileEditor({
     if (changed) onChange(readProfileCustomization(answers, featuredPrompt, draft.videoOrder));
   }
 
-  function moveVideo(slot: number, direction: -1 | 1) {
-    const nextSlot = filledSlots[filledSlots.indexOf(slot) + direction];
-    if (nextSlot === undefined) return;
+  function setLeadVideo(slot: number) {
+    if (!snippets[slot] || filledSlots[0] === slot) return;
     haptic("tap");
-    const videoOrder = draft.videoOrder.map((index) =>
-      index === slot ? nextSlot : index === nextSlot ? slot : index,
-    );
+    const videoOrder = [slot, ...draft.videoOrder.filter((index) => index !== slot)];
     setDraft({ ...draft, videoOrder });
     onChange(readProfileCustomization(draft.answers, draft.featuredPrompt, videoOrder));
   }
@@ -148,7 +145,7 @@ export function ProfileEditor({
               Videomomenty
             </h3>
             <p className="text-sm text-muted-foreground">
-              Videá sa sprístupnia po vzájomnom súhlase. Potiahnutím prepínaš sloty.
+              Videá sa sprístupnia po vzájomnom súhlase. Hviezdičkou nastavíš profilový videomoment.
             </p>
             <StoryMomentsCard
               slots={orderedSlots.map((slot) => ({ slot, url: snippets[slot] || "" }))}
@@ -159,7 +156,7 @@ export function ProfileEditor({
               onRecord={onRecord}
               onUpload={onUpload}
               onRemove={onRemove}
-              onMove={moveVideo}
+              onSetLead={setLeadVideo}
               videoLabelPrefix="Tvoj videomoment"
             />
           </section>

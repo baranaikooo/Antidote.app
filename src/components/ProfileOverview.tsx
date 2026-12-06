@@ -40,14 +40,10 @@ export function ProfileOverview({
   const otherAnswers = answered.filter(({ id }) => id !== lead?.id);
   const { filled, all } = orderProfileVideoSlots(videoOrder, snippets);
 
-  function moveVideo(slot: number, direction: -1 | 1) {
-    if (!onCustomizationChange) return;
-    const nextSlot = filled[filled.indexOf(slot) + direction];
-    if (nextSlot === undefined) return;
+  function setLeadVideo(slot: number) {
+    if (!onCustomizationChange || !snippets[slot] || filled[0] === slot) return;
     haptic("tap");
-    const nextOrder = videoOrder.map((index) =>
-      index === slot ? nextSlot : index === nextSlot ? slot : index,
-    );
+    const nextOrder = [slot, ...videoOrder.filter((index) => index !== slot)];
     onCustomizationChange(readProfileCustomization(answers, featuredPrompt, nextOrder));
   }
 
@@ -119,7 +115,7 @@ export function ProfileOverview({
           onRecord={onRecord}
           onUpload={onUpload}
           onRemove={onRemove}
-          onMove={onCustomizationChange ? moveVideo : undefined}
+          onSetLead={onCustomizationChange ? setLeadVideo : undefined}
           videoLabelPrefix="Tvoj videomoment"
         />
         <p className="text-sm text-muted-foreground">

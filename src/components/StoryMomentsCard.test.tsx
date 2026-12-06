@@ -95,11 +95,11 @@ describe("StoryMomentsCard", () => {
     expect(screen.queryByRole("button", { name: /Nahrať video/ })).not.toBeInTheDocument();
   });
 
-  it("supports 4-slot editable mode with empty slot actions, move left/right, and delete", () => {
+  it("supports 4-slot editable mode with empty slot actions, lead star selection, and delete", () => {
     const onRecord = vi.fn();
     const onUpload = vi.fn();
     const onRemove = vi.fn();
-    const onMove = vi.fn();
+    const onSetLead = vi.fn();
 
     render(
       <StoryMomentsCard
@@ -114,23 +114,30 @@ describe("StoryMomentsCard", () => {
         onRecord={onRecord}
         onUpload={onUpload}
         onRemove={onRemove}
-        onMove={onMove}
+        onSetLead={onSetLead}
       />,
     );
 
-    // Slot 1 filled: can move right, cannot move left, can delete
+    // Slot 1 is already the profile video moment (lead)
     expect(screen.getByLabelText("Profilové video 1")).toHaveAttribute("src", videos[0]);
-    expect(screen.getByRole("button", { name: "Posunúť video 1 doľava" })).toBeDisabled();
-    const moveRightBtn = screen.getByRole("button", { name: "Posunúť video 1 doprava" });
-    expect(moveRightBtn).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Profilový videomoment" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByRole("button", { name: /Posunúť video/ })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Odstrániť video 1" }));
     expect(onRemove).toHaveBeenCalledWith(0);
 
-    fireEvent.click(moveRightBtn);
-    expect(onMove).toHaveBeenCalledWith(0, 1);
+    // Switch to slot 2 and set it as profile video moment
+    fireEvent.click(screen.getByRole("button", { name: "Nasledujúci moment" }));
+    const setLeadBtn = screen.getByRole("button", { name: "Nastaviť video 2 ako profilové" });
+    expect(setLeadBtn).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(setLeadBtn);
+    expect(onSetLead).toHaveBeenCalledWith(1);
 
     // Move to empty slot 3 (index 2)
+    fireEvent.click(screen.getByRole("button", { name: "Nasledujúci moment" }));
     fireEvent.click(screen.getByRole("button", { name: "Nasledujúci moment" }));
     expect(screen.getByText("Slot 3 z 4")).toBeVisible();
 
