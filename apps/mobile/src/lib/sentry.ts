@@ -11,6 +11,9 @@ export function initMobileSentry() {
     dsn,
     tracesSampleRate: 0.1,
     enableNativeFramesTracking: true,
+    // Request URLs contain conversation and pagination identifiers.
+    beforeBreadcrumb: (breadcrumb) =>
+      breadcrumb.category === "xhr" || breadcrumb.category === "fetch" ? null : breadcrumb,
   });
 }
 
