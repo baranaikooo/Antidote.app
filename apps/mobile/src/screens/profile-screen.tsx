@@ -44,18 +44,17 @@ import {
   featuredProfileAnswer,
   orderProfileVideoSlots,
   readProfileCustomization,
-  type FavoriteSong,
   type ProfileCustomization,
   type ProfilePrompt,
 } from "@antidote/shared";
 import { ProfileLivenessVerification } from "@/components/didit-verification";
 import { MotionPressable } from "@/components/motion-pressable";
+import { MusicSheet } from "@/components/music-sheet";
 import {
   formatMediaTime,
   MatchCardIdentity,
   ProfileCardDetails,
   ProfileDisclosure,
-  ProfileSong,
   VoiceIntroPlayer,
 } from "@/components/profile-card-details";
 import { ProfileAction, ProfileSheet } from "@/components/profile-sheet";
@@ -67,7 +66,6 @@ import { useAuth, type AuthUserProfile } from "@/lib/auth-context";
 import { useDockScroll } from "@/lib/dock-scroll";
 import { saveFavoriteSong } from "@/lib/favorite-song";
 import { useHaptic } from "@/lib/haptics";
-import { useFavoriteSongSearch } from "@/lib/use-favorite-song-search";
 import { pickSnippetVideo } from "@/lib/snippet-video";
 import {
   deleteSnippetVideo,
@@ -1070,6 +1068,14 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   >
                     {profile.favoriteSong ? profile.favoriteSong.title : "Vybrať skladbu"}
                   </Text>
+                  {profile.favoriteSong && (
+                    <Text
+                      numberOfLines={1}
+                      style={{ color: palette.mutedForeground, fontSize: 12 }}
+                    >
+                      {profile.favoriteSong.artist}
+                    </Text>
+                  )}
                 </View>
               </MotionPressable>
             </View>
@@ -1244,20 +1250,6 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 <Text style={mutedText}>Zatiaľ nemáš vyplnené profilové otázky.</Text>
               )}
             </View>
-
-            {profile.favoriteSong && (
-              <View style={panel}>
-                {sectionTitle("Spotify · Obľúbená skladba", "Zmeniť", () => openSheet("music"))}
-                <ProfileSong
-                  key={profile.favoriteSong.spotifyUrl}
-                  song={profile.favoriteSong}
-                  beforePlay={() => pause.current.voice?.()}
-                  registerPause={(fn) => {
-                    pause.current.song = fn;
-                  }}
-                />
-              </View>
-            )}
           </View>
         ) : (
           <View style={{ gap: 14 }}>
@@ -1467,134 +1459,6 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         </ProfileSheet>
       )}
     </View>
-  );
-}
-
-function MusicSheet({
-  current,
-  visible,
-  onClose,
-  onClosed,
-  onSave,
-}: {
-  current?: FavoriteSong | null;
-  visible: boolean;
-  onClose: () => void;
-  onClosed: () => void;
-  onSave: (song: FavoriteSong | null) => Promise<void>;
-}) {
-  const { palette } = useAppTheme();
-  const [query, setQuery] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const pause = useRef<(() => void) | null>(null);
-  const { results, searching, failed, submit } = useFavoriteSongSearch(query);
-  async function save(song: FavoriteSong | null) {
-    if (busy) return;
-    pause.current?.();
-    setBusy(true);
-    setError("");
-    try {
-      await onSave(song);
-      onClose();
-    } catch {
-      setError("Skladbu sa nepodarilo uložiť.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function close() {
-    pause.current?.();
-    onClose();
-  }
-
-  return (
-    <ProfileSheet
-      title="Obľúbená skladba"
-      visible={visible}
-      onClose={close}
-      onClosed={onClosed}
-      closeDisabled={busy}
-      fullHeight
-    >
-      <Text style={{ color: palette.mutedForeground }}>
-        Vyhľadaj skladbu alebo vlož odkaz zo Spotify.
-      </Text>
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        onSubmitEditing={submit}
-        returnKeyType="search"
-        maxLength={200}
-        placeholder="Hľadať skladbu alebo interpreta…"
-        placeholderTextColor={palette.mutedForeground}
-        accessibilityLabel="Hľadať skladbu alebo interpreta"
-        style={{
-          color: palette.foreground,
-          backgroundColor: palette.muted,
-          borderRadius: 14,
-          padding: 12,
-          fontSize: 15,
-        }}
-      />
-      <View style={{ alignItems: "flex-end" }}>
-        <ProfileAction
-          label={searching ? "Hľadám…" : "Hľadať"}
-          disabled={searching || query.trim().length < 2 || busy}
-          onPress={submit}
-        />
-      </View>
-      {failed && (
-        <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-          Skladby sa nepodarilo načítať. Skús to znova.
-        </Text>
-      )}
-      {!!error && (
-        <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-          {error}
-        </Text>
-      )}
-      {!searching && !failed && results.length === 0 && (
-        <Text style={{ color: palette.mutedForeground }}>Nenašli sa žiadne skladby.</Text>
-      )}
-      {!searching && results.length > 0 && (
-        <Text
-          accessibilityRole="header"
-          style={{ color: palette.foreground, fontWeight: "700" }}
-        >
-          {query.trim().length < 2 ? "Návrhy skladieb" : "Výsledky vyhľadávania"}
-        </Text>
-      )}
-      <View style={{ gap: 8 }}>
-        {results.map((song) => (
-          <ProfileSong
-            key={song.id}
-            song={song}
-            beforePlay={() => pause.current?.()}
-            registerPause={(fn) => {
-              pause.current = fn;
-            }}
-            selectionAction={
-              <ProfileAction
-                label="Vybrať"
-                primary
-                disabled={busy}
-                onPress={() => void save(song)}
-              />
-            }
-          />
-        ))}
-      </View>
-      {current && (
-        <ProfileAction
-          label="Odstrániť skladbu z profilu"
-          danger
-          disabled={busy}
-          onPress={() => void save(null)}
-        />
-      )}
-    </ProfileSheet>
   );
 }
 

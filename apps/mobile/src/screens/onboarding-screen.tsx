@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Check, ChevronDown } from "lucide-react-native";
+import { Check, ChevronDown, Mic, Music } from "lucide-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -23,16 +23,21 @@ import {
   priorityDistributionFromPercentages,
   readSituationScores,
   scaleSituationWeight,
+  type FavoriteSong,
   type OrbSeed,
   type Gender,
   type Orientation,
   type UserProfile,
 } from "@antidote/shared";
 import { MotionPressable } from "@/components/motion-pressable";
+import { MusicSheet } from "@/components/music-sheet";
 import { NebulaOrb } from "@/components/nebula-orb";
 import { PriorityBankroll, priorityDraftKey } from "@/components/priority-bankroll";
+import { ProfileSong, VoiceIntroPlayer } from "@/components/profile-card-details";
 import { VideoRecorderModal } from "@/components/video-recorder-modal";
+import { VoiceIntroDrawer } from "@/components/voice-intro-drawer";
 import { useAuth } from "@/lib/auth-context";
+import { saveFavoriteSong } from "@/lib/favorite-song";
 import { useHaptic } from "@/lib/haptics";
 import {
   kv,
@@ -43,12 +48,18 @@ import {
 } from "@/lib/storage";
 import { useDetectedLocation } from "@/lib/startup-permissions";
 import { pickSnippetVideo } from "@/lib/snippet-video";
-import { deleteSnippetVideo, saveSnippetVideo, saveUserProfile } from "@/lib/supabase";
+import {
+  deleteSnippetVideo,
+  removeProfileVoiceIntro,
+  saveProfileVoiceIntroFile,
+  saveSnippetVideo,
+  saveUserProfile,
+} from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
 type OnboardingStage =
-  "profile" | "snippets" | "briefing" | "situations" | "priorities" | "reflection";
+  "profile" | "snippets" | "media" | "briefing" | "situations" | "priorities" | "reflection";
 type Target = "male" | "female" | "all";
 type Draft = {
   stage: OnboardingStage;
@@ -65,6 +76,7 @@ const SLOTS = [0, 1, 2, 3];
 const STAGES: OnboardingStage[] = [
   "profile",
   "snippets",
+  "media",
   "briefing",
   "situations",
   "priorities",
@@ -179,6 +191,21 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   );
   const [pendingDeletes, setPendingDeletes] = useState<number[]>([]);
   const [recorderSlot, setRecorderSlot] = useState<number | null>(null);
+  const [mediaSheet, setMediaSheet] = useState<"voice" | "music" | null>(null);
+  const [mediaSheetVisible, setMediaSheetVisible] = useState(false);
+  const [voiceIntro, setVoiceIntro] = useState<{
+    path: string | null;
+    url: string | null;
+    duration: number | null;
+  }>(() => ({
+    path: profile?.voiceIntroPath ?? null,
+    url: profile?.voiceIntroUrl ?? null,
+    duration: profile?.voiceIntroDuration ?? null,
+  }));
+  const [favoriteSong, setFavoriteSong] = useState<FavoriteSong | null>(
+    () => profile?.favoriteSong ?? null,
+  );
+  const mediaPause = useRef<{ voice?: () => void; song?: () => void }>({});
   const [optionalOpen, setOptionalOpen] = useState(false);
   const [mirrorChoice, setMirrorChoice] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -220,7 +247,11 @@ export function OnboardingScreen({ userId }: { userId: string }) {
       if (saving || completed) return true;
       if (stage === "profile" && profileStep > 1) update({ profileStep: profileStep - 1 });
       else if (stage === "snippets") update({ stage: "profile", profileStep: 4 });
-      else if (stage === "briefing") update({ stage: "snippets" });
+      else if (stage === "media") {
+        mediaPause.current.voice?.();
+        mediaPause.current.song?.();
+        update({ stage: "snippets" });
+      } else if (stage === "briefing") update({ stage: "media" });
       else if (stage === "situations" || stage === "priorities" || stage === "reflection")
         update({ stage: "briefing", weights: [] });
       else return false;
@@ -252,7 +283,22 @@ export function OnboardingScreen({ userId }: { userId: string }) {
     city: position?.city ?? profile?.city ?? "Bratislava",
     coords: position?.coords ?? profile?.coords,
     radiusKm: profile?.radiusKm ?? 250,
+    favoriteSong,
+    voiceIntroPath: voiceIntro.path,
+    voiceIntroUrl: voiceIntro.url,
+    voiceIntroDuration: voiceIntro.duration,
   };
+
+  function openMediaSheet(next: "voice" | "music") {
+    mediaPause.current.voice?.();
+    mediaPause.current.song?.();
+    mediaPause.current = {};
+    haptic("tap");
+    setMediaSheet(next);
+    setMediaSheetVisible(true);
+  }
+  const dismissMediaSheet = () => setMediaSheetVisible(false);
+  const clearMediaSheet = () => setMediaSheet(null);
 
   async function submit(action: () => Promise<void>, fallback: string) {
     if (submitting.current) return;
@@ -348,7 +394,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
         /* Saved copies remain available. */
       }
       setLocalClips(SLOTS.map(() => null));
-      update({ stage: "briefing" });
+      update({ stage: "media" });
       haptic("success");
     }, "Video sa nepodarilo uložiť. Skús to znova.");
   }
@@ -848,6 +894,149 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                 </>
               )}
 
+              {stage === "media" && (
+                <>
+                  <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
+                    Tvoj profil · voliteľné
+                  </Text>
+                  {heading(
+                    "Hlas a Spotify hymna",
+                    "Pridaj krátky hlasový pozdrav alebo obľúbenú skladbu. Oboje môžeš nastaviť aj neskôr v profile.",
+                  )}
+
+                  <View style={panelStyle}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <View
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: 19,
+                          backgroundColor: voiceIntro.url ? palette.resonanceGlow : palette.muted,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Mic
+                          size={18}
+                          color={voiceIntro.url ? palette.accentInk : palette.mutedForeground}
+                        />
+                      </View>
+                      <Text
+                        accessibilityRole="header"
+                        style={{
+                          flex: 1,
+                          color: palette.foreground,
+                          fontSize: 18,
+                          fontFamily: typography.strong,
+                        }}
+                      >
+                        Hlasová vizitka (do 10 s)
+                      </Text>
+                    </View>
+                    {voiceIntro.url ? (
+                      <>
+                        <VoiceIntroPlayer
+                          key={voiceIntro.path ?? voiceIntro.url}
+                          url={voiceIntro.url}
+                          duration={voiceIntro.duration}
+                          title="Tvoj hlas na karte"
+                          beforePlay={() => mediaPause.current.song?.()}
+                          registerPause={(fn) => {
+                            mediaPause.current.voice = fn;
+                          }}
+                        />
+                        {action("Zmeniť hlasovku", () => openMediaSheet("voice"), {
+                          secondary: true,
+                          disabled: saving,
+                        })}
+                      </>
+                    ) : (
+                      <>
+                        <Text style={{ color: palette.mutedForeground, fontSize: 14, lineHeight: 20 }}>
+                          Krátky pozdrav, ktorý si ostatní vypočujú priamo na tvojej karte v
+                          Spojeniach.
+                        </Text>
+                        {action("Nahrať hlasovku", () => openMediaSheet("voice"), {
+                          secondary: true,
+                          disabled: saving,
+                        })}
+                      </>
+                    )}
+                  </View>
+
+                  <View style={panelStyle}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <View
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: 19,
+                          backgroundColor: favoriteSong ? palette.resonanceGlow : palette.muted,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Music
+                          size={18}
+                          color={favoriteSong ? palette.accentInk : palette.mutedForeground}
+                        />
+                      </View>
+                      <Text
+                        accessibilityRole="header"
+                        style={{
+                          flex: 1,
+                          color: palette.foreground,
+                          fontSize: 18,
+                          fontFamily: typography.strong,
+                        }}
+                      >
+                        Spotify · Obľúbená skladba
+                      </Text>
+                    </View>
+                    {favoriteSong ? (
+                      <>
+                        <ProfileSong
+                          key={favoriteSong.spotifyUrl}
+                          song={favoriteSong}
+                          beforePlay={() => mediaPause.current.voice?.()}
+                          registerPause={(fn) => {
+                            mediaPause.current.song = fn;
+                          }}
+                        />
+                        {action("Zmeniť skladbu", () => openMediaSheet("music"), {
+                          secondary: true,
+                          disabled: saving,
+                        })}
+                      </>
+                    ) : (
+                      <>
+                        <Text style={{ color: palette.mutedForeground, fontSize: 14, lineHeight: 20 }}>
+                          Vyhľadaj skladbu zo Spotify, ktorá vystihuje tvoju náladu.
+                        </Text>
+                        {action("Vybrať zo Spotify", () => openMediaSheet("music"), {
+                          secondary: true,
+                          disabled: saving,
+                        })}
+                      </>
+                    )}
+                  </View>
+
+                  {action(
+                    voiceIntro.url || favoriteSong ? "Pokračovať" : "Preskočiť zatiaľ",
+                    () => {
+                      mediaPause.current.voice?.();
+                      mediaPause.current.song?.();
+                      haptic("tap");
+                      update({ stage: "briefing" });
+                    },
+                    {
+                      secondary: !voiceIntro.url && !favoriteSong,
+                      disabled: saving,
+                    },
+                  )}
+                </>
+              )}
+
               {stage === "briefing" && (
                 <View style={panelStyle}>
                   <Text
@@ -1022,6 +1211,65 @@ export function OnboardingScreen({ userId }: { userId: string }) {
         onCapture={saveClip}
         onClose={() => setRecorderSlot(null)}
       />
+      {mediaSheet === "voice" && (
+        <VoiceIntroDrawer
+          hasExisting={Boolean(voiceIntro.path || voiceIntro.url)}
+          visible={mediaSheetVisible}
+          onClose={dismissMediaSheet}
+          onClosed={clearMediaSheet}
+          onSave={async (uri, duration) => {
+            const saved = await saveProfileVoiceIntroFile(
+              userId,
+              uri,
+              duration,
+              voiceIntro.path,
+            );
+            setVoiceIntro(saved);
+            setProfile((current) =>
+              current
+                ? {
+                    ...current,
+                    voiceIntroPath: saved.path,
+                    voiceIntroUrl: saved.url,
+                    voiceIntroDuration: saved.duration,
+                  }
+                : current,
+            );
+            haptic("success");
+          }}
+          onRemove={async () => {
+            await removeProfileVoiceIntro(userId, voiceIntro.path);
+            setVoiceIntro({ path: null, url: null, duration: null });
+            setProfile((current) =>
+              current
+                ? {
+                    ...current,
+                    voiceIntroPath: null,
+                    voiceIntroUrl: null,
+                    voiceIntroDuration: null,
+                  }
+                : current,
+            );
+            haptic("tap");
+          }}
+        />
+      )}
+      {mediaSheet === "music" && (
+        <MusicSheet
+          current={favoriteSong}
+          visible={mediaSheetVisible}
+          onClose={dismissMediaSheet}
+          onClosed={clearMediaSheet}
+          onSave={async (song) => {
+            const saved = await saveFavoriteSong(userId, song);
+            setFavoriteSong(saved);
+            setProfile((current) =>
+              current ? { ...current, favoriteSong: saved } : current,
+            );
+            haptic("success");
+          }}
+        />
+      )}
     </KeyboardAvoidingView>
   );
 }
