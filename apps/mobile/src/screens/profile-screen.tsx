@@ -1,16 +1,23 @@
+import { useEvent } from "expo";
 import { useNetworkState } from "expo-network";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useVideoPlayer, VideoView } from "expo-video";
 import {
   ArrowDown,
   ArrowUp,
   Camera,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Compass,
   Eye,
   Film,
+  Lock,
+  MessageSquareQuote,
   Mic,
   Moon,
   Music,
   Pencil,
-  Plus,
   Settings,
   Sun,
   Trash2,
@@ -26,8 +33,9 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated from "react-native-reanimated";
+import Animated, { FadeInDown, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Circle } from "react-native-svg";
 import {
   PRIORITY_CATEGORIES,
   PROFILE_PROMPTS,
@@ -40,9 +48,10 @@ import {
   type ProfileCustomization,
   type ProfilePrompt,
 } from "@antidote/shared";
-import { AntidoteLogo } from "@/components/antidote-logo";
 import { ProfileLivenessVerification } from "@/components/didit-verification";
+import { MotionPressable } from "@/components/motion-pressable";
 import {
+  formatMediaTime,
   MatchCardIdentity,
   ProfileCardDetails,
   ProfileDisclosure,
@@ -51,6 +60,7 @@ import {
 } from "@/components/profile-card-details";
 import { ProfileAction, ProfileSheet } from "@/components/profile-sheet";
 import { ProfileClip, ProfileVideoGrid } from "@/components/profile-visibility-preview";
+import { ResonanceAvatar } from "@/components/resonance-avatar";
 import { VideoRecorderModal } from "@/components/video-recorder-modal";
 import { VoiceIntroDrawer } from "@/components/voice-intro-drawer";
 import { useAuth, type AuthUserProfile } from "@/lib/auth-context";
@@ -70,6 +80,7 @@ import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
 type Sheet = "editor" | "voice" | "music" | "personality";
+type ProfileTab = "overview" | "security";
 type SaveStatus = "idle" | "pending" | "waiting" | "success" | "error";
 const ATTACHMENT_LABELS: Record<string, string> = {
   Secure: "Bezpečný",
@@ -120,6 +131,10 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
     return () => clearTimeout(queue.timer);
   }, []);
 
+  const reduceMotion = useReducedMotion();
+  const [activeTab, setActiveTab] = useState<ProfileTab>("overview");
+  const [momentsExpanded, setMomentsExpanded] = useState(false);
+  const [failedAvatarVideoUrl, setFailedAvatarVideoUrl] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [editorMode, setEditorMode] = useState<"edit" | "preview">("edit");
@@ -133,13 +148,31 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
   const videos = profile.videoUrls ?? [];
   const { filled, all } = orderProfileVideoSlots(draft.videoOrder, videos);
+  const leadVideoUrl = filled[0] !== undefined ? videos[filled[0]] : undefined;
+  const showAvatarVideo = Boolean(leadVideoUrl && failedAvatarVideoUrl !== leadVideoUrl);
   const answered = PROFILE_PROMPTS.filter(({ id }) => draft.answers[id]?.trim());
+  const nextUnanswered = PROFILE_PROMPTS.find(({ id }) => !draft.answers[id]?.trim());
   const lead = answered.find(({ id }) => id === draft.featuredPrompt) ?? answered[0];
   const rest = answered.filter(({ id }) => id !== lead?.id);
   const introExists = Boolean(profile.voiceIntroPath || profile.voiceIntroUrl);
   const attachment = ATTACHMENT_LABELS[profile.attachmentStyle ?? "Secure"] ?? "Bezpečný";
   const cognitiveDepth = Math.round((profile.cognitiveDepth ?? 0.55) * 100);
   const priority = PRIORITY_CATEGORIES.find(({ id }) => id === profile.topPriority)?.label;
+  const completedPillars = [
+    Boolean(profile.topPriority),
+    answered.length > 0,
+    introExists,
+    filled.length > 0,
+    Boolean(profile.favoriteSong),
+  ].filter(Boolean).length;
+  const completeness = completedPillars * 20;
+  const avatarRingSize = 98;
+  const avatarStroke = 3.5;
+  const avatarRadius = (avatarRingSize - avatarStroke) / 2;
+  const avatarCircumference = 2 * Math.PI * avatarRadius;
+  const showcaseBg = isDark ? "#2c1218" : "#4b151d";
+  const showcaseText = "#faf3ee";
+  const showcaseMuted = "rgba(250, 243, 238, 0.78)";
   const panel = {
     backgroundColor: palette.surface,
     borderRadius: 22,
@@ -149,14 +182,6 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
     padding: 14,
     gap: 10,
   };
-  const accentPanel = {
-    ...panel,
-    backgroundColor: palette.glassBgStrong,
-    borderColor: palette.glassBorder,
-    padding: 20,
-    gap: 20,
-  };
-  const overviewAction = { flexGrow: 1, minHeight: 48, maxWidth: "100%" as const };
   const sectionHeading = {
     color: palette.foreground,
     fontSize: 16,
@@ -398,11 +423,18 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
       ))}
     </View>
   );
-  const moments = (
+  const renderMomentsPanel = (onCollapse?: () => void) => (
     <View style={panel}>
-      <Text accessibilityRole="header" style={sectionHeading}>
-        Videomomenty
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Text accessibilityRole="header" style={{ ...sectionHeading, flex: 1 }}>
+          Videomomenty ({filled.length}/4)
+        </Text>
+        {onCollapse && (
+          <ProfileAction label="Skryť" onPress={onCollapse}>
+            <ChevronUp size={16} color={palette.foreground} />
+          </ProfileAction>
+        )}
+      </View>
       <Text style={mutedText}>
         Videá sa sprístupnia po vzájomnom súhlase. Poradie zmeníš šípkami.
       </Text>
@@ -531,35 +563,36 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         onScroll={onDockScroll}
         scrollEventThrottle={16}
         contentContainerStyle={{
-          paddingTop: insets.top + 12,
+          paddingTop: insets.top + 10,
           paddingBottom: 96 + insets.bottom,
           paddingHorizontal: 18,
-          gap: 12,
+          gap: 16,
         }}
         keyboardShouldPersistTaps="handled"
       >
-        <AntidoteLogo size={24} />
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Text
             accessibilityRole="header"
             style={{
               color: palette.foreground,
               fontSize: 30,
               fontFamily: typography.title,
+              letterSpacing: -0.6,
               flexShrink: 1,
             }}
           >
-            Môj profil
+            Profil
           </Text>
           <Text
             style={{
-              color: palette.sage,
+              color: profile.status === "FROZEN" ? palette.mutedForeground : palette.sage,
               backgroundColor: palette.muted,
               borderRadius: 999,
               overflow: "hidden",
-              paddingVertical: 5,
-              paddingHorizontal: 8,
-              fontWeight: "700",
+              paddingVertical: 4,
+              paddingHorizontal: 9,
+              fontSize: 12,
+              fontFamily: typography.strong,
             }}
           >
             {profile.status === "FROZEN" ? "Zmrazený" : "Aktívny"}
@@ -573,9 +606,10 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 action: toggleTheme,
               },
               { label: "Nastavenia", icon: Settings, action: () => router.push("/settings") },
+              { label: "Upraviť profil", icon: Pencil, action: () => openEditor("edit") },
             ] as const
           ).map(({ label, icon: Icon, action }) => (
-            <Pressable
+            <MotionPressable
               key={label}
               accessibilityRole="button"
               accessibilityLabel={label}
@@ -587,209 +621,690 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 width: 44,
                 height: 44,
                 borderRadius: 22,
-                borderWidth: 1,
-                borderColor: palette.glassBorder,
-                backgroundColor: palette.glassBgStrong,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Icon size={19} color={palette.foreground} />
-            </Pressable>
+              <Icon size={21} color={palette.foreground} />
+            </MotionPressable>
           ))}
         </View>
 
-        <View style={accentPanel}>
-          <MatchCardIdentity
-            name={profile.name}
-            age={profile.age}
-            city={profile.city}
-            seed={ownerId}
-          />
-          <View
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 4 }}>
+          <MotionPressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              momentsExpanded ? "Skryť videomomenty" : "Rozbaliť sekciu s videomomentami"
+            }
+            accessibilityState={{ expanded: momentsExpanded }}
+            onPress={() => {
+              haptic("tap");
+              setMomentsExpanded((open) => !open);
+            }}
             style={{
-              borderTopWidth: 1,
-              borderColor: palette.glassBorder,
-              paddingTop: 16,
-              gap: 8,
+              width: avatarRingSize,
+              height: avatarRingSize,
+              alignItems: "center",
+              justifyContent: "center",
             }}
           >
-            {priority && (
-              <Text style={{ color: palette.mutedForeground, fontSize: 14 }}>
-                Priorita:{" "}
-                <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
-                  {priority}
-                </Text>
-              </Text>
-            )}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 6 }}>
-              <Text style={mutedText}>
-                {introExists ? "Hlasovka nahratá" : "Hlasovka chýba"}
-              </Text>
-              <Text style={mutedText}>Videá {filled.length}/4</Text>
-            </View>
-          </View>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            <ProfileAction
-              label="Upraviť profil"
-              primary
-              style={overviewAction}
-              onPress={() => openEditor("edit")}
+            <Svg
+              width={avatarRingSize}
+              height={avatarRingSize}
+              style={{ position: "absolute", top: 0, left: 0 }}
             >
-              <Pencil size={16} color={palette.accentForeground} />
-            </ProfileAction>
-            <ProfileAction
-              label="Náhľad"
-              style={overviewAction}
-              onPress={() => openEditor("preview")}
-            >
-              <Eye size={16} color={palette.foreground} />
-            </ProfileAction>
-          </View>
-        </View>
-
-        <ProfileLivenessVerification key={ownerId} userId={ownerId} />
-
-        <View style={panel}>
-          {sectionTitle(
-            "Hlasová vizitka",
-            introExists ? "Zmeniť" : "Nahrať (10 s)",
-            () => openSheet("voice"),
-            <Mic size={16} color={palette.foreground} />,
-          )}
-          {profile.voiceIntroUrl ? (
-            <VoiceIntroPlayer
-              key={profile.voiceIntroPath ?? profile.voiceIntroUrl}
-              url={profile.voiceIntroUrl}
-              duration={profile.voiceIntroDuration}
-              title="Tvoj hlas na karte"
-              beforePlay={() => pause.current.song?.()}
-              registerPause={(fn) => {
-                pause.current.voice = fn;
+              <Circle
+                cx={avatarRingSize / 2}
+                cy={avatarRingSize / 2}
+                r={avatarRadius}
+                stroke={palette.border}
+                strokeWidth={avatarStroke}
+                fill="none"
+              />
+              <Circle
+                cx={avatarRingSize / 2}
+                cy={avatarRingSize / 2}
+                r={avatarRadius}
+                stroke={completeness === 100 ? palette.sage : palette.foreground}
+                strokeWidth={avatarStroke}
+                strokeDasharray={`${avatarCircumference} ${avatarCircumference}`}
+                strokeDashoffset={avatarCircumference * (1 - completeness / 100)}
+                strokeLinecap="round"
+                fill="none"
+                rotation={-90}
+                origin={`${avatarRingSize / 2}, ${avatarRingSize / 2}`}
+              />
+            </Svg>
+            <View
+              style={{
+                width: 84,
+                height: 84,
+                borderRadius: 42,
+                overflow: "hidden",
+                backgroundColor: palette.muted,
+                alignItems: "center",
+                justifyContent: "center",
               }}
-            />
-          ) : (
-            <Text style={mutedText}>
-              Nahraj krátky 10-sekundový pozdrav, ktorý si ostatní vypočujú priamo na tvojej karte v
-              Spojeniach.
-            </Text>
-          )}
-        </View>
-
-        <View style={panel}>
-          {sectionTitle(
-            "Profilové otázky",
-            "Upraviť",
-            () => openEditor("edit", "questions"),
-            <Pencil size={16} color={palette.foreground} />,
-          )}
-          {lead ? (
-            <>
-              <View
-                style={{ padding: 12, borderRadius: 14, backgroundColor: palette.muted, gap: 5 }}
+            >
+              {showAvatarVideo && leadVideoUrl ? (
+                <ProfileAvatarVideo
+                  key={leadVideoUrl}
+                  url={leadVideoUrl}
+                  paused={momentsExpanded || sheet !== null || recorderSlot !== null}
+                  onError={() => setFailedAvatarVideoUrl(leadVideoUrl)}
+                />
+              ) : (
+                <ResonanceAvatar name={profile.name} seed={ownerId} size={84} />
+              )}
+            </View>
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: 2,
+                right: 2,
+                width: 26,
+                height: 26,
+                borderRadius: 13,
+                backgroundColor: momentsExpanded ? palette.foreground : palette.surface,
+                borderWidth: 1,
+                borderColor: momentsExpanded ? palette.foreground : palette.border,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {momentsExpanded ? (
+                <ChevronUp size={14} color={palette.background} />
+              ) : (
+                <Film size={13} color={palette.foreground} />
+              )}
+            </View>
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                bottom: -6,
+                backgroundColor: palette.foreground,
+                borderRadius: 999,
+                paddingHorizontal: 9,
+                paddingVertical: 2,
+                borderWidth: 2,
+                borderColor: palette.background,
+              }}
+            >
+              <Text
+                style={{
+                  color: palette.background,
+                  fontSize: 11,
+                  fontFamily: typography.strong,
+                  fontVariant: ["tabular-nums"],
+                }}
               >
-                <Text style={mutedText}>{lead.question}</Text>
-                <Text style={{ color: palette.foreground, fontSize: 15, lineHeight: 22 }}>
-                  „{draft.answers[lead.id]}“
-                </Text>
-                <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
-                  {lead.id === draft.featuredPrompt ? "V Spojeniach" : "Len pre teba"}
+                {completeness} %
+              </Text>
+            </View>
+          </MotionPressable>
+
+          <View style={{ flex: 1, gap: 8 }}>
+            <Text
+              accessibilityRole="header"
+              style={{
+                color: palette.foreground,
+                fontSize: 24,
+                fontFamily: typography.title,
+                letterSpacing: -0.4,
+              }}
+            >
+              {profile.name}
+              {profile.age > 0 ? `, ${profile.age}` : ""}
+            </Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  backgroundColor: palette.surface,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                  borderRadius: 999,
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                }}
+              >
+                <Compass size={13} color={palette.accentInk} />
+                <Text
+                  style={{
+                    color: palette.foreground,
+                    fontSize: 13,
+                    fontFamily: typography.emphasis,
+                  }}
+                >
+                  {priority ? `${priority} · ${profile.city}` : profile.city}
                 </Text>
               </View>
-              {!!rest.length && (
-                <ProfileDisclosure
-                  title={`Ďalšie odpovede (${rest.length})`}
-                  open={otherAnswersOpen}
-                  onPress={() => setOtherAnswersOpen(!otherAnswersOpen)}
+              <MotionPressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  momentsExpanded ? "Skryť videomomenty" : "Rozbaliť videomomenty"
+                }
+                accessibilityState={{ expanded: momentsExpanded }}
+                onPress={() => {
+                  haptic("tap");
+                  setMomentsExpanded((open) => !open);
+                }}
+                hitSlop={6}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 5,
+                  backgroundColor: momentsExpanded ? palette.foreground : palette.muted,
+                  borderRadius: 999,
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                }}
+              >
+                <Film
+                  size={13}
+                  color={momentsExpanded ? palette.background : palette.accentInk}
                 />
-              )}
-              {otherAnswersOpen &&
-                rest.map(({ id, question }) => (
-                  <View key={id} style={{ gap: 3 }}>
-                    <Text style={mutedText}>{question}</Text>
-                    <Text style={{ color: palette.foreground }}>{draft.answers[id]}</Text>
-                  </View>
-                ))}
-            </>
-          ) : (
-            <Text style={mutedText}>Zatiaľ nemáš vyplnené profilové otázky.</Text>
-          )}
+                <Text
+                  style={{
+                    color: momentsExpanded ? palette.background : palette.foreground,
+                    fontSize: 13,
+                    fontFamily: typography.strong,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  Videá {filled.length}/4
+                </Text>
+                {momentsExpanded ? (
+                  <ChevronUp size={13} color={palette.background} />
+                ) : (
+                  <ChevronDown size={13} color={palette.mutedForeground} />
+                )}
+              </MotionPressable>
+            </View>
+          </View>
         </View>
 
-        <View style={panel}>
-          {sectionTitle(
-            "Videomomenty",
-            "Upraviť",
-            () => openEditor("edit", "moments"),
-            <Pencil size={16} color={palette.foreground} />,
-          )}
-          <View style={{ flexDirection: "row", gap: 6 }}>
-            {all.map((slot, index) => (
-              <View
-                key={slot}
-                accessibilityLabel={
-                  videos[slot] ? `Video ${slot + 1}, poradie ${index + 1}` : "Voľné miesto"
-                }
+        {momentsExpanded && (
+          <Animated.View
+            entering={
+              reduceMotion
+                ? undefined
+                : FadeInDown.duration(180).reduceMotion(ReduceMotion.System)
+            }
+          >
+            {renderMomentsPanel(() => {
+              haptic("tap");
+              setMomentsExpanded(false);
+            })}
+          </Animated.View>
+        )}
+
+        <MotionPressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            nextUnanswered
+              ? `Odpovedať na otázku: ${nextUnanswered.question}`
+              : "Upraviť profilové otázky"
+          }
+          onPress={() => {
+            haptic("tap");
+            openEditor("edit", "questions");
+          }}
+          style={{
+            backgroundColor: palette.surface,
+            borderRadius: 20,
+            borderCurve: "continuous",
+            borderWidth: 1,
+            borderColor: palette.border,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            minHeight: 60,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+          }}
+        >
+          <View
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 19,
+              backgroundColor: palette.resonanceGlow,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <MessageSquareQuote size={18} color={palette.accentInk} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text
+              numberOfLines={2}
+              style={{
+                color: palette.foreground,
+                fontSize: 14,
+                fontFamily: typography.emphasis,
+              }}
+            >
+              {nextUnanswered
+                ? nextUnanswered.question
+                : lead
+                  ? lead.question
+                  : "Doplň profilovú otázku"}
+            </Text>
+            <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              {nextUnanswered
+                ? "Odpovedz pre lepšie spojenia"
+                : `${answered.length} z ${PROFILE_PROMPTS.length} otázok · Upraviť`}
+            </Text>
+          </View>
+          <ChevronRight size={18} color={palette.mutedForeground} />
+        </MotionPressable>
+
+        <View
+          accessibilityRole="tablist"
+          style={{
+            flexDirection: "row",
+            borderBottomWidth: 1,
+            borderBottomColor: palette.border,
+          }}
+        >
+          {(
+            [
+              ["overview", "Prehľad"],
+              ["security", "Bezpečnosť"],
+            ] as const
+          ).map(([tabKey, label]) => {
+            const selected = activeTab === tabKey;
+            return (
+              <Pressable
+                key={tabKey}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  if (activeTab === tabKey) return;
+                  haptic("tap");
+                  setActiveTab(tabKey);
+                }}
                 style={{
                   flex: 1,
                   minHeight: 46,
-                  justifyContent: "center",
                   alignItems: "center",
-                  flexDirection: "row",
-                  gap: 5,
-                  borderRadius: 12,
-                  backgroundColor: palette.muted,
+                  justifyContent: "center",
                 }}
               >
-                {videos[slot] ? (
-                  <>
-                    <Film size={18} color={palette.accentInk} />
-                    <Text style={{ color: palette.foreground }}>{index + 1}</Text>
-                  </>
-                ) : (
-                  <Plus size={18} color={palette.mutedForeground} />
+                <Text
+                  style={{
+                    color: selected ? palette.foreground : palette.mutedForeground,
+                    fontSize: 15,
+                    fontFamily: selected ? typography.strong : typography.emphasis,
+                  }}
+                >
+                  {label}
+                </Text>
+                {selected && (
+                  <View
+                    style={{
+                      position: "absolute",
+                      bottom: -1,
+                      left: 18,
+                      right: 18,
+                      height: 2.5,
+                      borderRadius: 2,
+                      backgroundColor: palette.foreground,
+                    }}
+                  />
                 )}
-              </View>
-            ))}
-          </View>
-          <Text style={mutedText}>{filled.length} zo 4 videomomentov · Po vzájomnom súhlase</Text>
+              </Pressable>
+            );
+          })}
         </View>
+
         {sheet !== "editor" && (saveStatus === "error" || saveStatus === "waiting") && saveFeedback}
 
-        <View style={panel}>
-          {profile.favoriteSong ? (
-            <>
-              {sectionTitle("Spotify · Obľúbená skladba", "Zmeniť", () => openSheet("music"))}
-              <ProfileSong
-                key={profile.favoriteSong.spotifyUrl}
-                song={profile.favoriteSong}
-                beforePlay={() => pause.current.voice?.()}
-                registerPause={(fn) => {
-                  pause.current.song = fn;
+        {activeTab === "overview" ? (
+          <View style={{ gap: 14 }}>
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <MotionPressable
+                accessibilityRole="button"
+                accessibilityLabel="Hlasová vizitka"
+                onPress={() => openSheet("voice")}
+                style={{
+                  flex: 1,
+                  backgroundColor: palette.surface,
+                  borderRadius: 20,
+                  borderCurve: "continuous",
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                  padding: 14,
+                  gap: 10,
+                  minHeight: 96,
+                  justifyContent: "space-between",
                 }}
-              />
-            </>
-          ) : (
-            <>
-              <Text accessibilityRole="header" style={sectionHeading}>
-                Spotify · Obľúbená skladba
-              </Text>
-              <Text style={{ color: palette.foreground, fontWeight: "700" }}>
-                Pridaj svoju hymnu zo Spotify
-              </Text>
-              <Text style={mutedText}>Vyhľadaj skladbu alebo vlož odkaz zo Spotify.</Text>
-              <ProfileAction label="Vybrať skladbu" onPress={() => openSheet("music")}>
-                <Music size={16} color={palette.foreground} />
-              </ProfileAction>
-            </>
-          )}
-        </View>
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: introExists ? palette.resonanceGlow : palette.muted,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Mic
+                    size={17}
+                    color={introExists ? palette.accentInk : palette.mutedForeground}
+                  />
+                </View>
+                <View style={{ gap: 2 }}>
+                  <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                    Hlasová vizitka
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: palette.foreground,
+                      fontSize: 15,
+                      fontFamily: typography.strong,
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {introExists
+                      ? profile.voiceIntroDuration
+                        ? formatMediaTime(profile.voiceIntroDuration)
+                        : "Nahratá"
+                      : "Nahrať (10 s)"}
+                  </Text>
+                </View>
+              </MotionPressable>
 
-        <View style={panel}>
-          {sectionTitle("Osobnosť", "Podrobnosti", () => openSheet("personality"))}
-          <Text style={{ color: palette.foreground, fontWeight: "700" }}>{attachment}</Text>
-          <Text style={mutedText}>Hĺbka {cognitiveDepth} %</Text>
-        </View>
+              <MotionPressable
+                accessibilityRole="button"
+                accessibilityLabel="Spotify obľúbená skladba"
+                onPress={() => openSheet("music")}
+                style={{
+                  flex: 1,
+                  backgroundColor: palette.surface,
+                  borderRadius: 20,
+                  borderCurve: "continuous",
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                  padding: 14,
+                  gap: 10,
+                  minHeight: 96,
+                  justifyContent: "space-between",
+                }}
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: profile.favoriteSong
+                      ? palette.resonanceGlow
+                      : palette.muted,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Music
+                    size={17}
+                    color={profile.favoriteSong ? palette.accentInk : palette.mutedForeground}
+                  />
+                </View>
+                <View style={{ gap: 2 }}>
+                  <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                    Spotify hymna
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: palette.foreground,
+                      fontSize: 15,
+                      fontFamily: typography.strong,
+                    }}
+                  >
+                    {profile.favoriteSong ? profile.favoriteSong.title : "Vybrať skladbu"}
+                  </Text>
+                </View>
+              </MotionPressable>
+            </View>
+
+            <View
+              style={{
+                backgroundColor: showcaseBg,
+                borderRadius: 26,
+                borderCurve: "continuous",
+                padding: 18,
+                gap: 14,
+              }}
+            >
+              <Text
+                accessibilityRole="header"
+                style={{
+                  color: showcaseText,
+                  fontSize: 20,
+                  fontFamily: typography.title,
+                  textAlign: "center",
+                }}
+              >
+                Tvoja karta v Antidote
+              </Text>
+              <MotionPressable
+                accessibilityRole="button"
+                accessibilityLabel="Zobraziť náhľad karty"
+                onPress={() => openEditor("preview")}
+                style={{
+                  backgroundColor: showcaseText,
+                  borderRadius: 999,
+                  minHeight: 46,
+                  paddingHorizontal: 16,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                }}
+              >
+                <Eye size={17} color="#1e1817" />
+                <Text
+                  style={{
+                    color: "#1e1817",
+                    fontSize: 15,
+                    fontFamily: typography.strong,
+                  }}
+                >
+                  Zobraziť náhľad
+                </Text>
+              </MotionPressable>
+              <View
+                style={{
+                  backgroundColor: "rgba(255, 255, 255, 0.09)",
+                  borderRadius: 18,
+                  padding: 14,
+                  gap: 10,
+                }}
+              >
+                {[
+                  ["Štýl vzťahovej väzby", attachment],
+                  ["Hĺbka uvažovania", `${cognitiveDepth} %`],
+                  ["Hlavná priorita", priority ?? "Nenastavená"],
+                  ["Videomomenty", `${filled.length} / 4`],
+                ].map(([label, value]) => (
+                  <View
+                    key={label}
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "baseline",
+                      gap: 10,
+                    }}
+                  >
+                    <Text style={{ color: showcaseMuted, fontSize: 14, flexShrink: 1 }}>
+                      {label}
+                    </Text>
+                    <Text
+                      style={{
+                        color: showcaseText,
+                        fontSize: 14,
+                        fontFamily: typography.strong,
+                        fontVariant: ["tabular-nums"],
+                      }}
+                    >
+                      {value}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+              <MotionPressable
+                accessibilityRole="button"
+                accessibilityLabel="Podrobnosti osobnosti"
+                onPress={() => openSheet("personality")}
+                style={{
+                  minHeight: 44,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  paddingHorizontal: 4,
+                }}
+              >
+                <Text
+                  style={{
+                    color: showcaseText,
+                    fontSize: 14,
+                    fontFamily: typography.emphasis,
+                  }}
+                >
+                  Podrobnosti osobnosti
+                </Text>
+                <ChevronRight size={17} color={showcaseMuted} />
+              </MotionPressable>
+            </View>
+
+            {profile.voiceIntroUrl && (
+              <View style={panel}>
+                {sectionTitle(
+                  "Hlasová vizitka",
+                  "Zmeniť",
+                  () => openSheet("voice"),
+                  <Mic size={16} color={palette.foreground} />,
+                )}
+                <VoiceIntroPlayer
+                  key={profile.voiceIntroPath ?? profile.voiceIntroUrl}
+                  url={profile.voiceIntroUrl}
+                  duration={profile.voiceIntroDuration}
+                  title="Tvoj hlas na karte"
+                  beforePlay={() => pause.current.song?.()}
+                  registerPause={(fn) => {
+                    pause.current.voice = fn;
+                  }}
+                />
+              </View>
+            )}
+
+            <View style={panel}>
+              {sectionTitle(
+                "Profilové otázky",
+                "Upraviť",
+                () => openEditor("edit", "questions"),
+                <Pencil size={16} color={palette.foreground} />,
+              )}
+              {lead ? (
+                <>
+                  <View
+                    style={{ padding: 12, borderRadius: 14, backgroundColor: palette.muted, gap: 5 }}
+                  >
+                    <Text style={mutedText}>{lead.question}</Text>
+                    <Text style={{ color: palette.foreground, fontSize: 15, lineHeight: 22 }}>
+                      „{draft.answers[lead.id]}“
+                    </Text>
+                    <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
+                      {lead.id === draft.featuredPrompt ? "V Spojeniach" : "Len pre teba"}
+                    </Text>
+                  </View>
+                  {!!rest.length && (
+                    <ProfileDisclosure
+                      title={`Ďalšie odpovede (${rest.length})`}
+                      open={otherAnswersOpen}
+                      onPress={() => setOtherAnswersOpen(!otherAnswersOpen)}
+                    />
+                  )}
+                  {otherAnswersOpen &&
+                    rest.map(({ id, question }) => (
+                      <View key={id} style={{ gap: 3 }}>
+                        <Text style={mutedText}>{question}</Text>
+                        <Text style={{ color: palette.foreground }}>{draft.answers[id]}</Text>
+                      </View>
+                    ))}
+                </>
+              ) : (
+                <Text style={mutedText}>Zatiaľ nemáš vyplnené profilové otázky.</Text>
+              )}
+            </View>
+
+            {profile.favoriteSong && (
+              <View style={panel}>
+                {sectionTitle("Spotify · Obľúbená skladba", "Zmeniť", () => openSheet("music"))}
+                <ProfileSong
+                  key={profile.favoriteSong.spotifyUrl}
+                  song={profile.favoriteSong}
+                  beforePlay={() => pause.current.voice?.()}
+                  registerPause={(fn) => {
+                    pause.current.song = fn;
+                  }}
+                />
+              </View>
+            )}
+          </View>
+        ) : (
+          <View style={{ gap: 14 }}>
+            <ProfileLivenessVerification key={ownerId} userId={ownerId} />
+            <View style={panel}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 14,
+                    backgroundColor: palette.muted,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Lock size={19} color={palette.accentInk} />
+                </View>
+                <Text accessibilityRole="header" style={{ ...sectionHeading, flex: 1 }}>
+                  Súkromie a viditeľnosť
+                </Text>
+              </View>
+              <Text style={mutedText}>
+                Tvoje videomomenty sa v rozhovore odomknú až vtedy, keď so zdieľaním súhlasíte
+                obaja.
+              </Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                <ProfileAction
+                  label="Nastavenia účtu"
+                  onPress={() => {
+                    haptic("tap");
+                    router.push("/settings");
+                  }}
+                >
+                  <Settings size={16} color={palette.foreground} />
+                </ProfileAction>
+                <ProfileAction
+                  label="Ochrana súkromia"
+                  onPress={() => {
+                    haptic("tap");
+                    router.push("/legal/privacy");
+                  }}
+                />
+              </View>
+            </View>
+          </View>
+        )}
       </Animated.ScrollView>
 
       {sheet === "editor" && recorderSlot === null && (
@@ -811,13 +1326,13 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
           {editorMode === "edit" ? (
             editorSection === "moments" ? (
               <>
-                {moments}
+                {renderMomentsPanel()}
                 {questions}
               </>
             ) : (
               <>
                 {questions}
-                {moments}
+                {renderMomentsPanel()}
               </>
             )
           ) : (
@@ -1080,5 +1595,56 @@ function MusicSheet({
         />
       )}
     </ProfileSheet>
+  );
+}
+
+function ProfileAvatarVideo({
+  url,
+  paused,
+  onError,
+}: {
+  url: string;
+  paused: boolean;
+  onError: () => void;
+}) {
+  const reduceMotion = useReducedMotion();
+  const [focused, setFocused] = useState(true);
+  const player = useVideoPlayer(url, (clip) => {
+    clip.muted = true;
+    clip.loop = true;
+  });
+  const status = useEvent(player, "statusChange");
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => {
+        setFocused(false);
+        player.pause();
+      };
+    }, [player]),
+  );
+
+  useEffect(() => {
+    if (status?.status === "error") onError();
+  }, [onError, status?.status]);
+
+  useEffect(() => {
+    if (!focused || paused || reduceMotion) {
+      player.pause();
+    } else {
+      player.play();
+    }
+  }, [focused, paused, player, reduceMotion]);
+
+  return (
+    <VideoView
+      player={player}
+      nativeControls={false}
+      contentFit="cover"
+      surfaceType="textureView"
+      pointerEvents="none"
+      style={{ width: "100%", height: "100%" }}
+    />
   );
 }
