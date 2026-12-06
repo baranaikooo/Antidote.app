@@ -50,8 +50,8 @@ $$;
 
 create or replace function public.claim_android_notification_attempt(p_ticket uuid)
 returns table (
-  lease uuid, session_id uuid, token text, is_message boolean,
-  sender_name text, preview_audience uuid, sender_gender text
+  lease uuid, device_session uuid, token text, is_message boolean,
+  sender_name text, audience uuid, sender_gender text
 )
 language sql security definer set search_path = ''
 as $$
