@@ -310,11 +310,13 @@ export function ProfileSong({
   beforePlay,
   registerPause,
   selectionAction,
+  selected = false,
 }: {
   song: FavoriteSong;
   beforePlay?: () => void;
   registerPause?: (pause: () => void) => void;
   selectionAction?: ReactNode;
+  selected?: boolean;
 }) {
   const { palette } = useAppTheme();
   const haptic = useHaptic();
@@ -323,6 +325,8 @@ export function ProfileSong({
   const playing = audio.status.playing;
   const buffering = audio.loading;
   const playbackError = failed || Boolean(audio.status.error);
+  const pickerMode = Boolean(selectionAction);
+  const artSize = pickerMode ? 48 : 42;
   const toggle = async () => {
     haptic("tap");
     if (playing || buffering) {
@@ -342,12 +346,15 @@ export function ProfileSong({
   return (
     <View
       style={
-        selectionAction
+        pickerMode
           ? {
-              padding: 8,
-              borderRadius: 14,
-              backgroundColor: palette.muted,
-              gap: 6,
+              padding: 12,
+              borderRadius: 18,
+              borderCurve: "continuous",
+              backgroundColor: selected ? palette.resonanceGlow : palette.muted,
+              borderWidth: 1,
+              borderColor: selected ? palette.accent : palette.border,
+              gap: 8,
             }
           : { gap: 5 }
       }
@@ -356,34 +363,50 @@ export function ProfileSong({
         style={{
           flexDirection: "row",
           alignItems: "center",
-          gap: selectionAction ? 4 : 8,
-          padding: selectionAction ? 0 : 8,
+          gap: pickerMode ? 12 : 8,
+          padding: pickerMode ? 0 : 10,
           borderRadius: 14,
-          backgroundColor: selectionAction ? "transparent" : palette.muted,
+          backgroundColor: pickerMode ? "transparent" : palette.muted,
         }}
       >
         <View
           style={{
-            width: 42,
-            height: 42,
-            borderRadius: 8,
+            width: artSize,
+            height: artSize,
+            borderRadius: pickerMode ? 12 : 8,
             overflow: "hidden",
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: palette.secondary,
+            borderWidth: pickerMode ? 1 : 0,
+            borderColor: palette.border,
           }}
         >
           {song.artworkUrl ? (
-            <Image source={{ uri: song.artworkUrl }} style={{ width: 42, height: 42 }} />
+            <Image source={{ uri: song.artworkUrl }} style={{ width: artSize, height: artSize }} />
           ) : (
-            <Disc3 size={20} color={palette.mutedForeground} />
+            <Disc3 size={pickerMode ? 22 : 20} color={palette.mutedForeground} />
           )}
         </View>
-        <View style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={{ color: palette.foreground, fontWeight: "700" }}>
+        <View style={{ flex: 1, minWidth: 0, gap: pickerMode ? 3 : 1 }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              color: palette.foreground,
+              fontSize: pickerMode ? 15 : 14,
+              fontFamily: typography.strong,
+            }}
+          >
             {song.title}
           </Text>
-          <Text numberOfLines={1} style={{ color: palette.mutedForeground, fontSize: 12 }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              color: palette.mutedForeground,
+              fontSize: pickerMode ? 13 : 12,
+              fontFamily: typography.body,
+            }}
+          >
             {song.artist}
           </Text>
         </View>
@@ -393,32 +416,53 @@ export function ProfileSong({
             accessibilityLabel={`${playing || buffering ? "Pozastaviť" : "Prehrať"} ukážku ${song.title}`}
             accessibilityState={{ selected: playing, busy: buffering }}
             onPress={() => void toggle()}
-            style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
+            style={
+              pickerMode
+                ? {
+                    width: 42,
+                    height: 42,
+                    borderRadius: 21,
+                    backgroundColor: playing ? palette.accent : palette.surface,
+                    borderWidth: 1,
+                    borderColor: playing ? palette.accent : palette.border,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }
+                : { width: 44, height: 44, alignItems: "center", justifyContent: "center" }
+            }
           >
             {buffering ? (
-              <ActivityIndicator size="small" color={palette.foreground} />
+              <ActivityIndicator
+                size="small"
+                color={pickerMode && playing ? palette.accentForeground : palette.foreground}
+              />
             ) : playing ? (
-              <Pause size={17} color={palette.accentInk} />
+              <Pause
+                size={16}
+                color={pickerMode ? palette.accentForeground : palette.accentInk}
+              />
             ) : (
-              <Play size={17} color={palette.foreground} />
+              <Play size={16} color={palette.foreground} style={pickerMode ? { marginLeft: 1 } : undefined} />
             )}
           </Pressable>
         )}
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={`Otvoriť ${song.title} v Spotify`}
-          onPress={() => {
-            audio.pause();
-            void Linking.openURL(song.spotifyUrl).catch(() => setFailed(true));
-          }}
-          style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
-        >
-          <ExternalLink size={17} color={palette.foreground} />
-        </Pressable>
+        {!pickerMode && (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Otvoriť ${song.title} v Spotify`}
+            onPress={() => {
+              audio.pause();
+              void Linking.openURL(song.spotifyUrl).catch(() => setFailed(true));
+            }}
+            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+          >
+            <ExternalLink size={17} color={palette.foreground} />
+          </Pressable>
+        )}
         {selectionAction}
       </View>
       {playbackError && (
-        <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+        <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 12 }}>
           Skladbu sa nepodarilo prehrať alebo otvoriť.
         </Text>
       )}

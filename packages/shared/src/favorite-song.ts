@@ -92,7 +92,7 @@ export function matchFeaturedSongs(query: string): MusicSearchResult[] {
 }
 
 export function isSpotifyTrackUrl(query: string) {
-  return /^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/[A-Za-z0-9]{10,40}(?:[?#].*)?$/i.test(
+  return /(?:https?:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/|spotify:track:)[A-Za-z0-9]{10,40}/i.test(
     query.trim(),
   );
 }

@@ -19,6 +19,7 @@ export function ProfileAction({
   onPress,
   disabled,
   primary,
+  sage,
   danger,
   style,
   children,
@@ -27,6 +28,7 @@ export function ProfileAction({
   onPress: (event: GestureResponderEvent) => void;
   disabled?: boolean;
   primary?: boolean;
+  sage?: boolean;
   danger?: boolean;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
@@ -45,7 +47,11 @@ export function ProfileAction({
           paddingHorizontal: 12,
           paddingVertical: 6,
           borderRadius: 999,
-          backgroundColor: primary ? palette.accent : palette.muted,
+          backgroundColor: primary
+            ? palette.accent
+            : sage
+              ? palette.sage
+              : palette.muted,
           opacity: disabled ? 0.5 : 1,
           flexDirection: "row",
           alignItems: "center",
@@ -62,9 +68,11 @@ export function ProfileAction({
           textAlign: "center",
           color: primary
             ? palette.accentForeground
-            : danger
-              ? palette.destructive
-              : palette.foreground,
+            : sage
+              ? palette.sageForeground
+              : danger
+                ? palette.destructive
+                : palette.foreground,
           fontWeight: "700",
         }}
       >
@@ -81,6 +89,7 @@ export function ProfileSheet({
   onClosed,
   closeDisabled = false,
   fullHeight = false,
+  stickyHeader,
   children,
 }: {
   title: string;
@@ -89,6 +98,7 @@ export function ProfileSheet({
   onClosed: () => void;
   closeDisabled?: boolean;
   fullHeight?: boolean;
+  stickyHeader?: ReactNode;
   children: ReactNode;
 }) {
   const { palette } = useAppTheme();
@@ -152,14 +162,28 @@ export function ProfileSheet({
             <X size={20} color={palette.foreground} />
           </MotionPressable>
         </View>
+        {stickyHeader && (
+          <View
+            style={{
+              paddingHorizontal: 16,
+              paddingTop: 2,
+              paddingBottom: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: palette.border,
+              gap: 10,
+            }}
+          >
+            {stickyHeader}
+          </View>
+        )}
         <ScrollView
           style={fullHeight ? { flex: 1 } : undefined}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentContainerStyle={{
             padding: 16,
-            paddingTop: 6,
-            paddingBottom: insets.bottom + 16,
+            paddingTop: stickyHeader ? 14 : 6,
+            paddingBottom: insets.bottom + 18,
             gap: 14,
           }}
         >

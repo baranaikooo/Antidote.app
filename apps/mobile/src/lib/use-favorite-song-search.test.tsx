@@ -48,4 +48,12 @@ describe("useFavoriteSongSearch", () => {
     await waitFor(() => expect(result.current.failed).toBe(false));
     expect(mocks.search).toHaveBeenCalledTimes(2);
   });
+
+  it("triggers Spotify track URL searches with minimal debounce", async () => {
+    mocks.search.mockResolvedValueOnce([{ id: "spotify:1", title: "505" }]);
+    const url = "https://open.spotify.com/track/58ge6dfP91o9oXMzq3XkIS";
+    const { result } = setup(url);
+    await waitFor(() => expect(mocks.search).toHaveBeenCalledWith(url), { timeout: 250 });
+    await waitFor(() => expect(result.current.results[0]?.id).toBe("spotify:1"));
+  });
 });
