@@ -97,7 +97,8 @@ export function isSpotifyTrackUrl(query: string) {
   );
 }
 
-const ARTWORK_URL = /^https:\/\/(?:[a-z0-9-]+\.)?(?:mzstatic\.com|spotifycdn\.com|scdn\.co)\/\S+$/i;
+const ARTWORK_URL =
+  /^https:\/\/(?:[a-z0-9-]+\.)?(?:mzstatic\.com|spotifycdn\.com|scdn\.co|dzcdn\.net)\/\S+$/i;
 const PREVIEW_URL = /^https:\/\/audio-ssl\.itunes\.apple\.com\/\S+$/i;
 const SPOTIFY_URL = /^https:\/\/open\.spotify\.com\/\S+$/i;
 
