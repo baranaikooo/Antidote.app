@@ -52,7 +52,7 @@ import { AndroidUpdateProvider, UpdateNotice } from "@/components/UpdateNotice";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { shouldShowMessageAlert } from "@/lib/message-notifications";
-import { getVideoBlob, clearVideoBlobs } from "@/lib/indexeddb";
+import { getVideoBlob, clearVideoBlobs, onboardingSnippetKey } from "@/lib/indexeddb";
 import { clearVoiceDrafts } from "@/lib/voice-drafts";
 import {
   acceptNotificationPrimer,
@@ -488,6 +488,9 @@ function AntidoteApp() {
             draftStage >= 0 &&
             (existingProfile || hasLocalProfile || savedScreen === "profile");
 
+          if (draftOwner && draftOwner !== user.id) {
+            clearOnboardingStorage(true);
+          }
           if (existingProfile) {
             const pendingProfile = canResume && hasLocalProfile ? localProfile : null;
             setProfile({
@@ -1398,6 +1401,7 @@ function AntidoteApp() {
           )}
           {screen === "snippets-onboarding" && (
             <SnippetsOnboarding
+              userId={authUserId ?? profile?.id ?? null}
               initialSnippets={profile?.videoUrls}
               onDone={async (urls) => {
                 setProfile((prev) => {
@@ -1412,7 +1416,7 @@ function AntidoteApp() {
                     const uploadPromises = urls.map(async (url, idx) => {
                       if (!url || !url.startsWith("blob:")) return { slot: idx + 1, url };
                       try {
-                        let blob = await getVideoBlob(`snippet_${idx + 1}`);
+                        let blob = await getVideoBlob(onboardingSnippetKey(targetUserId, idx));
                         if (!blob) {
                           const res = await fetch(url);
                           blob = await res.blob();
@@ -1560,7 +1564,7 @@ function AntidoteApp() {
                         if (!url || !url.startsWith("blob:"))
                           return { slot: idx + 1, url, error: null };
                         try {
-                          let blob = await getVideoBlob(`snippet_${idx + 1}`);
+                          let blob = await getVideoBlob(onboardingSnippetKey(targetUserId, idx));
                           if (!blob) {
                             const res = await fetch(url);
                             blob = await res.blob();

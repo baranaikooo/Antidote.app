@@ -86,6 +86,13 @@ Deno.serve(async (request) => {
       return json({ error: "Invalid search" }, 400);
     }
 
+    const { data: allowed, error: quotaError } = await supabase.rpc(
+      "reserve_profile_music_search",
+      { p_user_id: data.user.id },
+    );
+    if (quotaError) return json({ error: "Search unavailable" }, 503);
+    if (!allowed) return json({ error: "Too many searches" }, 429);
+
     const spotifyMatch = query.match(spotifyTrackPattern);
     if (spotifyMatch) {
       const canonicalUrl = `https://open.spotify.com/track/${spotifyMatch[1]}`;
