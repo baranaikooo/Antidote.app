@@ -1,10 +1,9 @@
 import {
-  ArrowLeft,
-  ArrowRight,
   Camera,
   ChevronLeft,
   ChevronRight,
   Film,
+  Star,
   Trash2,
   Upload,
   Volume2,
@@ -63,7 +62,7 @@ export function StoryMomentsCard({
   onRecord,
   onUpload,
   onRemove,
-  onMove,
+  onSetLead,
   busy = false,
   videoLabelPrefix = "Profilové video",
   className = "",
@@ -78,7 +77,7 @@ export function StoryMomentsCard({
   onRecord?: (slot: number) => void;
   onUpload?: (slot: number) => void;
   onRemove?: (slot: number) => void;
-  onMove?: (slot: number, direction: -1 | 1) => void;
+  onSetLead?: (slot: number) => void;
   busy?: boolean;
   videoLabelPrefix?: string;
   className?: string;
@@ -223,10 +222,8 @@ export function StoryMomentsCard({
     ? `${name}${typeof age === "number" && age > 0 ? `, ${age}` : ""}`
     : "";
   const showSideArrows = items.length > 1 || Boolean(onPrevProfile) || Boolean(onNextProfile);
-  const canManage = isSlotMode && Boolean(onRemove || onMove);
-  const canMoveLeft = Boolean(onMove) && activeIndex > 0 && Boolean(items[activeIndex - 1]?.url);
-  const canMoveRight =
-    Boolean(onMove) && activeIndex < items.length - 1 && Boolean(items[activeIndex + 1]?.url);
+  const canManage = isSlotMode && Boolean(onRemove || onSetLead);
+  const isLead = activeIndex === 0 && hasVideo;
 
   return (
     <div
@@ -371,39 +368,36 @@ export function StoryMomentsCard({
             {/* Top-right compact management buttons for editable profile slots */}
             {canManage && (
               <div className="absolute right-3 top-6 z-20 flex items-center gap-1.5">
-                {onMove && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={!canMoveLeft || busy}
-                      aria-label={`Posunúť video ${activeItem.slot + 1} doľava`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        haptic("tap");
-                        setSlideDirection(-1);
-                        onMove(activeItem.slot, -1);
-                        setRawIndex(activeIndex - 1);
-                      }}
-                      className="flex size-9 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-white"
-                    >
-                      <ArrowLeft className="size-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!canMoveRight || busy}
-                      aria-label={`Posunúť video ${activeItem.slot + 1} doprava`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        haptic("tap");
-                        setSlideDirection(1);
-                        onMove(activeItem.slot, 1);
-                        setRawIndex(activeIndex + 1);
-                      }}
-                      className="flex size-9 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-white"
-                    >
-                      <ArrowRight className="size-4" aria-hidden="true" />
-                    </button>
-                  </>
+                {onSetLead && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={isLead}
+                    aria-label={
+                      isLead
+                        ? "Profilový videomoment"
+                        : `Nastaviť video ${activeItem.slot + 1} ako profilové`
+                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (isLead || busy) return;
+                      haptic("tap");
+                      setSlideDirection(-1);
+                      onSetLead(activeItem.slot);
+                      setRawIndex(0);
+                    }}
+                    className={`flex size-9 items-center justify-center rounded-full border backdrop-blur-md transition disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-white ${
+                      isLead
+                        ? "border-[#FFD166]/60 bg-black/55 text-[#FFD166]"
+                        : "border-white/15 bg-black/45 text-white hover:bg-black/65"
+                    }`}
+                  >
+                    <Star
+                      className="size-4"
+                      fill={isLead ? "currentColor" : "none"}
+                      aria-hidden="true"
+                    />
+                  </button>
                 )}
                 {onRemove && (
                   <button

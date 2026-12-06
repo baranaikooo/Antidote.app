@@ -2,12 +2,11 @@ import { useEvent } from "expo";
 import { useFocusEffect } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import {
-  ArrowLeft,
-  ArrowRight,
   Camera,
   ChevronLeft,
   ChevronRight,
   Film,
+  Star,
   Trash2,
   Upload,
   Volume2,
@@ -141,7 +140,7 @@ export function StoryMomentsCard({
   onRecord,
   onUpload,
   onRemove,
-  onMove,
+  onSetLead,
   busy = false,
 }: {
   videos?: ReadonlyArray<string | StoryMomentItem>;
@@ -154,7 +153,7 @@ export function StoryMomentsCard({
   onRecord?: (slot: number) => void;
   onUpload?: (slot: number) => void;
   onRemove?: (slot: number) => void;
-  onMove?: (slot: number, direction: -1 | 1) => void;
+  onSetLead?: (slot: number) => void;
   busy?: boolean;
 }) {
   const { palette, isDark } = useAppTheme();
@@ -292,10 +291,8 @@ export function StoryMomentsCard({
     ? `${name}${typeof age === "number" && age > 0 ? `, ${age}` : ""}`
     : "";
   const showSideArrows = items.length > 1 || Boolean(onPrevProfile) || Boolean(onNextProfile);
-  const canManage = isSlotMode && Boolean(onRemove || onMove);
-  const canMoveLeft = Boolean(onMove) && activeIndex > 0 && Boolean(items[activeIndex - 1]?.url);
-  const canMoveRight =
-    Boolean(onMove) && activeIndex < items.length - 1 && Boolean(items[activeIndex + 1]?.url);
+  const canManage = isSlotMode && Boolean(onRemove || onSetLead);
+  const isLead = activeIndex === 0 && hasVideo;
   const emptyBg = isDark ? palette.muted : "#F7F4EF";
   const emptyTrackBg = isDark ? "rgba(255, 255, 255, 0.24)" : "rgba(30, 24, 23, 0.16)";
   const emptyTrackFill = isDark ? "#ffffff" : "#1e1817";
@@ -567,61 +564,42 @@ export function StoryMomentsCard({
               gap: 6,
             }}
           >
-            {onMove && (
-              <>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Posunúť video ${activeItem.slot + 1} doľava`}
-                  accessibilityState={{ disabled: !canMoveLeft || busy }}
-                  disabled={!canMoveLeft || busy}
-                  hitSlop={6}
-                  onPress={() => {
-                    haptic("tap");
-                    triggerSlide(-1);
-                    onMove(activeItem.slot, -1);
-                    setRawIndex(activeIndex - 1);
-                  }}
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
-                    backgroundColor: "rgba(0, 0, 0, 0.48)",
-                    borderWidth: 1,
-                    borderColor: "rgba(255, 255, 255, 0.18)",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    opacity: !canMoveLeft || busy ? 0.38 : 1,
-                  }}
-                >
-                  <ArrowLeft size={16} color="#ffffff" />
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Posunúť video ${activeItem.slot + 1} doprava`}
-                  accessibilityState={{ disabled: !canMoveRight || busy }}
-                  disabled={!canMoveRight || busy}
-                  hitSlop={6}
-                  onPress={() => {
-                    haptic("tap");
-                    triggerSlide(1);
-                    onMove(activeItem.slot, 1);
-                    setRawIndex(activeIndex + 1);
-                  }}
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
-                    backgroundColor: "rgba(0, 0, 0, 0.48)",
-                    borderWidth: 1,
-                    borderColor: "rgba(255, 255, 255, 0.18)",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    opacity: !canMoveRight || busy ? 0.38 : 1,
-                  }}
-                >
-                  <ArrowRight size={16} color="#ffffff" />
-                </Pressable>
-              </>
+            {onSetLead && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isLead
+                    ? "Profilový videomoment"
+                    : `Nastaviť video ${activeItem.slot + 1} ako profilové`
+                }
+                accessibilityState={{ selected: isLead, disabled: busy }}
+                disabled={busy}
+                hitSlop={6}
+                onPress={() => {
+                  if (isLead || busy) return;
+                  haptic("tap");
+                  triggerSlide(-1);
+                  onSetLead(activeItem.slot);
+                  setRawIndex(0);
+                }}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: isLead ? "rgba(0, 0, 0, 0.58)" : "rgba(0, 0, 0, 0.48)",
+                  borderWidth: 1,
+                  borderColor: isLead ? "rgba(255, 209, 102, 0.65)" : "rgba(255, 255, 255, 0.18)",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: busy ? 0.38 : 1,
+                }}
+              >
+                <Star
+                  size={16}
+                  color={isLead ? "#FFD166" : "#ffffff"}
+                  fill={isLead ? "#FFD166" : "none"}
+                />
+              </Pressable>
             )}
             {onRemove && (
               <Pressable

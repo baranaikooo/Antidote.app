@@ -265,15 +265,12 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
     schedule({ ...draft, answers: { ...draft.answers, [id]: text }, featuredPrompt });
   }
 
-  function move(slot: number, direction: -1 | 1) {
-    const target = filled[filled.indexOf(slot) + direction];
-    if (target === undefined) return;
+  function setLeadMoment(slot: number) {
+    if (!videos[slot] || filled[0] === slot) return;
     haptic("tap");
     schedule({
       ...draft,
-      videoOrder: draft.videoOrder.map((current) =>
-        current === slot ? target : current === target ? slot : current,
-      ),
+      videoOrder: [slot, ...draft.videoOrder.filter((current) => current !== slot)],
     });
   }
 
@@ -445,7 +442,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         )}
       </View>
       <Text style={mutedText}>
-        Videá sa sprístupnia po vzájomnom súhlase. Potiahnutím prepínaš sloty.
+        Videá sa sprístupnia po vzájomnom súhlase. Hviezdičkou nastavíš profilový videomoment.
       </Text>
       {!!mediaError && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
@@ -465,7 +462,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         }}
         onUpload={(slot) => void pickClip(slot)}
         onRemove={removeClip}
-        onMove={move}
+        onSetLead={setLeadMoment}
       />
     </View>
   );

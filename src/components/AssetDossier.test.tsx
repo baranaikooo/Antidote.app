@@ -197,7 +197,7 @@ describe("AssetDossier Bento Profile", () => {
     expect(screen.queryByRole("button", { name: "Uložiť profil" })).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Záujmy" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Nasledujúci moment" }));
-    fireEvent.click(screen.getByRole("button", { name: "Posunúť video 2 doľava" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nastaviť video 2 ako profilové" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Náhľad" }));
     const preview = screen.getByRole("article", { name: "Náhľad karty v Spojeniach" });
