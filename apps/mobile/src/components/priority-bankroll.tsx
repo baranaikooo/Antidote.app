@@ -71,9 +71,9 @@ export function PriorityBankroll({
   }
 
   const panel = {
-    padding: 14,
+    padding: 16,
     gap: 10,
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: palette.inkBorder,
     backgroundColor: palette.card,
@@ -233,8 +233,8 @@ export function PriorityBankroll({
                   style={{
                     color: palette.mutedForeground,
                     fontFamily: typography.body,
-                    fontSize: 12,
-                    lineHeight: 16,
+                    fontSize: 13,
+                    lineHeight: 18,
                   }}
                 >
                   {desc}
@@ -250,6 +250,8 @@ export function PriorityBankroll({
                       {!minus && (
                         <Text
                           style={{
+                            minWidth: 22,
+                            textAlign: "center",
                             color: palette.foreground,
                             fontFamily: typography.title,
                             fontSize: 16,

@@ -1,16 +1,17 @@
+import { useEvent } from "expo";
 import { useRouter } from "expo-router";
-import { Check, ChevronDown, Mic, Music } from "lucide-react-native";
+import { Check, ChevronDown, Mic, Music, Pause, Play } from "lucide-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
-  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useVideoPlayer, VideoView } from "expo-video";
 import Animated, { FadeInUp, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -32,6 +33,7 @@ import {
 import { MotionPressable } from "@/components/motion-pressable";
 import { MusicSheet } from "@/components/music-sheet";
 import { NebulaOrb } from "@/components/nebula-orb";
+import { PressureTest } from "@/components/pressure-test";
 import { PriorityBankroll, priorityDraftKey } from "@/components/priority-bankroll";
 import { ProfileSong, VoiceIntroPlayer } from "@/components/profile-card-details";
 import { VideoRecorderModal } from "@/components/video-recorder-modal";
@@ -59,7 +61,14 @@ import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
 type OnboardingStage =
-  "profile" | "snippets" | "media" | "briefing" | "situations" | "priorities" | "reflection";
+  | "profile"
+  | "snippets"
+  | "media"
+  | "briefing"
+  | "situations"
+  | "priorities"
+  | "pressure"
+  | "reflection";
 type Target = "male" | "female" | "all";
 type Draft = {
   stage: OnboardingStage;
@@ -70,6 +79,10 @@ type Draft = {
   target: Target | "";
   weights: number[];
   priorities?: Record<string, number>;
+  attachmentStyle?: string;
+  avgResponseTime?: number;
+  hesitated?: boolean;
+  pressureScenarioId?: string;
   reflection: string;
 };
 const SLOTS = [0, 1, 2, 3];
@@ -80,6 +93,7 @@ const STAGES: OnboardingStage[] = [
   "briefing",
   "situations",
   "priorities",
+  "pressure",
   "reflection",
 ];
 
@@ -190,6 +204,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
     SLOTS.map((slot) => getSnippetDraftUri(userId, slot)),
   );
   const [pendingDeletes, setPendingDeletes] = useState<number[]>([]);
+  const [clipRevisions, setClipRevisions] = useState<number[]>([0, 0, 0, 0]);
   const [recorderSlot, setRecorderSlot] = useState<number | null>(null);
   const [mediaSheet, setMediaSheet] = useState<"voice" | "music" | null>(null);
   const [mediaSheetVisible, setMediaSheetVisible] = useState(false);
@@ -252,9 +267,21 @@ export function OnboardingScreen({ userId }: { userId: string }) {
         mediaPause.current.song?.();
         update({ stage: "snippets" });
       } else if (stage === "briefing") update({ stage: "media" });
-      else if (stage === "situations" || stage === "priorities" || stage === "reflection")
-        update({ stage: "briefing", weights: [] });
-      else return false;
+      else if (
+        stage === "situations" ||
+        stage === "priorities" ||
+        stage === "pressure" ||
+        stage === "reflection"
+      ) {
+        update({
+          stage: "briefing",
+          weights: [],
+          attachmentStyle: undefined,
+          avgResponseTime: undefined,
+          hesitated: undefined,
+          pressureScenarioId: undefined,
+        });
+      } else return false;
       return true;
     });
     return () => listener.remove();
@@ -340,6 +367,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
     const saved = saveSnippetDraftFile(userId, slot, uri);
     savedClips.current.delete(slot);
     setLocalClips((previous) => previous.map((clip, index) => (index === slot ? saved : clip)));
+    setClipRevisions((previous) => previous.map((rev, index) => (index === slot ? rev + 1 : rev)));
     setPendingDeletes((previous) => previous.filter((index) => index !== slot));
     setErrorMsg("");
   }
@@ -360,6 +388,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
       removeSnippetDraftFile(userId, slot);
       savedClips.current.delete(slot);
       setLocalClips((previous) => previous.map((clip, index) => (index === slot ? null : clip)));
+      setClipRevisions((previous) => previous.map((rev, index) => (index === slot ? rev + 1 : rev)));
       setPendingDeletes((previous) => [...new Set([...previous, slot])]);
       haptic("warning");
     } catch {
@@ -445,6 +474,12 @@ export function OnboardingScreen({ userId }: { userId: string }) {
         cognitiveDepth,
         conscientiousness,
         extraversion,
+        attachmentStyle: draft.attachmentStyle ?? profile?.attachmentStyle ?? "Secure",
+        avgResponseTime: draft.avgResponseTime ?? profile?.avgResponseTime,
+        hesitated: draft.hesitated ?? false,
+        completedPressureScenarios: draft.pressureScenarioId
+          ? [draft.pressureScenarioId]
+          : profile?.completedPressureScenarios,
         topPriority,
         priorityDistribution: priorityDistributionFromPercentages(priorities),
         situationScores,
@@ -488,15 +523,15 @@ export function OnboardingScreen({ userId }: { userId: string }) {
     backgroundColor: palette.muted,
     borderRadius: 16,
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    minHeight: 52,
+    paddingVertical: 14,
+    minHeight: 54,
     color: palette.foreground,
-    fontSize: 16,
+    fontSize: 17,
   };
   const panelStyle = {
-    borderRadius: 24,
-    padding: 18,
-    gap: 16,
+    borderRadius: 26,
+    padding: 22,
+    gap: 18,
     backgroundColor: palette.card,
     borderWidth: 1,
     borderColor: palette.inkBorder,
@@ -560,9 +595,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
         disabled={disabled}
         onPress={onPress}
         style={{
-          minHeight: 52,
-          paddingVertical: 10,
-          paddingHorizontal: 12,
+          minHeight: 54,
+          paddingVertical: 12,
+          paddingHorizontal: 16,
           borderRadius: 16,
           backgroundColor: muted ? palette.muted : palette.accent,
           justifyContent: "center",
@@ -573,7 +608,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
         {busy ? (
           <ActivityIndicator color={color} />
         ) : (
-          <Text style={{ color, fontSize: 15, fontFamily: typography.strong, textAlign: "center" }}>
+          <Text style={{ color, fontSize: 16, fontFamily: typography.strong, textAlign: "center" }}>
             {label}
           </Text>
         )}
@@ -610,11 +645,11 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                 onSelect(value);
               }}
               style={{
-                minHeight: 44,
+                minHeight: 50,
                 flex: 1,
-                paddingHorizontal: 6,
-                paddingVertical: 6,
-                borderRadius: 24,
+                paddingHorizontal: 8,
+                paddingVertical: 8,
+                borderRadius: 20,
                 justifyContent: "center",
                 alignItems: "center",
                 backgroundColor: selected === value ? palette.card : "transparent",
@@ -624,6 +659,8 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                 style={{
                   color: palette.foreground,
                   fontFamily: typography.emphasis,
+                  fontSize: 14,
+                  lineHeight: 18,
                   textAlign: "center",
                 }}
               >
@@ -637,8 +674,10 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   }
 
   const videoSlot = (slot: number) => (
-    <View key={slot} style={{ gap: 10, paddingVertical: 7 }}>
-      {clips[slot] && <SnippetPreview key={clips[slot]} uri={clips[slot]} />}
+    <View key={slot} style={{ gap: 12, paddingVertical: 8 }}>
+      {clips[slot] && (
+        <SnippetPreview key={`${clips[slot]}:${clipRevisions[slot] ?? 0}`} uri={clips[slot]} />
+      )}
       {action(clips[slot] ? "Nahrať znova" : "Nahrať kamerou", () => setRecorderSlot(slot), {
         disabled: saving,
       })}
@@ -653,24 +692,26 @@ export function OnboardingScreen({ userId }: { userId: string }) {
 
   return (
     <KeyboardAvoidingView
-      behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined}
+      behavior={process.env.EXPO_OS === "ios" ? "padding" : "height"}
       style={{ flex: 1, backgroundColor: palette.background }}
     >
       <ScrollView
         ref={scroll}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
-          paddingTop: insets.top + 18,
-          paddingLeft: Math.max(insets.left, 16),
-          paddingRight: Math.max(insets.right, 16),
-          paddingBottom: Math.max(insets.bottom, 24),
+          flexGrow: 1,
+          justifyContent: "center",
+          paddingTop: insets.top + 20,
+          paddingLeft: Math.max(insets.left, 20),
+          paddingRight: Math.max(insets.right, 20),
+          paddingBottom: Math.max(insets.bottom, 28),
           alignItems: "center",
         }}
       >
         <Animated.View
           key={completed ? "processing" : `${stage}:${profileStep}:${mirrorIdx}`}
           entering={STAGE_ENTRANCE}
-          style={{ gap: 16, width: "100%", maxWidth: 448 }}
+          style={{ gap: 18, width: "100%", maxWidth: 480 }}
         >
           {errorMsg !== "" && (
             <Text
@@ -777,16 +818,35 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                       </View>
                     )}
                     {profileStep === 3 && (
-                      <Text
+                      <View
                         style={{
-                          ...fieldLabel,
-                          padding: 16,
-                          borderRadius: 16,
+                          paddingVertical: 18,
+                          paddingHorizontal: 18,
+                          borderRadius: 18,
                           backgroundColor: palette.muted,
+                          gap: 4,
                         }}
                       >
-                        Tvoj vek: {age ?? "?"}
-                      </Text>
+                        <Text
+                          style={{
+                            color: palette.mutedForeground,
+                            fontSize: 13,
+                            fontFamily: typography.emphasis,
+                          }}
+                        >
+                          Vypočítaný vek
+                        </Text>
+                        <Text
+                          style={{
+                            color: palette.foreground,
+                            fontSize: 28,
+                            fontFamily: typography.title,
+                            fontVariant: ["tabular-nums"],
+                          }}
+                        >
+                          {age !== null ? `${age} rokov` : "?"}
+                        </Text>
+                      </View>
                     )}
                     {profileStep === 4 && (
                       <>
@@ -1169,7 +1229,22 @@ export function OnboardingScreen({ userId }: { userId: string }) {
               {stage === "priorities" && (
                 <PriorityBankroll
                   userId={userId}
-                  onConfirm={(values) => update({ priorities: values, stage: "reflection" })}
+                  onConfirm={(values) => update({ priorities: values, stage: "pressure" })}
+                />
+              )}
+
+              {stage === "pressure" && (
+                <PressureTest
+                  excludeScenarioIds={profile?.completedPressureScenarios}
+                  onDone={({ attachmentStyle, responseTime, hesitated, scenarioId }) =>
+                    update({
+                      attachmentStyle,
+                      avgResponseTime: responseTime,
+                      hesitated,
+                      pressureScenarioId: scenarioId,
+                      stage: "reflection",
+                    })
+                  }
                 />
               )}
 
@@ -1187,7 +1262,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                     maxLength={REFLECTION_MAX_LENGTH}
                     multiline
                     editable={!saving}
-                    style={{ ...inputStyle, minHeight: 116, textAlignVertical: "top" }}
+                    style={{ ...inputStyle, minHeight: 128, textAlignVertical: "top" }}
                   />
                   {action(
                     saving ? "Ukladám…" : "Zdieľať a pokračovať",
@@ -1277,44 +1352,86 @@ export function OnboardingScreen({ userId }: { userId: string }) {
 const STAGE_ENTRANCE = FadeInUp.duration(270).reduceMotion(ReduceMotion.System);
 
 function SnippetPreview({ uri }: { uri: string }) {
+  const { palette } = useAppTheme();
+  const reduceMotion = useReducedMotion();
   const player = useVideoPlayer(uri, (clip) => {
+    clip.loop = true;
     clip.muted = true;
     clip.timeUpdateEventInterval = 0.2;
+    if (!reduceMotion) clip.play();
   });
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(!reduceMotion);
+  const status = useEvent(player, "statusChange");
+
   useEffect(() => {
     const listener = player.addListener("timeUpdate", ({ currentTime }) => {
       if (currentTime < 3) return;
-      player.pause();
       player.currentTime = 0;
-      setPlaying(false);
     });
     const ended = player.addListener("playToEnd", () => {
       player.currentTime = 0;
-      setPlaying(false);
+      if (playing) player.play();
     });
     return () => {
       listener.remove();
       ended.remove();
     };
-  }, [player]);
+  }, [player, playing]);
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={playing ? "Pozastaviť ukážku videa" : "Prehrať ukážku videa"}
-      onPress={() => {
-        if (playing) player.pause();
-        else player.play();
-        setPlaying(!playing);
-      }}
-      style={{ alignSelf: "flex-start", borderRadius: 12, overflow: "hidden" }}
-    >
-      <VideoView
-        player={player}
-        nativeControls={false}
-        pointerEvents="none"
-        style={{ width: 75, height: 75 }}
-      />
-    </Pressable>
+    <View style={{ gap: 6, alignItems: "center" }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={playing ? "Pozastaviť ukážku videa" : "Prehrať ukážku videa"}
+        onPress={() => {
+          if (playing) player.pause();
+          else player.play();
+          setPlaying(!playing);
+        }}
+        style={{
+          width: "100%",
+          maxWidth: 260,
+          aspectRatio: 4 / 5,
+          borderRadius: 18,
+          borderCurve: "continuous",
+          overflow: "hidden",
+          backgroundColor: "#151214",
+        }}
+      >
+        <VideoView
+          player={player}
+          nativeControls={false}
+          contentFit="cover"
+          surfaceType="textureView"
+          pointerEvents="none"
+          style={{ width: "100%", height: "100%" }}
+        />
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            right: 10,
+            bottom: 10,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 5,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 999,
+            backgroundColor: "rgba(21, 18, 20, 0.72)",
+          }}
+        >
+          {playing ? <Pause size={13} color="#ffffff" /> : <Play size={13} color="#ffffff" />}
+          <Text style={{ color: "#ffffff", fontSize: 12, fontFamily: typography.strong }}>
+            {playing ? "Prehráva sa" : "Prehrať"}
+          </Text>
+        </View>
+      </Pressable>
+      {status?.status === "error" && (
+        <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 13 }}>
+          Video sa nepodarilo načítať.
+        </Text>
+      )}
+    </View>
   );
 }

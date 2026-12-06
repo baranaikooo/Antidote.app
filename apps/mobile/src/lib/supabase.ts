@@ -442,6 +442,10 @@ export async function saveUserProfile(
     extraversion: profileData.extraversion,
     attachment_style: profileData.attachmentStyle,
     avg_response_time: profileData.avgResponseTime,
+    ...(profileData.hesitated !== undefined ? { hesitated: profileData.hesitated } : {}),
+    ...(profileData.completedPressureScenarios?.length
+      ? { completed_pressure_scenarios: profileData.completedPressureScenarios }
+      : {}),
     top_priority: profileData.topPriority,
     priority_distribution: readPriorityDistribution(profileData.priorityDistribution),
     situation_scores: readSituationScores(profileData.situationScores),
