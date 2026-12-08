@@ -334,6 +334,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
   const locate = useMutation({
     mutationFn: refreshLocation,
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["discover", userId] });
       haptic("success");
       setNotice("Poloha bola aktualizovaná.");
     },

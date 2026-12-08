@@ -55,6 +55,7 @@ export function StartupPermissions({ children }: { children: React.ReactNode }) 
   const [detected, setDetected] = useState<AccountLocation | null>(null);
   const [busy, setBusy] = useState(false);
   const requesting = useRef(false);
+  const pendingBackfill = useRef(false);
 
   useEffect(() => {
     profileRef.current = profile;
@@ -84,9 +85,9 @@ export function StartupPermissions({ children }: { children: React.ReactNode }) 
   const syncLocation = useCallback(
     async (id: string) => {
       const next = await currentLocation();
-      if (accountRef.current !== id) return;
+      if (accountRef.current !== id) return false;
       setDetected({ ...next, userId: id });
-      await updateLocation(id, next.coords, next.city);
+      return await updateLocation(id, next.coords, next.city);
     },
     [updateLocation],
   );
@@ -129,9 +130,13 @@ export function StartupPermissions({ children }: { children: React.ReactNode }) 
             setLocationOpenFor(undefined);
             if (!synced) {
               synced = true;
-              void syncLocation(userId).catch(() => {
-                synced = false;
-              });
+              void syncLocation(userId)
+                .then((saved) => {
+                  if (active && !saved) synced = false;
+                })
+                .catch(() => {
+                  if (active) synced = false;
+                });
             }
             return;
           }
@@ -153,6 +158,35 @@ export function StartupPermissions({ children }: { children: React.ReactNode }) 
       listener.remove();
     };
   }, [ready, syncLocation, userId]);
+
+  useEffect(() => {
+    if (!ready || !userId || process.env.EXPO_OS === "web") return;
+    if (profile?.id !== userId || profile.coords || pendingBackfill.current) return;
+    if (detected?.userId === userId) {
+      pendingBackfill.current = true;
+      void updateLocation(userId, detected.coords, detected.city)
+        .catch(() => {})
+        .finally(() => {
+          pendingBackfill.current = false;
+        });
+    } else if (locationGranted) {
+      pendingBackfill.current = true;
+      void syncLocation(userId)
+        .catch(() => {})
+        .finally(() => {
+          pendingBackfill.current = false;
+        });
+    }
+  }, [
+    detected,
+    locationGranted,
+    profile?.coords,
+    profile?.id,
+    ready,
+    syncLocation,
+    updateLocation,
+    userId,
+  ]);
 
   const density = profile?.geo_density ?? "BALANCED_2KM";
   const profileId = profile?.id;
