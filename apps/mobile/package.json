@@ -14,6 +14,7 @@
   "dependencies": {
     "@antidote/shared": "*",
     "@expo/ui": "~58.1.0",
+    "@react-native-google-signin/google-signin": "^17.0.0",
     "@sentry/react-native": "~8.28.1",
     "@shopify/flash-list": "~2.3.2",
     "@shopify/react-native-skia": "2.14.0",
