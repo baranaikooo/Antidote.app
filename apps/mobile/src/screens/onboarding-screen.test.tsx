@@ -18,16 +18,26 @@ vi.mock("expo", () => ({
   useEvent: () => undefined,
 }));
 vi.mock("expo-router", () => ({
+  useFocusEffect: vi.fn(),
   useRouter: () => ({ replace: vi.fn() }),
 }));
-vi.mock("lucide-react-native", () => ({
-  Check: () => null,
-  ChevronDown: () => null,
-  Mic: () => null,
-  Music: () => null,
-  Pause: () => null,
-  Play: () => null,
-}));
+vi.mock("lucide-react-native", () => {
+  const Icon = () => null;
+  return {
+    Camera: Icon,
+    Check: Icon,
+    ChevronLeft: Icon,
+    ChevronRight: Icon,
+    Film: Icon,
+    Mic: Icon,
+    Music: Icon,
+    Star: Icon,
+    Trash2: Icon,
+    Upload: Icon,
+    Volume2: Icon,
+    VolumeX: Icon,
+  };
+});
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
   BackHandler: { addEventListener: () => ({ remove: vi.fn() }) },
@@ -56,6 +66,7 @@ vi.mock("react-native", () => ({
     mocks.scrollContentStyle = contentContainerStyle ?? {};
     return <div>{children}</div>;
   },
+  StyleSheet: { absoluteFill: {} },
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   TextInput: ({
     value,
@@ -122,11 +133,28 @@ vi.mock("expo-video", async () => {
     },
   };
 });
+vi.mock("react-native-gesture-handler", () => ({
+  GestureDetector: ({ children }: { children: ReactNode }) => <>{children}</>,
+  usePanGesture: () => ({}),
+}));
 vi.mock("react-native-reanimated", () => ({
   default: { View: ({ children }: { children: ReactNode }) => <div>{children}</div> },
   FadeInUp: { duration: () => ({ reduceMotion: () => undefined }) },
   ReduceMotion: { System: "system" },
+  useAnimatedStyle: () => ({}),
   useReducedMotion: () => false,
+  useSharedValue: (v: number) => ({ get: () => v, set: vi.fn() }),
+  withSpring: (v: number) => v,
+}));
+vi.mock("react-native-svg", () => ({
+  default: () => null,
+  Defs: () => null,
+  LinearGradient: () => null,
+  Rect: () => null,
+  Stop: () => null,
+}));
+vi.mock("react-native-worklets", () => ({
+  scheduleOnRN: vi.fn(),
 }));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -303,7 +331,7 @@ describe("OnboardingScreen", () => {
     expect(mocks.scrollContentStyle.flexGrow).toBe(1);
     expect(mocks.scrollContentStyle.justifyContent).toBe("center");
 
-    fireEvent.click(screen.getByLabelText("Nahrať kamerou"));
+    fireEvent.click(screen.getByLabelText("Nahrať video 1 kamerou"));
     expect(screen.getByTestId("recorder-open")).toBeTruthy();
 
     act(() => {
@@ -320,6 +348,10 @@ describe("OnboardingScreen", () => {
       mocks.triggerCapture?.(0, "file:///tmp/rec2.mp4");
     });
     expect(mocks.videoMounts).toBe(2);
+
+    // Swiping/stepping to the second video moment slot shows slot 2 empty state.
+    fireEvent.click(screen.getAllByLabelText("Nasledujúci moment")[0]!);
+    expect(screen.getByText("Slot 2 z 4")).toBeTruthy();
   });
 
   it("runs PressureTest after PriorityBankroll and saves attachment results on completion", async () => {

@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { Camera, Image as ImageIcon, Mic, Reply, Send, X } from "lucide-react-native";
+import { Image as ImageIcon, Mic, Reply, Send, X } from "lucide-react-native";
 import React, { memo, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -10,8 +10,11 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import Animated, {
+  Easing,
   FadeIn,
+  FadeInDown,
   FadeOut,
+  FadeOutDown,
   LinearTransition,
   ReduceMotion,
   ZoomIn,
@@ -48,11 +51,53 @@ export type SendAttempt = {
   replyId?: string;
 };
 
-const pillLayout = LinearTransition.duration(170).reduceMotion(ReduceMotion.System);
-const iconEnter = FadeIn.duration(130).reduceMotion(ReduceMotion.System);
-const iconExit = FadeOut.duration(100).reduceMotion(ReduceMotion.System);
-const sendEnter = ZoomIn.duration(140).reduceMotion(ReduceMotion.System);
-const sendExit = ZoomOut.duration(100).reduceMotion(ReduceMotion.System);
+const pillEaseOut = Easing.bezier(0.22, 1, 0.36, 1);
+const pillEaseIn = Easing.bezier(0.4, 0, 1, 1);
+const pillLayout = LinearTransition.springify()
+  .damping(24)
+  .stiffness(320)
+  .mass(0.7)
+  .reduceMotion(ReduceMotion.System);
+const iconEnter = FadeIn.duration(160).easing(pillEaseOut).reduceMotion(ReduceMotion.System);
+const iconExit = FadeOut.duration(110).easing(pillEaseIn).reduceMotion(ReduceMotion.System);
+const sendEnter = ZoomIn.springify()
+  .damping(20)
+  .stiffness(360)
+  .mass(0.65)
+  .reduceMotion(ReduceMotion.System);
+const sendExit = ZoomOut.duration(110).reduceMotion(ReduceMotion.System);
+const drawerEnter = FadeInDown.duration(180).easing(pillEaseOut).reduceMotion(ReduceMotion.System);
+const drawerExit = FadeOutDown.duration(130).easing(pillEaseIn).reduceMotion(ReduceMotion.System);
+
+function GifIcon({ color }: { color: string }) {
+  return (
+    <View
+      style={{
+        height: 21,
+        minWidth: 28,
+        paddingHorizontal: 4,
+        borderRadius: 6,
+        borderCurve: "continuous",
+        borderWidth: 1.75,
+        borderColor: color,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Text
+        style={{
+          color,
+          fontSize: 9.5,
+          fontWeight: "800",
+          letterSpacing: 0.4,
+          lineHeight: 11,
+        }}
+      >
+        GIF
+      </Text>
+    </View>
+  );
+}
 
 export const ThreadComposer = memo(function ThreadComposer({
   ref,
@@ -177,7 +222,8 @@ export const ThreadComposer = memo(function ThreadComposer({
   };
 
   return (
-    <View
+    <Animated.View
+      layout={pillLayout}
       onLayout={handleLayout}
       style={{
         backgroundColor: palette.glassBgStrong,
@@ -190,7 +236,10 @@ export const ThreadComposer = memo(function ThreadComposer({
       }}
     >
       {replyTo && (
-        <View
+        <Animated.View
+          entering={drawerEnter}
+          exiting={drawerExit}
+          layout={pillLayout}
           style={{
             flexDirection: "row",
             alignItems: "center",
@@ -221,7 +270,7 @@ export const ThreadComposer = memo(function ThreadComposer({
           >
             <X size={14} color={palette.mutedForeground} />
           </MotionPressable>
-        </View>
+        </Animated.View>
       )}
       {failedSend && (
         <View style={{ gap: 6 }}>
@@ -247,39 +296,41 @@ export const ThreadComposer = memo(function ThreadComposer({
       )}
 
       {showVoiceRecorder ? (
-        <VoiceRecorderBox
-          maxSeconds={60}
-          initialUri={savedMsgDraft ? savedMsgDraft.uri : undefined}
-          initialDuration={savedMsgDraft ? savedMsgDraft.duration : undefined}
-          sending={sending}
-          autoStart={!savedMsgDraft}
-          previewLabel="Hlasovka"
-          submitLabel={voiceFailed ? "Skúsiť znova" : "Odoslať"}
-          onRecordingChange={(recording) => onBroadcastActivity(recording ? "recording" : null)}
-          onCancel={() => {
-            onVoiceCancel();
-            setShowVoiceRecorder(false);
-          }}
-          onDraftChange={(d) => {
-            const id = d ? createUuid() : null;
-            if (d && id) {
-              const saved = saveLocalVoiceDraft({
-                userId,
-                matchId,
-                kind: "message",
-                id,
-                sourceUri: d.uri,
-                duration: d.duration,
-                updatedAt: Date.now(),
-              });
-              onDraftChange(saved, id);
-            } else {
-              deleteLocalVoiceDraft(userId, matchId, "message");
-              onDraftChange(null, null);
-            }
-          }}
-          onSubmit={onSendVoice}
-        />
+        <Animated.View entering={iconEnter} exiting={iconExit} layout={pillLayout}>
+          <VoiceRecorderBox
+            maxSeconds={60}
+            initialUri={savedMsgDraft ? savedMsgDraft.uri : undefined}
+            initialDuration={savedMsgDraft ? savedMsgDraft.duration : undefined}
+            sending={sending}
+            autoStart={!savedMsgDraft}
+            previewLabel="Hlasovka"
+            submitLabel={voiceFailed ? "Skúsiť znova" : "Odoslať"}
+            onRecordingChange={(recording) => onBroadcastActivity(recording ? "recording" : null)}
+            onCancel={() => {
+              onVoiceCancel();
+              setShowVoiceRecorder(false);
+            }}
+            onDraftChange={(d) => {
+              const id = d ? createUuid() : null;
+              if (d && id) {
+                const saved = saveLocalVoiceDraft({
+                  userId,
+                  matchId,
+                  kind: "message",
+                  id,
+                  sourceUri: d.uri,
+                  duration: d.duration,
+                  updatedAt: Date.now(),
+                });
+                onDraftChange(saved, id);
+              } else {
+                deleteLocalVoiceDraft(userId, matchId, "message");
+                onDraftChange(null, null);
+              }
+            }}
+            onSubmit={onSendVoice}
+          />
+        </Animated.View>
       ) : (
         <Animated.View
           layout={pillLayout}
@@ -289,6 +340,8 @@ export const ThreadComposer = memo(function ThreadComposer({
             backgroundColor: palette.muted,
             borderRadius: 24,
             borderCurve: "continuous",
+            borderWidth: 1,
+            borderColor: typingMode ? palette.inkBorder : "transparent",
             paddingHorizontal: 6,
             paddingVertical: 4,
             gap: 4,
@@ -311,7 +364,7 @@ export const ThreadComposer = memo(function ThreadComposer({
                   justifyContent: "center",
                 }}
               >
-                <Camera size={18} color={palette.foreground} />
+                <ImageIcon size={18} color={palette.foreground} />
               </MotionPressable>
             </Animated.View>
           )}
@@ -389,10 +442,7 @@ export const ThreadComposer = memo(function ThreadComposer({
                   justifyContent: "center",
                 }}
               >
-                <ImageIcon
-                  size={18}
-                  color={showGifs ? palette.accentForeground : palette.foreground}
-                />
+                <GifIcon color={showGifs ? palette.accentForeground : palette.foreground} />
               </MotionPressable>
             </Animated.View>
           )}
@@ -427,7 +477,12 @@ export const ThreadComposer = memo(function ThreadComposer({
       )}
 
       {showGifs && (
-        <View style={{ gap: 8, paddingTop: 4 }}>
+        <Animated.View
+          entering={drawerEnter}
+          exiting={drawerExit}
+          layout={pillLayout}
+          style={{ gap: 8, paddingTop: 4 }}
+        >
           <TextInput
             accessibilityLabel="Hľadať GIFy"
             value={gifQuery}
@@ -480,8 +535,8 @@ export const ThreadComposer = memo(function ThreadComposer({
               </MotionPressable>
             ))}
           </ScrollView>
-        </View>
+        </Animated.View>
       )}
-    </View>
+    </Animated.View>
   );
 });

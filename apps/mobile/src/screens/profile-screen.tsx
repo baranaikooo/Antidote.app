@@ -31,7 +31,13 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Animated, { FadeInDown, ReduceMotion, useReducedMotion } from "react-native-reanimated";
+import Animated, {
+  FadeInDown,
+  FadeOutUp,
+  LinearTransition,
+  ReduceMotion,
+  useReducedMotion,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import {
@@ -759,6 +765,16 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               reduceMotion
                 ? undefined
                 : FadeInDown.duration(180).reduceMotion(ReduceMotion.System)
+            }
+            exiting={
+              reduceMotion
+                ? undefined
+                : FadeOutUp.duration(140).reduceMotion(ReduceMotion.System)
+            }
+            layout={
+              reduceMotion
+                ? undefined
+                : LinearTransition.springify().damping(26).stiffness(300).reduceMotion(ReduceMotion.System)
             }
           >
             {renderMomentsPanel(() => {

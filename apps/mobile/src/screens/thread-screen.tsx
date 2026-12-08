@@ -7,6 +7,7 @@ import {
   ArrowDown,
   ArrowLeft,
   Eye,
+  Mic,
   MoreVertical,
   Reply,
   ShieldCheck,
@@ -29,17 +30,30 @@ import {
   KeyboardStickyView,
   type KeyboardChatScrollViewRef,
 } from "react-native-keyboard-controller";
-import { useSharedValue } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  FadeOutDown,
+  LinearTransition,
+  ReduceMotion,
+  ZoomIn,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  MESSAGE_REACTION_EMOJIS,
-  REPORT_REASONS,
-  type ChatGif,
-  type ChatMessage,
-} from "@antidote/shared";
+import { REPORT_REASONS, type ChatGif, type ChatMessage } from "@antidote/shared";
 import { introductionFor } from "@antidote/shared/match-intro";
 import { ImageLightbox } from "@/components/image-lightbox";
 import { MotionPressable } from "@/components/motion-pressable";
+import { PartnerProfileModal } from "@/components/partner-profile-modal";
 import { SheetModal } from "@/components/sheet-modal";
 import { StoryMomentsCard } from "@/components/story-moments-card";
 import {
@@ -47,6 +61,10 @@ import {
   type SendAttempt,
   type ThreadComposerHandle,
 } from "@/components/thread-composer";
+import {
+  ThreadMessageOverlay,
+  type MessageAnchorRect,
+} from "@/components/thread-message-overlay";
 import { VideoAvatar } from "@/components/video-avatar";
 import { ThreadAction, ThreadSharedQuestion } from "@/components/thread-shared-question";
 import { ThreadVoicePlayer } from "@/components/thread-voice-player";
@@ -80,10 +98,115 @@ import { createUuid } from "@/lib/uuid";
 const visibleContent = { startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.1 };
 type OptionPanel = "menu" | "confirm" | "report";
 
+const chatEaseOut = Easing.bezier(0.22, 1, 0.36, 1);
+const reactionEnter = ZoomIn.springify()
+  .damping(20)
+  .stiffness(340)
+  .mass(0.65)
+  .reduceMotion(ReduceMotion.System);
+const reactionLayout = LinearTransition.springify()
+  .damping(24)
+  .stiffness(300)
+  .reduceMotion(ReduceMotion.System);
+const activityEnter = FadeInDown.duration(180).easing(chatEaseOut).reduceMotion(ReduceMotion.System);
+const activityExit = FadeOutDown.duration(130).reduceMotion(ReduceMotion.System);
+const headerStatusEnter = FadeIn.duration(150).reduceMotion(ReduceMotion.System);
+const headerStatusExit = FadeOut.duration(110).reduceMotion(ReduceMotion.System);
+
+function TypingDot({ index }: { index: number }) {
+  const { palette } = useAppTheme();
+  const reduceMotion = useReducedMotion();
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      pulse.set(0.5);
+      return;
+    }
+    pulse.set(
+      withDelay(
+        index * 150,
+        withRepeat(
+          withSequence(
+            withTiming(1, { duration: 300, easing: chatEaseOut, reduceMotion: ReduceMotion.System }),
+            withTiming(0, { duration: 340, easing: chatEaseOut, reduceMotion: ReduceMotion.System }),
+            withDelay(240, withTiming(0, { duration: 10 })),
+          ),
+          -1,
+          false,
+        ),
+      ),
+    );
+  }, [index, pulse, reduceMotion]);
+
+  const dotStyle = useAnimatedStyle(() => {
+    const p = pulse.get();
+    return {
+      opacity: 0.42 + p * 0.58,
+      transform: [{ translateY: -3.5 * p }, { scale: 0.9 + p * 0.15 }],
+    };
+  });
+
+  return (
+    <Animated.View
+      style={[
+        {
+          width: 7,
+          height: 7,
+          borderRadius: 3.5,
+          backgroundColor: palette.mutedForeground,
+        },
+        dotStyle,
+      ]}
+    />
+  );
+}
+
+function PartnerTypingBubble({ kind }: { kind: "typing" | "recording" }) {
+  const { palette } = useAppTheme();
+  return (
+    <Animated.View
+      entering={activityEnter}
+      exiting={activityExit}
+      style={{
+        alignSelf: "flex-start",
+        backgroundColor: palette.surface,
+        borderWidth: 1.5,
+        borderColor: palette.inkBorder,
+        borderRadius: 20,
+        borderBottomLeftRadius: 4,
+        borderCurve: "continuous",
+        paddingHorizontal: 14,
+        paddingVertical: kind === "recording" ? 9 : 12,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: kind === "recording" ? 7 : 5,
+      }}
+    >
+      {kind === "recording" ? (
+        <>
+          <Mic size={14} color={palette.accentInk} />
+          <Text style={{ color: palette.accentInk, fontSize: 13, fontWeight: "600" }}>
+            Nahráva hlasovku…
+          </Text>
+        </>
+      ) : (
+        <>
+          <TypingDot index={0} />
+          <TypingDot index={1} />
+          <TypingDot index={2} />
+        </>
+      )}
+    </Animated.View>
+  );
+}
+
 const ThreadMessageRow = memo(function ThreadMessageRow({
   item,
   target,
   isAudioActive,
+  shouldAnimateEntry,
+  onAnimatedEntry,
   onLongPress,
   onPreviewImage,
   onPlayVoice,
@@ -92,12 +215,16 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
   item: ChatMessage;
   target: string;
   isAudioActive: boolean;
-  onLongPress: (message: ChatMessage) => void;
+  shouldAnimateEntry: boolean;
+  onAnimatedEntry: (id: string) => void;
+  onLongPress: (message: ChatMessage, rect: MessageAnchorRect | null) => void;
   onPreviewImage: (url: string) => void;
   onPlayVoice: (id: string) => void;
   onToggleReaction: (message: ChatMessage, emoji: string) => void;
 }) {
   const { palette } = useAppTheme();
+  const reduceMotion = useReducedMotion();
+  const bubbleRef = useRef<React.ComponentRef<typeof View>>(null);
   const mine = item.from === "me";
   const audio = item.media?.kind === "audio";
   const visualOnly =
@@ -106,31 +233,101 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
     !item.replyContext;
   const accentBubble = mine && !audio && !visualOnly;
 
+  const entryProgress = useSharedValue(shouldAnimateEntry && !reduceMotion ? 0 : 1);
+  const pressScale = useSharedValue(1);
+
+  useEffect(() => {
+    if (!shouldAnimateEntry) return;
+    onAnimatedEntry(item.id);
+    if (reduceMotion) {
+      entryProgress.set(1);
+      return;
+    }
+    entryProgress.set(
+      withSpring(1, {
+        damping: 24,
+        stiffness: 310,
+        mass: 0.72,
+        reduceMotion: ReduceMotion.System,
+      }),
+    );
+  }, [entryProgress, item.id, onAnimatedEntry, reduceMotion, shouldAnimateEntry]);
+
+  const rowAnimatedStyle = useAnimatedStyle(() => {
+    const p = entryProgress.get();
+    return {
+      opacity: p,
+      transform: [
+        { translateY: (1 - p) * 14 },
+        { scale: (0.94 + p * 0.06) * pressScale.get() },
+      ],
+    };
+  });
+
+  const triggerLongPress = () => {
+    const node = bubbleRef.current;
+    if (node && typeof node.measureInWindow === "function") {
+      node.measureInWindow((x, y, width, height) => {
+        onLongPress(item, width > 0 && height > 0 ? { x, y, width, height } : null);
+      });
+      return;
+    }
+    onLongPress(item, null);
+  };
+
   return (
-    <View style={{ alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "88%", marginBottom: 10 }}>
-      <Pressable
-        onLongPress={() => onLongPress(item)}
-        delayLongPress={250}
-        style={{
-          width: audio ? "100%" : undefined,
-          backgroundColor: visualOnly
-            ? "transparent"
-            : accentBubble
-              ? palette.accent
-              : mine
-                ? palette.secondary
-                : palette.surface,
-          borderWidth: visualOnly ? 0 : 1.5,
-          borderColor: visualOnly ? "transparent" : palette.inkBorder,
-          borderRadius: 20,
-          borderBottomRightRadius: visualOnly ? 20 : mine ? 4 : 20,
-          borderBottomLeftRadius: visualOnly ? 20 : mine ? 20 : 4,
-          borderCurve: "continuous",
-          paddingHorizontal: visualOnly ? 0 : 14,
-          paddingVertical: visualOnly ? 0 : 10,
-          gap: 6,
-        }}
-      >
+    <Animated.View
+      style={[
+        { alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "88%", marginBottom: 10 },
+        rowAnimatedStyle,
+      ]}
+    >
+      <View ref={bubbleRef} collapsable={false}>
+        <Pressable
+          onPressIn={() => {
+            if (!reduceMotion) {
+              pressScale.set(
+                withTiming(0.98, {
+                  duration: 110,
+                  easing: chatEaseOut,
+                  reduceMotion: ReduceMotion.System,
+                }),
+              );
+            }
+          }}
+          onPressOut={() => {
+            if (!reduceMotion) {
+              pressScale.set(
+                withTiming(1, {
+                  duration: 150,
+                  easing: chatEaseOut,
+                  reduceMotion: ReduceMotion.System,
+                }),
+              );
+            }
+          }}
+          onLongPress={triggerLongPress}
+          delayLongPress={240}
+          style={{
+            width: audio ? "100%" : undefined,
+            backgroundColor: visualOnly
+              ? "transparent"
+              : accentBubble
+                ? palette.accent
+                : mine
+                  ? palette.secondary
+                  : palette.surface,
+            borderWidth: visualOnly ? 0 : 1.5,
+            borderColor: visualOnly ? "transparent" : palette.inkBorder,
+            borderRadius: 20,
+            borderBottomRightRadius: visualOnly ? 20 : mine ? 4 : 20,
+            borderBottomLeftRadius: visualOnly ? 20 : mine ? 20 : 4,
+            borderCurve: "continuous",
+            paddingHorizontal: visualOnly ? 0 : 14,
+            paddingVertical: visualOnly ? 0 : 10,
+            gap: 6,
+          }}
+        >
         {item.replyContext && (
           <Text
             selectable
@@ -162,7 +359,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
             accessibilityLabel="Zväčšiť fotku"
             style={{ alignSelf: "center" }}
             onPress={() => onPreviewImage(item.media!.url)}
-            onLongPress={() => onLongPress(item)}
+            onLongPress={triggerLongPress}
           >
             <Image
               accessibilityLabel={item.media.label ?? "Fotka"}
@@ -202,8 +399,10 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
           </Text>
         ) : null}
       </Pressable>
+      </View>
       {!!item.reactions?.length && (
-        <View
+        <Animated.View
+          layout={reactionLayout}
           style={{
             flexDirection: "row",
             flexWrap: "wrap",
@@ -213,33 +412,34 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
           }}
         >
           {item.reactions.map((reaction) => (
-            <Pressable
-              key={reaction.emoji}
-              accessibilityRole="button"
-              onPress={() => onToggleReaction(item, reaction.emoji)}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 4,
-                paddingHorizontal: 8,
-                paddingVertical: 3,
-                borderRadius: 999,
-                backgroundColor: reaction.mine ? palette.resonanceGlow : palette.surface,
-                borderWidth: 1,
-                borderColor: reaction.mine ? palette.accent : palette.border,
-              }}
-            >
-              <Text style={{ fontSize: 13 }}>{reaction.emoji}</Text>
-              {reaction.count > 1 && (
-                <Text style={{ color: palette.foreground, fontSize: 11, fontWeight: "700" }}>
-                  {reaction.count}
-                </Text>
-              )}
-            </Pressable>
+            <Animated.View key={reaction.emoji} entering={reactionEnter} layout={reactionLayout}>
+              <MotionPressable
+                accessibilityRole="button"
+                onPress={() => onToggleReaction(item, reaction.emoji)}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 4,
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  borderRadius: 999,
+                  backgroundColor: reaction.mine ? palette.resonanceGlow : palette.surface,
+                  borderWidth: 1,
+                  borderColor: reaction.mine ? palette.accent : palette.border,
+                }}
+              >
+                <Text style={{ fontSize: 13 }}>{reaction.emoji}</Text>
+                {reaction.count > 1 && (
+                  <Text style={{ color: palette.foreground, fontSize: 11, fontWeight: "700" }}>
+                    {reaction.count}
+                  </Text>
+                )}
+              </MotionPressable>
+            </Animated.View>
           ))}
-        </View>
+        </Animated.View>
       )}
-    </View>
+    </Animated.View>
   );
 });
 
@@ -338,8 +538,14 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyToMessageId, setReplyToMessageId] = useState<string | null>(null);
-  const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  const [actionState, setActionState] = useState<{
+    message: ChatMessage;
+    rect: MessageAnchorRect | null;
+  } | null>(null);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const mountTimeRef = useRef(Date.now());
+  const animatedIdsRef = useRef(new Set<string>());
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [failedSend, setFailedSend] = useState<SendAttempt | null>(null);
@@ -625,7 +831,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const toggleReaction = useCallback(
     async (message: ChatMessage, emoji: string) => {
       const mine = Boolean(message.reactions?.find((r) => r.mine && r.emoji === emoji));
-      setActionMessage(null);
+      setActionState(null);
       try {
         await toggleMessageReaction(message.id, userId, emoji, mine);
         haptic("tap");
@@ -748,12 +954,38 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   );
 
   const handleLongPressMessage = useCallback(
-    (message: ChatMessage) => {
+    (message: ChatMessage, rect: MessageAnchorRect | null) => {
       haptic("tap");
-      setActionMessage(message);
+      setActionState({ message, rect });
     },
     [haptic],
   );
+  const handleAnimatedEntry = useCallback((messageId: string) => {
+    animatedIdsRef.current.add(messageId);
+  }, []);
+  const openPartnerProfile = useCallback(() => {
+    if (!partner) return;
+    haptic("tap");
+    setPlayingId(null);
+    setProfileModalOpen(true);
+  }, [haptic, partner]);
+  const handleReplyFromOverlay = useCallback((message: ChatMessage) => {
+    const snippet =
+      message.text.trim() ||
+      (message.media?.kind === "audio"
+        ? "Hlasová správa"
+        : message.media?.kind === "image"
+          ? "Fotka"
+          : "GIF");
+    setReplyTo(snippet);
+    setReplyToMessageId(message.id);
+    setActionState(null);
+    composerRef.current?.focusInput();
+  }, []);
+  useEffect(() => {
+    if (!partnerActivity || !atLatest) return;
+    requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+  }, [atLatest, partnerActivity]);
   const handleClearReply = useCallback(() => {
     setReplyTo(null);
     setReplyToMessageId(null);
@@ -814,11 +1046,17 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               name={partner?.name ?? "Rozhovor"}
               seed={partner?.id ?? matchId}
               size={38}
-              accessibilityLabel="Zobraziť profilové videá"
-              onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
+              accessibilityLabel="Zobraziť profil"
+              onPress={openPartnerProfile}
             />
           )}
-          <View style={{ flex: 1 }}>
+          <Pressable
+            accessibilityRole={partner ? "button" : undefined}
+            accessibilityLabel={partner ? `Zobraziť profil ${partner.name}` : undefined}
+            disabled={!partner}
+            onPress={openPartnerProfile}
+            style={{ flex: 1 }}
+          >
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
               <Text
                 accessibilityRole="header"
@@ -832,15 +1070,27 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               )}
             </View>
             {partnerActivity ? (
-              <Text numberOfLines={1} style={{ color: palette.accentInk, fontSize: 12, fontWeight: "600" }}>
+              <Animated.Text
+                key={`activity-${partnerActivity}`}
+                entering={headerStatusEnter}
+                exiting={headerStatusExit}
+                numberOfLines={1}
+                style={{ color: palette.accentInk, fontSize: 12, fontWeight: "600" }}
+              >
                 {partnerActivity === "recording" ? "Nahráva hlasovku…" : "Píše…"}
-              </Text>
+              </Animated.Text>
             ) : partner?.city && !(question?.voice_required && !chatUnlocked) ? (
-              <Text numberOfLines={1} style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Animated.Text
+                key="city"
+                entering={headerStatusEnter}
+                exiting={headerStatusExit}
+                numberOfLines={1}
+                style={{ color: palette.mutedForeground, fontSize: 12 }}
+              >
                 {partner.city}
-              </Text>
+              </Animated.Text>
             ) : null}
-          </View>
+          </Pressable>
         </View>
 
         {active && (
@@ -973,6 +1223,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                           name={partner?.name}
                           age={partner?.age}
                           prompt={partner?.shared_reflection}
+                          onPressCard={openPartnerProfile}
                         />
                       ) : (
                         <Text style={{ color: palette.mutedForeground }}>
@@ -1033,8 +1284,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               ) : null
             }
             ListFooterComponent={
-              !status.is_unlocked || (pilotFeedbackQuery.data === false && !feedbackSkipped) ? (
+              partnerActivity ||
+              !status.is_unlocked ||
+              (pilotFeedbackQuery.data === false && !feedbackSkipped) ? (
                 <View style={{ gap: 10, marginTop: messages.length > 0 ? 6 : 12 }}>
+                  {partnerActivity && <PartnerTypingBubble kind={partnerActivity} />}
                   {!status.is_unlocked && (
                     <View
                       style={{
@@ -1123,6 +1377,10 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   item={item}
                   target={target}
                   isAudioActive={isFocused && playingId === item.id}
+                  shouldAnimateEntry={
+                    item.ts >= mountTimeRef.current && !animatedIdsRef.current.has(item.id)
+                  }
+                  onAnimatedEntry={handleAnimatedEntry}
                   onLongPress={handleLongPressMessage}
                   onPreviewImage={setPreviewImageUrl}
                   onPlayVoice={setPlayingId}
@@ -1137,13 +1395,18 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
           >
             {!atLatest && messages.length > 0 && (
-              <View pointerEvents="box-none" style={{ alignItems: "center", paddingBottom: 8 }}>
+              <Animated.View
+                entering={headerStatusEnter}
+                exiting={headerStatusExit}
+                pointerEvents="box-none"
+                style={{ alignItems: "center", paddingBottom: 8 }}
+              >
                 <ThreadAction
                   label="Na koniec"
                   onPress={jumpToLatest}
                   icon={<ArrowDown size={16} color={palette.foreground} />}
                 />
-              </View>
+              </Animated.View>
             )}
             <ThreadComposer
               ref={composerRef}
@@ -1240,53 +1503,26 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           )}
         </ThreadModal>
       )}
-      {active && actionMessage && (
-        <ThreadModal title="Akcia so správou" onClose={() => setActionMessage(null)}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 6 }}>
-            {MESSAGE_REACTION_EMOJIS.map((emoji) => {
-              const selected = Boolean(
-                actionMessage.reactions?.some((r) => r.mine && r.emoji === emoji),
-              );
-              return (
-                <MotionPressable
-                  key={emoji}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Reagovať ${emoji}`}
-                  onPress={() => void toggleReaction(actionMessage, emoji)}
-                  style={{
-                    flex: 1,
-                    minHeight: 46,
-                    borderRadius: 14,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: selected ? palette.resonanceGlow : palette.muted,
-                    borderWidth: selected ? 1.5 : 0,
-                    borderColor: palette.accent,
-                  }}
-                >
-                  <Text style={{ fontSize: 22 }}>{emoji}</Text>
-                </MotionPressable>
-              );
-            })}
-          </View>
-          <ThreadAction
-            label="Odpovedať na správu"
-            icon={<Reply size={16} color={palette.foreground} />}
-            onPress={() => {
-              const snippet =
-                actionMessage.text.trim() ||
-                (actionMessage.media?.kind === "audio"
-                  ? "Hlasová správa"
-                  : actionMessage.media?.kind === "image"
-                    ? "Fotka"
-                    : "GIF");
-              setReplyTo(snippet);
-              setReplyToMessageId(actionMessage.id);
-              setActionMessage(null);
-              composerRef.current?.focusInput();
-            }}
-          />
-        </ThreadModal>
+      {active && (
+        <ThreadMessageOverlay
+          message={actionState?.message ?? null}
+          anchorRect={actionState?.rect ?? null}
+          onClose={() => setActionState(null)}
+          onToggleReaction={(message, emoji) => void toggleReaction(message, emoji)}
+          onReply={handleReplyFromOverlay}
+          onPreviewImage={setPreviewImageUrl}
+        />
+      )}
+      {active && (
+        <PartnerProfileModal
+          visible={profileModalOpen}
+          partner={partner}
+          videos={status.is_unlocked ? (videosQuery.data ?? []) : []}
+          viewerTopPriority={profile?.topPriority}
+          sharedQuestionText={question && !question.skipped ? question.question : null}
+          onClose={() => setProfileModalOpen(false)}
+          onMessagePress={() => composerRef.current?.focusInput()}
+        />
       )}
       {active && (
         <ImageLightbox uri={previewImageUrl} onClose={() => setPreviewImageUrl(null)} />

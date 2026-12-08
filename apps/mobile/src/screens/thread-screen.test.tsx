@@ -69,13 +69,17 @@ vi.mock("lucide-react-native", () => {
   return {
     ArrowDown: Icon,
     ArrowLeft: Icon,
-    Camera: Icon,
+    Compass: Icon,
     Eye: Icon,
     Image: Icon,
+    MapPin: Icon,
+    Maximize2: Icon,
+    MessageCircle: Icon,
     Mic: Icon,
     MoreVertical: Icon,
     Reply: Icon,
     Send: Icon,
+    Share2: Icon,
     ShieldCheck: Icon,
     X: Icon,
   };
@@ -83,22 +87,38 @@ vi.mock("lucide-react-native", () => {
 vi.mock("react-native", () => ({
   ActivityIndicator: () => <div data-testid="loading" />,
   AppState: { currentState: "active", addEventListener: () => ({ remove: vi.fn() }) },
+  Modal: ({ children, visible }: { children?: React.ReactNode; visible?: boolean }) =>
+    visible ? <div data-testid="modal">{children}</div> : null,
   Pressable: ({
     children,
     onPress,
+    onLongPress,
     disabled,
     accessibilityLabel,
   }: {
     children?: React.ReactNode;
     onPress?: () => void;
+    onLongPress?: () => void;
     disabled?: boolean;
     accessibilityLabel?: string;
   }) => (
-    <button aria-label={accessibilityLabel} disabled={disabled} onClick={onPress}>
+    <button
+      aria-label={accessibilityLabel}
+      disabled={disabled}
+      onClick={onPress}
+      onContextMenu={(e) => {
+        if (onLongPress) {
+          e.preventDefault();
+          onLongPress();
+        }
+      }}
+    >
       {children}
     </button>
   ),
   ScrollView: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  Share: { share: vi.fn().mockResolvedValue({ action: "sharedAction" }) },
+  StyleSheet: { absoluteFill: {} },
   Text: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
   TextInput: React.forwardRef(function MockInput(
     {
@@ -123,7 +143,13 @@ vi.mock("react-native", () => ({
       />
     );
   }),
-  View: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  View: React.forwardRef(function MockView(
+    { children }: { children?: React.ReactNode },
+    _ref,
+  ) {
+    return <div>{children}</div>;
+  }),
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
 }));
 vi.mock("react-native-keyboard-controller", () => ({
   KeyboardAvoidingView: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
@@ -137,26 +163,56 @@ vi.mock("react-native-keyboard-controller", () => ({
   KeyboardStickyView: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("react-native-reanimated", () => {
-  const animBuilder = () => ({ duration: () => ({ reduceMotion: () => ({}) }) });
+  const makeBuilder = () => {
+    const builder: Record<string, unknown> = {};
+    const chain = () => builder;
+    builder.duration = chain;
+    builder.easing = chain;
+    builder.springify = chain;
+    builder.damping = chain;
+    builder.stiffness = chain;
+    builder.mass = chain;
+    builder.reduceMotion = () => ({});
+    return builder;
+  };
   return {
     default: {
+      Text: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
       View: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
     },
-    FadeIn: animBuilder(),
-    FadeOut: animBuilder(),
-    LinearTransition: animBuilder(),
+    Easing: { bezier: () => () => 0 },
+    FadeIn: makeBuilder(),
+    FadeInDown: makeBuilder(),
+    FadeOut: makeBuilder(),
+    FadeOutDown: makeBuilder(),
+    LinearTransition: makeBuilder(),
     ReduceMotion: { System: "system" },
-    ZoomIn: animBuilder(),
-    ZoomOut: animBuilder(),
-    useSharedValue: (initial: number) => ({ value: initial }),
+    ZoomIn: makeBuilder(),
+    ZoomOut: makeBuilder(),
+    useAnimatedStyle: () => ({}),
+    useReducedMotion: () => false,
+    useSharedValue: (initial: number) => ({ value: initial, get: () => initial, set: vi.fn() }),
+    withDelay: (_d: number, v: number) => v,
+    withRepeat: (v: number) => v,
+    withSequence: (...args: number[]) => args[0] ?? 0,
+    withSpring: (v: number) => v,
+    withTiming: (v: number) => v,
   };
 });
+vi.mock("react-native-svg", () => ({
+  default: () => null,
+  Defs: () => null,
+  LinearGradient: () => null,
+  Rect: () => null,
+  Stop: () => null,
+}));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 vi.mock("@antidote/shared", () => ({
   FEATURED_GIFS: [],
   MESSAGE_REACTION_EMOJIS: ["❤️"],
+  PRIORITY_CATEGORIES: [{ id: "rodina", label: "Rodina" }],
   REPORT_REASONS: { spam: "Spam" },
   isKlipyGif: () => false,
   matchFeaturedGifs: () => [],
@@ -169,8 +225,18 @@ vi.mock("@/components/image-lightbox", () => ({
     uri ? <div data-testid="image-lightbox">{uri}</div> : null,
 }));
 vi.mock("@/components/video-avatar", () => ({
-  VideoAvatar: ({ videoUrl, name }: { videoUrl?: string | null; name: string }) => (
-    <div data-testid="video-avatar">{`${name}:${videoUrl ?? ""}`}</div>
+  VideoAvatar: ({
+    videoUrl,
+    name,
+    onPress,
+  }: {
+    videoUrl?: string | null;
+    name: string;
+    onPress?: () => void;
+  }) => (
+    <button data-testid="video-avatar" onClick={onPress}>
+      {`${name}:${videoUrl ?? ""}`}
+    </button>
   ),
 }));
 vi.mock("@/components/motion-pressable", () => ({
@@ -308,6 +374,15 @@ vi.mock("@/lib/thread-messages", () => ({
   useThreadPresence: () => ({ partnerActivity: null, broadcastActivity: vi.fn() }),
 }));
 vi.mock("@/lib/uuid", () => ({ createUuid: () => "uuid-1" }));
+vi.mock("@/typography", () => ({
+  typography: {
+    display: "Display",
+    title: "Title",
+    body: "Body",
+    emphasis: "Emphasis",
+    strong: "Strong",
+  },
+}));
 
 function renderThread() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -423,6 +498,45 @@ describe("ThreadScreen", () => {
       expect(screen.getByText("Správu sa nepodarilo odoslať. Skús to znova.")).toBeTruthy();
       expect((screen.getByLabelText("Správa") as HTMLInputElement).value).toBe("Skúška spojenia");
       expect(screen.queryByText("Skúška spojenia")).toBeNull();
+    });
+  });
+
+  it("opens the Badoo-style partner profile popup when tapping the partner video in chat", async () => {
+    mocks.status = { status: "active", is_unlocked: true, consent_pending: false };
+    mocks.question = { ...mocks.question, partner_voice_path: "user-2/match-1_b" };
+
+    renderThread();
+
+    const avatar = await screen.findByTestId("video-avatar");
+    fireEvent.click(avatar);
+
+    await waitFor(() => {
+      expect(screen.getByText("Jana, 25")).toBeTruthy();
+      expect(screen.getByText("Poloha")).toBeTruthy();
+      expect(screen.getAllByText("BA").length).toBeGreaterThanOrEqual(2);
+      expect(screen.getByLabelText("Napísať správu")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByLabelText("Zavrieť profil"));
+    expect(screen.queryByText("Jana, 25")).toBeNull();
+  });
+
+  it("opens the Instagram-style emoji & action overlay when long-pressing a message", async () => {
+    mocks.question = { ...mocks.question, partner_voice_path: "user-2/match-1_b" };
+
+    renderThread();
+
+    const input = await screen.findByLabelText("Správa");
+    fireEvent.change(input, { target: { value: "Podrž ma" } });
+    fireEvent.click(screen.getByLabelText("Odoslať správu"));
+
+    const bubbleText = await screen.findByText("Podrž ma");
+    fireEvent.contextMenu(bubbleText.closest("button")!);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Reagovať ❤️")).toBeTruthy();
+      expect(screen.getByLabelText("Odpovedať na správu")).toBeTruthy();
+      expect(screen.getByLabelText("Zdieľať text správy")).toBeTruthy();
     });
   });
 });
