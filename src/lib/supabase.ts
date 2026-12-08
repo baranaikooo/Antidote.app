@@ -78,6 +78,21 @@ export async function signInWithGoogle() {
   return data;
 }
 
+export async function signInWithGoogleIdToken(idToken: string, nonce?: string) {
+  const { data, error } = await supabase.auth.signInWithIdToken({
+    provider: "google",
+    token: idToken,
+    ...(nonce ? { nonce } : {}),
+  });
+
+  if (error) {
+    console.error("Google ID token sign-in error:", error);
+    throw error;
+  }
+
+  return data;
+}
+
 export async function signOut() {
   const { error } = await supabase.auth.signOut();
   if (error) {

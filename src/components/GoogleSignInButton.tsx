@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { signInWithGoogle } from "@/lib/supabase";
+import { signInWithGoogle, signInWithGoogleIdToken } from "@/lib/supabase";
 
 export type GoogleProfile = { name: string; email: string; picture?: string };
-
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 
 declare global {
   interface Window {
@@ -15,6 +12,8 @@ declare global {
             client_id: string;
             callback: (response: { credential: string }) => void;
             auto_select?: boolean;
+            nonce?: string;
+            use_fedcm_for_prompt?: boolean;
           }) => void;
           renderButton: (
             parent: HTMLElement,
@@ -31,6 +30,19 @@ declare global {
       };
     };
   }
+}
+
+async function createGoogleNonce(): Promise<{ nonce: string; hashedNonce: string } | null> {
+  if (typeof crypto === "undefined" || !crypto.getRandomValues || !crypto.subtle) {
+    return null;
+  }
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const nonce = btoa(String.fromCharCode(...bytes));
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(nonce));
+  const hashedNonce = Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+  return { nonce, hashedNonce };
 }
 
 function parseGoogleCredential(credential: string): GoogleProfile {
@@ -77,10 +89,15 @@ export function GoogleSignInButton({
   const [launching, setLaunching] = useState(false);
   const [launchFailed, setLaunchFailed] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
-  const useSupabase = !!SUPABASE_URL;
-  const useRealGoogle = !!CLIENT_ID;
+  const onSuccessRef = useRef(onSuccess);
+  onSuccessRef.current = onSuccess;
 
-  // Use Supabase OAuth if configured
+  const supabaseUrl = ((import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? "").trim();
+  const clientId = ((import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? "").trim();
+  const useSupabase = Boolean(supabaseUrl);
+  const useRealGoogle = Boolean(clientId);
+
+  // Fallback to Supabase OAuth only when a Google Web Client ID is not configured
   const handleSupabaseSignIn = async () => {
     if (disabled || launching) return;
     setLaunching(true);
@@ -100,14 +117,34 @@ export function GoogleSignInButton({
     let cancelled = false;
     const mount = overlayRef.current;
 
-    const init = () => {
+    const init = async () => {
       if (cancelled || !window.google || !mount) return;
       try {
+        const noncePair = useSupabase ? await createGoogleNonce() : null;
+        if (cancelled || !window.google || !mount) return;
+
+        mount.innerHTML = "";
         window.google.accounts.id.initialize({
-          client_id: CLIENT_ID!,
-          callback: (response) => {
+          client_id: clientId,
+          nonce: noncePair?.hashedNonce,
+          use_fedcm_for_prompt: true,
+          callback: async (response) => {
+            if (useSupabase) {
+              setLaunching(true);
+              setLaunchFailed(false);
+              try {
+                await signInWithGoogleIdToken(response.credential, noncePair?.nonce);
+                onSuccessRef.current(parseGoogleCredential(response.credential));
+              } catch (err) {
+                console.error("Google sign-in callback error:", err);
+                setLaunchFailed(true);
+              } finally {
+                setLaunching(false);
+              }
+              return;
+            }
             try {
-              onSuccess(parseGoogleCredential(response.credential));
+              onSuccessRef.current(parseGoogleCredential(response.credential));
             } catch (err) {
               console.error("Google sign-in callback error:", err);
             }
@@ -128,7 +165,7 @@ export function GoogleSignInButton({
     };
 
     if (window.google) {
-      init();
+      void init();
       return () => {
         cancelled = true;
         mount.innerHTML = "";
@@ -137,11 +174,11 @@ export function GoogleSignInButton({
 
     const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
     if (existing) {
-      existing.addEventListener("load", init);
-      existing.addEventListener("error", () => console.error("Google script failed to load"));
+      const onLoad = () => void init();
+      existing.addEventListener("load", onLoad);
       return () => {
         cancelled = true;
-        existing.removeEventListener("load", init);
+        existing.removeEventListener("load", onLoad);
         mount.innerHTML = "";
       };
     }
@@ -149,7 +186,7 @@ export function GoogleSignInButton({
     const script = document.createElement("script");
     script.src = "https://accounts.google.com/gsi/client";
     script.async = true;
-    script.onload = init;
+    script.onload = () => void init();
     script.onerror = () => console.error("Google script failed to load");
     document.head.appendChild(script);
 
@@ -157,9 +194,37 @@ export function GoogleSignInButton({
       cancelled = true;
       mount.innerHTML = "";
     };
-  }, [onSuccess, useRealGoogle]);
+  }, [clientId, useRealGoogle, useSupabase]);
 
-  // Use Supabase button if configured
+  // Prefer Google Identity Services + signInWithIdToken so users never see supabase.co
+  if (useRealGoogle) {
+    return (
+      <>
+        <div
+          className={`relative w-full ${disabled || launching ? "pointer-events-none opacity-40" : ""}`}
+        >
+          <div
+            className="google-sign-in-surface flex min-h-13 w-full items-center justify-center gap-3 rounded-2xl border-[1.5px] border-foreground/20 bg-foreground px-5 py-3.5 text-background shadow-[0_3px_0_color-mix(in_srgb,var(--foreground)_28%,transparent)] transition-[background-color,transform,box-shadow] duration-150"
+            aria-hidden
+          >
+            <GoogleMark />
+            <span className="text-sm font-semibold">Pokračovať cez Google</span>
+          </div>
+          <div
+            ref={overlayRef}
+            className="absolute inset-0 overflow-hidden opacity-[0.015]"
+            aria-label="Prihlásiť sa cez Google"
+          />
+        </div>
+        {launchFailed && (
+          <p role="alert" className="mt-2 text-sm">
+            Google prihlásenie sa nepodarilo spustiť. Skús to znova.
+          </p>
+        )}
+      </>
+    );
+  }
+
   if (useSupabase) {
     return (
       <>
@@ -178,25 +243,6 @@ export function GoogleSignInButton({
           </p>
         )}
       </>
-    );
-  }
-
-  if (useRealGoogle) {
-    return (
-      <div className={`relative w-full ${disabled ? "pointer-events-none opacity-40" : ""}`}>
-        <div
-          className="google-sign-in-surface flex min-h-12 w-full items-center justify-center gap-3 rounded-full border-0 bg-foreground text-background px-5 py-3.5"
-          aria-hidden
-        >
-          <GoogleMark />
-          <span className="text-sm font-semibold">Pokračovať cez Google</span>
-        </div>
-        <div
-          ref={overlayRef}
-          className="absolute inset-0 overflow-hidden opacity-[0.015]"
-          aria-label="Prihlásiť sa cez Google"
-        />
-      </div>
     );
   }
 

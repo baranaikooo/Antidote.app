@@ -3,7 +3,6 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import * as WebBrowser from "expo-web-browser";
 import { File } from "expo-file-system";
 import {
-  GOOGLE_AUTH_RELAY_ORIGIN,
   parseFavoriteSong,
   readChatGif,
   readPriorityDistribution,
@@ -69,26 +68,72 @@ export async function handleNativeAuthCallbackUrl(url: string): Promise<boolean>
   }
 }
 
+async function getGoogleClientIds(): Promise<{ webClientId: string; iosClientId?: string }> {
+  let webClientId = (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? "").trim();
+  let iosClientId = (process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? "").trim();
+  if (!webClientId || !iosClientId) {
+    try {
+      const { default: Constants } = await import("expo-constants");
+      const extra = Constants.expoConfig?.extra as
+        | { googleWebClientId?: unknown; googleIosClientId?: unknown }
+        | undefined;
+      if (!webClientId && typeof extra?.googleWebClientId === "string") {
+        webClientId = extra.googleWebClientId.trim();
+      }
+      if (!iosClientId && typeof extra?.googleIosClientId === "string") {
+        iosClientId = extra.googleIosClientId.trim();
+      }
+    } catch {
+      // Non-Expo test environments may not load expo-constants.
+    }
+  }
+  return {
+    webClientId,
+    iosClientId: iosClientId || undefined,
+  };
+}
+
 export async function signInWithGoogleNative(): Promise<void> {
   if (!hasSupabaseConfig) {
     throw new Error("Chýba EXPO_PUBLIC_SUPABASE_URL alebo EXPO_PUBLIC_SUPABASE_ANON_KEY.");
   }
 
-  const redirectTo = `${GOOGLE_AUTH_RELAY_ORIGIN}/?native_auth=1`;
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo,
-      skipBrowserRedirect: true,
-    },
-  });
-  if (error || !data?.url) {
-    throw error ?? new Error("Nepodarilo sa spustiť Google prihlásenie.");
+  const { webClientId, iosClientId } = await getGoogleClientIds();
+  if (!webClientId) {
+    throw new Error("Chýba EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.");
   }
 
-  const result = await WebBrowser.openAuthSessionAsync(data.url, "antidote://auth");
-  if (result.type === "success" && result.url) {
-    await handleNativeAuthCallbackUrl(result.url);
+  const { GoogleSignin, isCancelledResponse, isErrorWithCode, statusCodes } =
+    await import("@react-native-google-signin/google-signin");
+
+  GoogleSignin.configure({
+    webClientId,
+    ...(iosClientId ? { iosClientId } : {}),
+  });
+
+  try {
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    const response = await GoogleSignin.signIn();
+    if (isCancelledResponse(response)) return;
+
+    const idToken = response.data.idToken;
+    if (!idToken) {
+      throw new Error("Google neposkytol prihlasovací token. Skús to znova.");
+    }
+
+    const { error } = await supabase.auth.signInWithIdToken({
+      provider: "google",
+      token: idToken,
+    });
+    if (error) throw error;
+  } catch (err) {
+    if (isErrorWithCode(err)) {
+      if (err.code === statusCodes.SIGN_IN_CANCELLED) return;
+      if (err.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        throw new Error("Služby Google Play nie sú dostupné alebo sú zastarané.");
+      }
+    }
+    throw err;
   }
 }
 
@@ -131,6 +176,14 @@ export async function signInWithAppleNative(): Promise<void> {
 export async function signOut() {
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
+  try {
+    const { GoogleSignin } = await import("@react-native-google-signin/google-signin");
+    if (GoogleSignin.hasPreviousSignIn()) {
+      await GoogleSignin.signOut();
+    }
+  } catch {
+    // User may not have signed in via Google SDK (e.g. Apple or test env).
+  }
 }
 
 export async function getCurrentUser() {
