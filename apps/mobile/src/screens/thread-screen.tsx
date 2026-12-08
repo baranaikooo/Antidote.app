@@ -529,6 +529,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const sendLock = useRef(false);
   const choiceLock = useRef(false);
   const lastReadId = useRef<string | null>(null);
+  const pendingReplyFocusRef = useRef(false);
   const [savedMsgDraft, setSavedMsgDraft] = useState(() =>
     readLocalVoiceDraft(userId, matchId, "message"),
   );
@@ -567,6 +568,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         keyboardLiftBehavior="whenAtEnd"
         offset={insets.bottom}
         extraContentPadding={composerHeightSV}
+        onEndVisible={setAtLatest}
       />
     ));
     Component.displayName = "ThreadChatScrollView";
@@ -980,11 +982,20 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         : message.media?.kind === "image"
           ? "Fotka"
           : "GIF");
+    pendingReplyFocusRef.current = true;
     setReplyTo(snippet);
     setReplyToMessageId(message.id);
+    setFailedSend(null);
     setActionState(null);
-    composerRef.current?.focusInput();
   }, []);
+  useEffect(() => {
+    if (actionState || !replyTo || !pendingReplyFocusRef.current) return;
+    pendingReplyFocusRef.current = false;
+    const frame = requestAnimationFrame(() => {
+      composerRef.current?.focusInput();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [actionState, replyTo]);
   useEffect(() => {
     if (!partnerActivity || !atLatest) return;
     requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
@@ -1190,11 +1201,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="interactive"
               maintainVisibleContentPosition={visibleContent}
-              scrollEventThrottle={32}
-              onScroll={({ nativeEvent }) => {
-                const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
-                setAtLatest(contentSize.height - contentOffset.y - layoutMeasurement.height <= 72);
-              }}
               contentContainerStyle={{ padding: 14 }}
             ListHeaderComponent={
               (question && !question.skipped) || status.is_unlocked || history.olderCursor ? (

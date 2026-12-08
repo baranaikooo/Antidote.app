@@ -186,7 +186,7 @@ function StoryVideoSurface({
   const player = useVideoPlayer(toCachedVideoSource(loadedUrl), (clip) => {
     clip.loop = true;
     clip.muted = muted;
-    clip.timeUpdateEventInterval = 0.05;
+    clip.timeUpdateEventInterval = 0.15;
     if (active && !paused) clip.play();
   });
 
