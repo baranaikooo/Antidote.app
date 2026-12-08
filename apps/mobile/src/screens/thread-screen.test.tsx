@@ -161,7 +161,6 @@ vi.mock("react-native-keyboard-controller", () => ({
   ) {
     return <div>{children}</div>;
   }),
-  KeyboardController: { isVisible: () => false },
   KeyboardGestureArea: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   KeyboardStickyView: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -544,10 +543,8 @@ describe("ThreadScreen", () => {
 
     fireEvent.click(screen.getByLabelText("Odpovedať na správu"));
 
-    await waitFor(() => {
-      expect(screen.queryByLabelText("Reagovať ❤️")).toBeNull();
-      expect(screen.getByText("Odpovedáš na správu")).toBeTruthy();
-      expect(document.activeElement).toBe(input);
-    });
+    expect(screen.queryByLabelText("Reagovať ❤️")).toBeNull();
+    expect(screen.getByText("Odpovedáš na správu")).toBeTruthy();
+    expect(document.activeElement).toBe(input);
   });
 });

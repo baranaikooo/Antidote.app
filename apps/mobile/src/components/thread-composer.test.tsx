@@ -44,9 +44,6 @@ vi.mock("react-native", () => ({
   }),
   View: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("react-native-keyboard-controller", () => ({
-  KeyboardController: { isVisible: () => false },
-}));
 vi.mock("react-native-reanimated", () => {
   const makeBuilder = () => {
     const builder: Record<string, unknown> = {};
