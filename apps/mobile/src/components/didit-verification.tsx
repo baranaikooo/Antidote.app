@@ -11,8 +11,9 @@ import { Link } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { ScanFace, ShieldCheck } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Platform, Switch, Text, View } from "react-native";
+import { AppState, Platform, Text, View } from "react-native";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+import { AppSwitch } from "@/components/app-switch";
 import { MotionPressable } from "@/components/motion-pressable";
 import { useHaptic } from "@/lib/haptics";
 import { supabase } from "@/lib/supabase";
@@ -211,7 +212,7 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
               padding: 12,
             }}
           >
-            <Switch
+            <AppSwitch
               accessibilityLabel="Súhlas so spracovaním selfie a biometrickou analýzou"
               value={consent}
               onValueChange={(next) => {

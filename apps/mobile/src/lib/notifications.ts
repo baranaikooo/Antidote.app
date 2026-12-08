@@ -23,6 +23,12 @@ export type PushNotificationOptions = {
   new_matches?: boolean;
 };
 
+export type NotificationDeviceStatus = {
+  supported: boolean;
+  granted: boolean;
+  canAskAgain: boolean;
+};
+
 const PRIMER_CHOICE_KEY = "antidote:primer:notifications";
 const PRIMER_PENDING_KEY = "antidote:primer:notifications:pending";
 const choiceKey = (userId: string) => `antidote:voice-alerts:${userId}`;
@@ -32,6 +38,18 @@ let refresh: { userId: string; promise: Promise<void> } | undefined;
 function hasPushSupport() {
   if (Platform.OS === "ios") return true;
   return previews?.hasFirebaseMessaging() ?? false;
+}
+
+export async function getNotificationDeviceStatus(): Promise<NotificationDeviceStatus> {
+  if (!hasPushSupport()) {
+    return { supported: false, granted: false, canAskAgain: false };
+  }
+  const permission = await Notifications.getPermissionsAsync().catch(() => null);
+  return {
+    supported: true,
+    granted: Boolean(permission?.granted),
+    canAskAgain: Boolean(permission?.canAskAgain ?? true),
+  };
 }
 
 async function setupNotificationChannels() {
@@ -94,24 +112,28 @@ async function registerDevice(userId: string, options?: PushNotificationOptions)
     throw new Error("Účet sa zmenil.");
   }
 
-  if (Platform.OS === "ios") {
-    const { error } = await supabase.rpc("register_push_device", {
-      p_token: token,
-      p_platform: "ios",
-      p_voice_replies: options?.voice_replies ?? null,
-      p_chat_messages: options?.chat_messages ?? null,
-      p_new_matches: options?.new_matches ?? null,
-      p_preview_audience: userId,
-    });
-    if (error) throw error;
-    return;
+  const platform = Platform.OS === "ios" ? "ios" : "android";
+  const audience = platform === "ios" ? userId : previews!.prepare(userId);
+  const preferred = await supabase.rpc("register_push_device", {
+    p_token: token,
+    p_platform: platform,
+    p_voice_replies: options?.voice_replies ?? null,
+    p_chat_messages: options?.chat_messages ?? null,
+    p_new_matches: options?.new_matches ?? null,
+    p_preview_audience: audience,
+  });
+  if (!preferred.error) return;
+  if (
+    platform === "ios" ||
+    (preferred.error.code !== "PGRST202" && preferred.error.code !== "42883")
+  ) {
+    throw preferred.error;
   }
-
   const { error } = await supabase.rpc("register_android_preview_device", {
     p_token: token,
     p_voice_replies: options?.voice_replies ?? null,
     p_chat_messages: options?.chat_messages ?? null,
-    p_preview_audience: previews!.prepare(userId),
+    p_preview_audience: audience,
   });
   if (error) throw error;
 }
@@ -143,7 +165,13 @@ export async function updatePushNotificationOptions(
   });
   if (!result.error) return;
   if (result.error.code === "42501") {
+    if (!(await requestPushPermission())) {
+      throw new Error("Upozornenia nie sú v zariadení povolené.");
+    }
     await registerDevice(userId, options);
+    kv.set(PRIMER_CHOICE_KEY, "granted");
+    kv.set(choiceKey(userId), "enabled");
+    kv.remove(PRIMER_PENDING_KEY);
     return;
   }
   if (
@@ -171,7 +199,15 @@ export async function acceptNotificationPrimer(userId?: string | null) {
   kv.set(PRIMER_CHOICE_KEY, "granted");
   if (!(await requestPushPermission())) return false;
   kv.set(PRIMER_PENDING_KEY, "1");
-  if (userId) await refreshNotificationRegistration(userId);
+  if (userId) {
+    if (kv.get(choiceKey(userId)) === "dismissed") {
+      kv.remove(choiceKey(userId));
+    }
+    if (refresh?.userId === userId) {
+      await refresh.promise.catch(() => {});
+    }
+    await refreshNotificationRegistration(userId);
+  }
   return true;
 }
 
