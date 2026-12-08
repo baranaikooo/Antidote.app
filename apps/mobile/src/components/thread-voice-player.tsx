@@ -1,11 +1,31 @@
-import { getRecordingPermissionsAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import {
+  getRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioPlayer,
+  useAudioPlayerStatus,
+} from "expo-audio";
 import { Check, Pause, Play } from "lucide-react-native";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Platform, Pressable, Text, View } from "react-native";
 import { kv } from "@/lib/storage";
 import { useAppTheme } from "@/lib/theme-context";
 
-const EMPTY_WAVEFORM = Array<number>(24).fill(0.15);
+const WAVEFORM_BAR_COUNT = 28;
+
+function seededWaveform(seed: string, count = WAVEFORM_BAR_COUNT) {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return Array.from({ length: count }, (_, index) => {
+    hash ^= index + 1;
+    hash = Math.imul(hash, 16777619);
+    const normalized = ((hash >>> 0) % 1000) / 1000;
+    const contour = 0.25 + 0.5 * Math.sin(((index + 0.5) / count) * Math.PI);
+    return Math.min(1, Math.max(0.18, contour * 0.55 + normalized * 0.55));
+  });
+}
 
 function clock(seconds: number) {
   const safe = Math.max(0, Math.round(seconds));
@@ -38,7 +58,7 @@ export function ThreadVoicePlayer({
   onReload,
 }: Props) {
   const { palette } = useAppTheme();
-  const player = useAudioPlayer(url, { updateInterval: 100 });
+  const player = useAudioPlayer(url, { updateInterval: 50 });
   const status = useAudioPlayerStatus(player);
   const [speed, setSpeed] = useState<1 | 1.25 | 1.5>(1);
   const [failed, setFailed] = useState(false);
@@ -46,13 +66,38 @@ export function ThreadVoicePlayer({
     () => kv.get(`antidote:voice-listened:${id}`) === "true",
   );
   const [scrub, setScrub] = useState<number | null>(null);
-  const [sampledBars, setSampledBars] = useState(EMPTY_WAVEFORM);
+  const baseWaveform = useMemo(() => seededWaveform(id), [id]);
+  const [sampledBars, setSampledBars] = useState<number[]>(baseWaveform);
+  const [smoothTime, setSmoothTime] = useState(0);
+  const syncRef = useRef({ time: 0, at: Date.now() });
   const width = useRef(0);
   const total = status.duration || duration;
-  const position = total > 0 ? Math.min(1, status.currentTime / total) : 0;
+  const currentTime = status.playing ? smoothTime : status.currentTime;
+  const position = total > 0 ? Math.min(1, Math.max(0, currentTime / total)) : 0;
   const ratio = scrub ?? position;
   const hasSavedPeaks = Boolean(peaks?.length);
   const bars = hasSavedPeaks ? peaks! : sampledBars;
+
+  useEffect(() => {
+    setSampledBars(baseWaveform);
+  }, [baseWaveform]);
+
+  useEffect(() => {
+    syncRef.current = { time: status.currentTime, at: Date.now() };
+    setSmoothTime(status.currentTime);
+  }, [status.currentTime]);
+
+  useEffect(() => {
+    if (!status.playing || total <= 0) return;
+    let frame = 0;
+    const tick = () => {
+      const elapsedSec = ((Date.now() - syncRef.current.at) / 1000) * speed;
+      setSmoothTime(Math.min(total, syncRef.current.time + elapsedSec));
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [speed, status.playing, total]);
 
   useEffect(() => {
     if (
@@ -68,16 +113,16 @@ export function ThreadVoicePlayer({
     const subscription = player.addListener("audioSampleUpdate", ({ channels, timestamp }) => {
       if (!Number.isFinite(timestamp) || timestamp < 0) return;
       const index = Math.min(
-        EMPTY_WAVEFORM.length - 1,
-        Math.floor((timestamp / total) * EMPTY_WAVEFORM.length),
+        WAVEFORM_BAR_COUNT - 1,
+        Math.floor((timestamp / total) * WAVEFORM_BAR_COUNT),
       );
       let max = 0;
       for (const { frames } of channels) {
         for (const frame of frames) max = Math.max(max, Math.abs(frame));
       }
-      const height = Math.min(1, Math.sqrt(max));
+      const height = Math.max(0.18, Math.min(1, Math.sqrt(max)));
       setSampledBars((previous) => {
-        if (height <= previous[index] + 0.05) return previous;
+        if (Math.abs(height - previous[index]) < 0.04) return previous;
         const next = [...previous];
         next[index] = height;
         return next;
@@ -116,6 +161,7 @@ export function ThreadVoicePlayer({
     setFailed(false);
     onActivate(id);
     try {
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       if (seconds !== undefined) await player.seekTo(seconds);
       if (player.currentTime >= total - 0.05 && total > 0) {
         await player.seekTo(0);
@@ -205,26 +251,30 @@ export function ThreadVoicePlayer({
             onPress={(event) => seek(ratioAt(event.nativeEvent.locationX))}
             style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 2 }}
           >
-            {bars.map((bar, index) => (
-              <View
-                key={index}
-                pointerEvents="none"
-                style={{
-                  flex: 1,
-                  height: 6 + bar * 22,
-                  borderRadius: 6,
-                  backgroundColor:
-                    (index + 0.5) / bars.length <= ratio ? progressColor : palette.mutedForeground,
-                  opacity: (index + 0.5) / bars.length <= ratio ? 1 : 0.4,
-                }}
-              />
-            ))}
+            {bars.map((bar, index) => {
+              const barPos = (index + 0.5) / bars.length;
+              const filled = barPos <= ratio;
+              const activeBar = playing && Math.abs(barPos - ratio) <= 0.5 / bars.length;
+              return (
+                <View
+                  key={index}
+                  pointerEvents="none"
+                  style={{
+                    flex: 1,
+                    height: 6 + bar * 22 + (activeBar ? 3 : 0),
+                    borderRadius: 6,
+                    backgroundColor: filled ? progressColor : palette.mutedForeground,
+                    opacity: filled ? 1 : 0.32,
+                  }}
+                />
+              );
+            })}
             {ratio > 0 && (
               <View
                 pointerEvents="none"
                 style={{
                   position: "absolute",
-                  left: `${ratio * 100}%`,
+                  left: `${Math.min(99, ratio * 100)}%`,
                   height: 31,
                   width: 2,
                   borderRadius: 1,
@@ -276,7 +326,7 @@ export function ThreadVoicePlayer({
         <Text
           style={{ color: palette.mutedForeground, fontSize: 12, fontVariant: ["tabular-nums"] }}
         >
-          {playing || status.currentTime > 0 ? `${clock((scrub ?? position) * total)} / ` : ""}
+          {playing || currentTime > 0 ? `${clock(ratio * total)} / ` : ""}
           {clock(total)}
         </Text>
       </View>

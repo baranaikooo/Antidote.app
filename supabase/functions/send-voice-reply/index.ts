@@ -164,7 +164,12 @@ Deno.serve(async (request) => {
         }
 
         const title = notificationGenericTitle(kind);
-        const channelId = kind === "message" ? "chat-messages" : "voice-replies";
+        const channelId =
+          kind === "message"
+            ? "chat-messages"
+            : kind === "new_match"
+              ? "new-matches"
+              : "voice-replies";
         const fcmPayload =
           device.audience === null
             ? {

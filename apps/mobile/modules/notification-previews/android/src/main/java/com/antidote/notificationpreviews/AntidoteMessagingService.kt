@@ -21,7 +21,7 @@ class AntidoteMessagingService : FirebaseMessagingService() {
 
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
     val kind = remoteMessage.data["antidote_kind"]
-    if (kind != "message" && kind != "voice_reply") {
+    if (kind != "message" && kind != "voice_reply" && kind != "new_match") {
       firebaseMessagingDelegate.onMessageReceived(remoteMessage)
       return
     }
@@ -37,9 +37,12 @@ class AntidoteMessagingService : FirebaseMessagingService() {
     val open = PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE)
 
     PreviewAudience.withAudience(this, remoteMessage.data["audience"]) {
-      val isMessage = kind == "message"
-      val channelId = notificationChannel(manager, isMessage)
-      val genericTitle = if (isMessage) "Máš novú správu" else "Máš novú odpoveď"
+      val channelId = notificationChannel(manager, kind)
+      val genericTitle = when (kind) {
+        "message" -> "Máš novú správu"
+        "new_match" -> "Máš nové spojenie"
+        else -> "Máš novú odpoveď"
+      }
       val publicVersion = notification(channelId, open)
         .setContentTitle(genericTitle)
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -71,15 +74,23 @@ class AntidoteMessagingService : FirebaseMessagingService() {
       .setAutoCancel(true)
       .setOnlyAlertOnce(true)
       .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-      .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+      .setPriority(NotificationCompat.PRIORITY_HIGH)
 
-  private fun notificationChannel(manager: NotificationManager, isMessage: Boolean): String {
-    val original = if (isMessage) "chat-messages" else "voice-replies"
+  private fun notificationChannel(manager: NotificationManager, kind: String): String {
+    val original = when (kind) {
+      "message" -> "chat-messages"
+      "new_match" -> "new-matches"
+      else -> "voice-replies"
+    }
     val id = "$original-private"
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(id) == null) {
       val previous = manager.getNotificationChannel(original)
-      val name = if (isMessage) "Správy" else "Hlasové odpovede"
-      val channel = NotificationChannel(id, name, previous?.importance ?: NotificationManager.IMPORTANCE_DEFAULT)
+      val name = when (kind) {
+        "message" -> "Správy"
+        "new_match" -> "Nové spojenia"
+        else -> "Hlasové odpovede"
+      }
+      val channel = NotificationChannel(id, name, previous?.importance ?: NotificationManager.IMPORTANCE_HIGH)
       channel.lockscreenVisibility = Notification.VISIBILITY_PRIVATE
       if (previous != null) {
         channel.setSound(previous.sound, previous.audioAttributes)

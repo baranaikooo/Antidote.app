@@ -116,6 +116,7 @@ export function ThreadSharedQuestion({
   playingId,
   onPlay,
   onReply,
+  onRecordingChange,
 }: {
   question: SharedQuestion;
   matchId: string;
@@ -124,6 +125,7 @@ export function ThreadSharedQuestion({
   playingId: string | null;
   onPlay: (id: string) => void;
   onReply: (answer: string) => void;
+  onRecordingChange?: (recording: boolean) => void;
 }) {
   const { palette } = useAppTheme();
   const haptic = useHaptic();
@@ -267,8 +269,14 @@ export function ThreadSharedQuestion({
             initialUri={draft ? draft.uri : undefined}
             initialDuration={draft ? draft.duration : undefined}
             sending={pending}
+            autoStart={!draft}
+            previewLabel="Tvoja odpoveď"
             submitLabel={error ? "Skúsiť znova" : "Odoslať odpoveď"}
-            onCancel={() => setRecording(false)}
+            onRecordingChange={onRecordingChange}
+            onCancel={() => {
+              onRecordingChange?.(false);
+              setRecording(false);
+            }}
             onDraftChange={(value) => {
               const id = value ? createUuid() : null;
               answerId.current = id;

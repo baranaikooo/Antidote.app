@@ -1,7 +1,8 @@
 import * as Sentry from "@sentry/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import * as Notifications from "expo-notifications";
+import { Stack, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
@@ -39,6 +40,7 @@ const queryClient = new QueryClient({
 function RootNavigator() {
   const { palette, isDark } = useAppTheme();
   const { ready, user } = useAuth();
+  const router = useRouter();
   const reduceMotion = useReducedMotion();
   const entryAnimation = reduceMotion ? "none" : "slide_from_right";
   const [fontsLoaded, fontError] = useFonts({
@@ -54,6 +56,25 @@ function RootNavigator() {
       void SplashScreen.hideAsync().catch(() => {});
     }
   }, [fontError, fontsLoaded, ready]);
+
+  useEffect(() => {
+    if (!ready || !user?.id) return;
+    const openTarget = (response: Notifications.NotificationResponse | null) => {
+      const data = response?.notification.request.content.data as
+        | { match_id?: unknown; antidote_kind?: unknown }
+        | undefined;
+      if (typeof data?.match_id === "string" && data.match_id) {
+        router.push(`/thread/${data.match_id}`);
+      } else if (data?.antidote_kind) {
+        router.navigate("/(tabs)/messages");
+      }
+    };
+    void Notifications.getLastNotificationResponseAsync()
+      .then((last) => openTarget(last))
+      .catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(openTarget);
+    return () => sub.remove();
+  }, [ready, router, user?.id]);
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>

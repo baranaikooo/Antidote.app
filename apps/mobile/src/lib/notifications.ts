@@ -34,6 +34,27 @@ const PRIMER_PENDING_KEY = "antidote:primer:notifications:pending";
 const choiceKey = (userId: string) => `antidote:voice-alerts:${userId}`;
 let registrationGeneration = 0;
 let refresh: { userId: string; promise: Promise<void> } | undefined;
+let activeThreadMatchId: string | null = null;
+
+export function setActiveThreadMatchId(matchId: string | null) {
+  activeThreadMatchId = matchId;
+}
+
+if (typeof Notifications.setNotificationHandler === "function") {
+  Notifications.setNotificationHandler({
+    handleNotification: async (notification) => {
+      const matchId = notification.request.content.data?.match_id;
+      const inSameThread = typeof matchId === "string" && activeThreadMatchId === matchId;
+      return {
+        shouldShowBanner: !inSameThread,
+        shouldShowList: !inSameThread,
+        shouldPlaySound: !inSameThread,
+        shouldSetBadge: true,
+        priority: Notifications.AndroidNotificationPriority?.HIGH,
+      };
+    },
+  });
+}
 
 function hasPushSupport() {
   if (Platform.OS === "ios") return true;
@@ -54,16 +75,37 @@ export async function getNotificationDeviceStatus(): Promise<NotificationDeviceS
 
 async function setupNotificationChannels() {
   if (Platform.OS !== "android") return;
+  const importance = Notifications.AndroidImportance.HIGH ?? Notifications.AndroidImportance.DEFAULT;
   await Promise.all([
     Notifications.setNotificationChannelAsync("voice-replies-private", {
       name: "Hlasové odpovede",
-      importance: Notifications.AndroidImportance.DEFAULT,
+      importance,
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
     }),
     Notifications.setNotificationChannelAsync("chat-messages-private", {
       name: "Správy",
-      importance: Notifications.AndroidImportance.DEFAULT,
+      importance,
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+    }),
+    Notifications.setNotificationChannelAsync("new-matches-private", {
+      name: "Nové spojenia",
+      importance,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+    }),
+    Notifications.setNotificationChannelAsync("voice-replies", {
+      name: "Hlasové odpovede",
+      importance,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    }),
+    Notifications.setNotificationChannelAsync("chat-messages", {
+      name: "Správy",
+      importance,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    }),
+    Notifications.setNotificationChannelAsync("new-matches", {
+      name: "Nové spojenia",
+      importance,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     }),
   ]);
 }
@@ -221,9 +263,9 @@ export function refreshNotificationRegistration(userId: string) {
   const promise = (async () => {
     const pending = kv.get(PRIMER_PENDING_KEY) === "1";
     const choice = kv.get(choiceKey(userId));
-    if ((!pending && choice !== "enabled") || !(await Notifications.getPermissionsAsync()).granted)
-      return;
-    if (pending && !choice) {
+    if (choice === "dismissed" || !(await Notifications.getPermissionsAsync()).granted) return;
+    await setupNotificationChannels();
+    if (pending || !choice) {
       const current = await readPushNotificationOptions();
       const options = current ?? { voice_replies: true, chat_messages: true, new_matches: true };
       if (options.voice_replies || options.chat_messages || options.new_matches) {
@@ -241,6 +283,32 @@ export function refreshNotificationRegistration(userId: string) {
   });
   refresh = { userId, promise };
   return promise;
+}
+
+export async function presentLocalPushNotification({
+  title,
+  body,
+  matchId,
+  channelId,
+}: {
+  title: string;
+  body: string;
+  matchId?: string;
+  channelId: "chat-messages-private" | "voice-replies-private" | "new-matches-private";
+}) {
+  if (!hasPushSupport() || typeof Notifications.scheduleNotificationAsync !== "function") return;
+  const permission = await Notifications.getPermissionsAsync().catch(() => null);
+  if (!permission?.granted) return;
+  await setupNotificationChannels();
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title,
+      body,
+      sound: "default",
+      data: matchId ? { match_id: matchId } : {},
+    },
+    trigger: Platform.OS === "android" ? { channelId } : null,
+  });
 }
 
 export function clearNotificationsForOtherAccount(userId: string | null) {

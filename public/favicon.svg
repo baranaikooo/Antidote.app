@@ -2,6 +2,6 @@
   <rect width="108" height="108" rx="22" fill="#161412" />
   <g transform="translate(23.6 25.2) scale(.8)" fill="#fff2e3">
     <path d="M8 62 28.5 10H36L20.5 62ZM40 10h7.5L68 62H55.5Z" />
-    <circle cx="38" cy="48" r="4.5" fill="#ffc080" />
+    <circle cx="38" cy="48" r="4.5" fill="#b83436" />
   </g>
 </svg>

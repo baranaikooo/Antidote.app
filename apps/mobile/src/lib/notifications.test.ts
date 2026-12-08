@@ -3,6 +3,8 @@ import {
   acceptNotificationPrimer,
   clearDeliveredNotifications,
   dismissNotificationPrimer,
+  presentLocalPushNotification,
+  refreshNotificationRegistration,
   shouldShowNotificationPrimer,
   updatePushNotificationOptions,
 } from "./notifications";
@@ -15,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   preferences: new Map<string, string>(),
   getPermissionsAsync: vi.fn(),
+  scheduleNotificationAsync: vi.fn(),
 }));
 
 vi.mock("expo", () => ({
@@ -32,8 +35,11 @@ vi.mock("expo-notifications", () => ({
   getPermissionsAsync: mocks.getPermissionsAsync,
   getDevicePushTokenAsync: mocks.getDevicePushTokenAsync,
   setNotificationChannelAsync: vi.fn(),
-  AndroidImportance: { DEFAULT: 3 },
-  AndroidNotificationVisibility: { PRIVATE: 0 },
+  setNotificationHandler: vi.fn(),
+  scheduleNotificationAsync: mocks.scheduleNotificationAsync,
+  AndroidImportance: { DEFAULT: 3, HIGH: 4 },
+  AndroidNotificationPriority: { HIGH: "high" },
+  AndroidNotificationVisibility: { PRIVATE: 0, PUBLIC: 1 },
 }));
 vi.mock("./storage", () => ({
   kv: {
@@ -135,6 +141,36 @@ describe("private Android push registration", () => {
       p_chat_messages: false,
       p_new_matches: false,
       p_preview_audience: "local-audience",
+    });
+  });
+
+  it("auto-registers when OS permission is already granted without a prior local flag", async () => {
+    await refreshNotificationRegistration("my-account");
+    expect(mocks.rpc).toHaveBeenCalledWith("register_push_device", {
+      p_token: "fcm-token",
+      p_platform: "android",
+      p_chat_messages: true,
+      p_voice_replies: true,
+      p_new_matches: true,
+      p_preview_audience: "local-audience",
+    });
+  });
+
+  it("schedules an OS heads-up push notification when permissions are granted", async () => {
+    await presentLocalPushNotification({
+      title: "Antidote",
+      body: "Prišla nová správa",
+      matchId: "match-1",
+      channelId: "chat-messages-private",
+    });
+    expect(mocks.scheduleNotificationAsync).toHaveBeenCalledWith({
+      content: {
+        title: "Antidote",
+        body: "Prišla nová správa",
+        sound: "default",
+        data: { match_id: "match-1" },
+      },
+      trigger: { channelId: "chat-messages-private" },
     });
   });
 });

@@ -76,6 +76,7 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
     const refreshStatus = () => {
       void queryClient.invalidateQueries({ queryKey: ["thread-status", matchId, userId] });
       void queryClient.invalidateQueries({ queryKey: ["shared-question", matchId, userId] });
+      void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
     };
     const channel = supabase
       .channel(`thread:${matchId}:${userId}`)

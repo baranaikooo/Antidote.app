@@ -8,14 +8,18 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AntidoteLogo } from "@/components/antidote-logo";
 import { MotionPressable } from "@/components/motion-pressable";
-import { ResonanceAvatar } from "@/components/resonance-avatar";
+import { VideoAvatar } from "@/components/video-avatar";
 import { useAuth } from "@/lib/auth-context";
 import {
   fetchConversationInbox,
   inboxMessageLabel,
   type InboxConversation,
 } from "@/lib/conversation-inbox";
-import { fetchConversationPartners, type ConversationPartner } from "@/lib/conversations";
+import {
+  fetchConversationPartners,
+  fetchUnlockedConversationVideos,
+  type ConversationPartner,
+} from "@/lib/conversations";
 import { useDockScroll } from "@/lib/dock-scroll";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
@@ -52,6 +56,7 @@ export function MessagesScreen() {
 
   const conversations = inboxQuery.data?.conversations ?? [];
   const partnerIds = conversations.map((c) => c.matchId).sort();
+  const matchIds = conversations.map((c) => c.id).sort();
 
   const partnersQuery = useQuery({
     queryKey: ["inbox-partners", user?.id, partnerIds],
@@ -59,15 +64,25 @@ export function MessagesScreen() {
     queryFn: () => fetchConversationPartners(partnerIds),
     placeholderData: keepPreviousData,
   });
+  const unlockedVideosQuery = useQuery({
+    queryKey: ["inbox-unlocked-videos", user?.id, matchIds],
+    enabled: Boolean(user?.id && matchIds.length > 0),
+    queryFn: () => fetchUnlockedConversationVideos(matchIds, user!.id),
+    staleTime: 60_000,
+  });
   useFocusEffect(
     useCallback(() => {
-      if (user?.id) void client.invalidateQueries({ queryKey: ["inbox", user.id] });
+      if (user?.id) {
+        void client.invalidateQueries({ queryKey: ["inbox", user.id] });
+        void client.invalidateQueries({ queryKey: ["inbox-unlocked-videos", user.id] });
+      }
     }, [client, user?.id]),
   );
 
   const refresh = () => {
     void inboxQuery.refetch();
     if (partnerIds.length) void partnersQuery.refetch();
+    if (matchIds.length) void unlockedVideosQuery.refetch();
   };
 
   const partnersById = new Map<string, ConversationPartner>(
@@ -222,7 +237,8 @@ export function MessagesScreen() {
                   borderColor: item.unread ? palette.accent : palette.border,
                 }}
               >
-                <ResonanceAvatar
+                <VideoAvatar
+                  videoUrl={unlockedVideosQuery.data?.[partner.id]}
                   name={partner.name}
                   seed={partner.id}
                   unread={Boolean(item.unread)}
