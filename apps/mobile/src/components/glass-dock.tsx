@@ -59,7 +59,7 @@ export function GlassDock({
       importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
       pointerEvents={hidden ? "none" : "box-none"}
       style={{
-        display: hidden ? "none" : "flex",
+        opacity: hidden ? 0 : 1,
         position: "absolute",
         left: 0,
         right: 0,

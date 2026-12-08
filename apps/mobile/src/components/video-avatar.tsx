@@ -25,16 +25,12 @@ function LoopingAvatarVideo({ url, paused = false }: { url: string; paused?: boo
     }
   }, [loadedUrl, url]);
 
-  const player = useVideoPlayer(
-    toCachedVideoSource(loadedUrl),
-    (clip) => {
-      clip.loop = true;
-      clip.muted = true;
-      clip.timeUpdateEventInterval = 0.5;
-      if (!paused) clip.play();
-    },
-    { videoChangeFrameRateStrategy: "off" },
-  );
+  const player = useVideoPlayer(toCachedVideoSource(loadedUrl), (clip) => {
+    clip.loop = true;
+    clip.muted = true;
+    clip.timeUpdateEventInterval = 0.5;
+    if (!paused) clip.play();
+  });
   const status = useEvent(player, "statusChange");
   const timeUpdate = useEvent(player, "timeUpdate");
 
