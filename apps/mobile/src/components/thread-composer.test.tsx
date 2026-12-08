@@ -8,8 +8,7 @@ vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("lucide-react-native", () => {
   const Icon = () => null;
   return {
-    Camera: Icon,
-    Image: Icon,
+    Image: () => <span data-testid="photo-image-icon" />,
     Mic: Icon,
     Reply: Icon,
     Send: Icon,
@@ -46,17 +45,31 @@ vi.mock("react-native", () => ({
   View: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("react-native-reanimated", () => {
-  const animBuilder = () => ({ duration: () => ({ reduceMotion: () => ({}) }) });
+  const makeBuilder = () => {
+    const builder: Record<string, unknown> = {};
+    const chain = () => builder;
+    builder.duration = chain;
+    builder.easing = chain;
+    builder.springify = chain;
+    builder.damping = chain;
+    builder.stiffness = chain;
+    builder.mass = chain;
+    builder.reduceMotion = () => ({});
+    return builder;
+  };
   return {
     default: {
       View: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
     },
-    FadeIn: animBuilder(),
-    FadeOut: animBuilder(),
-    LinearTransition: animBuilder(),
+    Easing: { bezier: () => () => 0 },
+    FadeIn: makeBuilder(),
+    FadeInDown: makeBuilder(),
+    FadeOut: makeBuilder(),
+    FadeOutDown: makeBuilder(),
+    LinearTransition: makeBuilder(),
     ReduceMotion: { System: "system" },
-    ZoomIn: animBuilder(),
-    ZoomOut: animBuilder(),
+    ZoomIn: makeBuilder(),
+    ZoomOut: makeBuilder(),
   };
 });
 vi.mock("react-native-safe-area-context", () => ({
@@ -155,8 +168,10 @@ describe("ThreadComposer", () => {
     const { onSendTextOrGif, onBroadcastActivity } = renderComposer();
 
     expect(screen.getByLabelText("Poslať fotku")).toBeTruthy();
+    expect(screen.getByTestId("photo-image-icon")).toBeTruthy();
     expect(screen.getByLabelText("Nahrať hlasovú správu")).toBeTruthy();
     expect(screen.getByLabelText("GIFy")).toBeTruthy();
+    expect(screen.getByText("GIF")).toBeTruthy();
     expect(screen.queryByLabelText("Odoslať správu")).toBeNull();
 
     const input = screen.getByLabelText("Správa") as HTMLInputElement;

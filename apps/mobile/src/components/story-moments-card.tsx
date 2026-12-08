@@ -13,9 +13,10 @@ import {
   VolumeX,
 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -39,12 +40,14 @@ export type StoryMomentSlot = {
   slot: number;
   url?: string | null;
   prompt?: string | null;
+  revision?: number;
 };
 
 type NormalizedSlot = {
   slot: number;
   url: string;
   prompt?: string | null;
+  revision?: number;
 };
 
 function normalizeMoments(
@@ -56,6 +59,7 @@ function normalizeMoments(
       slot: entry.slot,
       url: entry.url ?? "",
       prompt: entry.prompt,
+      revision: entry.revision,
     }));
   }
   return videos
@@ -70,19 +74,22 @@ function normalizeMoments(
 function StoryVideoSurface({
   url,
   muted,
+  active,
   onProgress,
   onError,
 }: {
   url: string;
   muted: boolean;
+  active: boolean;
   onProgress: (ratio: number) => void;
   onError: () => void;
 }) {
+  const [focused, setFocused] = useState(true);
   const player = useVideoPlayer(url, (clip) => {
     clip.loop = true;
     clip.muted = muted;
     clip.timeUpdateEventInterval = 0.05;
-    clip.play();
+    if (active) clip.play();
   });
 
   const status = useEvent(player, "statusChange");
@@ -90,12 +97,22 @@ function StoryVideoSurface({
 
   useFocusEffect(
     useCallback(() => {
-      player.play();
+      setFocused(true);
       return () => {
+        setFocused(false);
         player.pause();
       };
     }, [player]),
   );
+
+  useEffect(() => {
+    if (active && focused) {
+      player.play();
+    } else {
+      player.pause();
+      if (!active) player.currentTime = 0;
+    }
+  }, [active, focused, player]);
 
   useEffect(() => {
     player.muted = muted;
@@ -106,6 +123,7 @@ function StoryVideoSurface({
   }, [onError, status?.status]);
 
   useEffect(() => {
+    if (!active) return;
     const duration =
       Number.isFinite(player.duration) && player.duration > 0
         ? Math.min(SNIPPET_SECONDS, player.duration)
@@ -115,7 +133,7 @@ function StoryVideoSurface({
       player.currentTime = 0;
     }
     onProgress(Math.max(0, Math.min(1, (current % duration) / duration)));
-  }, [onProgress, player, timeUpdate?.currentTime]);
+  }, [active, onProgress, player, timeUpdate?.currentTime]);
 
   return (
     <VideoView
@@ -135,6 +153,9 @@ export function StoryMomentsCard({
   name,
   age,
   prompt,
+  variant = "card",
+  hideIdentity = false,
+  onPressCard,
   onNextProfile,
   onPrevProfile,
   onRecord,
@@ -148,6 +169,9 @@ export function StoryMomentsCard({
   name?: string | null;
   age?: number | null;
   prompt?: string | null;
+  variant?: "card" | "hero";
+  hideIdentity?: boolean;
+  onPressCard?: () => void;
   onNextProfile?: () => void;
   onPrevProfile?: () => void;
   onRecord?: (slot: number) => void;
@@ -168,28 +192,61 @@ export function StoryMomentsCard({
   const hasVideo = Boolean(activeItem?.url);
   const [muted, setMuted] = useState(true);
   const [progress, setProgress] = useState(0);
-  const [videoFailed, setVideoFailed] = useState(false);
+  const [failedSlots, setFailedSlots] = useState<Record<string, boolean>>({});
+  const [cardWidth, setCardWidth] = useState(0);
 
   const prevItemsRef = useRef(items);
-  const dragX = useSharedValue(0);
-  const slideX = useSharedValue(0);
-  const cardStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: dragX.get() },
-      { rotate: `${(dragX.get() * 0.04).toFixed(2)}deg` },
-    ],
-  }));
-  const slideStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: slideX.get() }],
+  const cardWidthSV = useSharedValue(0);
+  const activeIndexSV = useSharedValue(activeIndex);
+  const trackX = useSharedValue(0);
+  const releaseVelocitySV = useSharedValue(0);
+  const countSV = useSharedValue(items.length);
+  const hasPrevProfileSV = useSharedValue(Boolean(onPrevProfile));
+  const hasNextProfileSV = useSharedValue(Boolean(onNextProfile));
+
+  const trackStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: trackX.get() }],
   }));
 
-  const triggerSlide = useCallback(
-    (direction: -1 | 1) => {
-      if (reduceMotion) return;
-      slideX.set(direction * 34);
-      slideX.set(withSpring(0, { duration: 240, dampingRatio: 0.88 }));
+  useEffect(() => {
+    activeIndexSV.set(activeIndex);
+    countSV.set(items.length);
+    hasPrevProfileSV.set(Boolean(onPrevProfile));
+    hasNextProfileSV.set(Boolean(onNextProfile));
+  }, [activeIndex, activeIndexSV, countSV, hasNextProfileSV, hasPrevProfileSV, items.length, onNextProfile, onPrevProfile]);
+
+  useEffect(() => {
+    if (cardWidth <= 0) return;
+    const targetX = -activeIndex * cardWidth;
+    if (reduceMotion) {
+      trackX.set(targetX);
+      releaseVelocitySV.set(0);
+      return;
+    }
+    const velocity = releaseVelocitySV.get();
+    releaseVelocitySV.set(0);
+    trackX.set(
+      withSpring(targetX, {
+        damping: 28,
+        stiffness: 320,
+        mass: 0.85,
+        overshootClamping: true,
+        velocity,
+        reduceMotion: ReduceMotion.System,
+      }),
+    );
+  }, [activeIndex, cardWidth, reduceMotion, releaseVelocitySV, trackX]);
+
+  const handleCardLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const nextWidth = Math.round(event.nativeEvent.layout.width);
+      if (nextWidth > 0 && nextWidth !== cardWidth) {
+        setCardWidth(nextWidth);
+        cardWidthSV.set(nextWidth);
+        trackX.set(-activeIndexSV.get() * nextWidth);
+      }
     },
-    [reduceMotion, slideX],
+    [activeIndexSV, cardWidth, cardWidthSV, trackX],
   );
 
   // Follow newly filled slot if it moved into the filled prefix.
@@ -207,14 +264,12 @@ export function StoryMomentsCard({
 
   useEffect(() => {
     setProgress(0);
-    setVideoFailed(false);
   }, [activeIndex, activeItem?.url]);
 
   const goPrev = useCallback(() => {
     if (!items.length) return;
     if (activeIndex > 0) {
       haptic("tap");
-      triggerSlide(-1);
       setRawIndex(activeIndex - 1);
       return;
     }
@@ -225,16 +280,14 @@ export function StoryMomentsCard({
     }
     if (items.length > 1) {
       haptic("tap");
-      triggerSlide(-1);
       setRawIndex(items.length - 1);
     }
-  }, [activeIndex, haptic, items.length, onPrevProfile, triggerSlide]);
+  }, [activeIndex, haptic, items.length, onPrevProfile]);
 
   const goNext = useCallback(() => {
     if (!items.length) return;
     if (activeIndex < items.length - 1) {
       haptic("tap");
-      triggerSlide(1);
       setRawIndex(activeIndex + 1);
       return;
     }
@@ -245,35 +298,81 @@ export function StoryMomentsCard({
     }
     if (items.length > 1) {
       haptic("tap");
-      triggerSlide(1);
       setRawIndex(0);
     }
-  }, [activeIndex, haptic, items.length, onNextProfile, triggerSlide]);
+  }, [activeIndex, haptic, items.length, onNextProfile]);
 
   const swipe = usePanGesture({
     enabled: items.length > 1 || Boolean(onPrevProfile) || Boolean(onNextProfile),
-    activeOffsetX: [-16, 16],
+    activeOffsetX: [-12, 12],
     failOffsetY: [-14, 14],
     onUpdate: ({ translationX }) => {
       "worklet";
       if (reduceMotion) return;
-      dragX.set(Math.max(-48, Math.min(48, translationX * 0.38)));
+      const width = cardWidthSV.get();
+      if (width <= 0) return;
+      const idx = activeIndexSV.get();
+      const count = countSV.get();
+      const base = -idx * width;
+      const atStart = idx === 0 && translationX > 0;
+      const atEnd = idx === count - 1 && translationX < 0;
+      if (atStart) {
+        const resistance = hasPrevProfileSV.get() ? 0.45 : 0.22;
+        trackX.set(base + translationX * resistance);
+        return;
+      }
+      if (atEnd) {
+        const resistance = hasNextProfileSV.get() ? 0.45 : 0.22;
+        trackX.set(base + translationX * resistance);
+        return;
+      }
+      trackX.set(base + Math.max(-width, Math.min(width, translationX)));
     },
     onDeactivate: ({ canceled, translationX, translationY, velocityX }) => {
       "worklet";
-      const direction = swipeDirection(translationX, translationY, velocityX, canceled);
-      if (direction === 1) {
-        dragX.set(0);
+      const width = cardWidthSV.get();
+      const idx = activeIndexSV.get();
+      const count = countSV.get();
+      const draggedEnough =
+        !canceled &&
+        width > 0 &&
+        Math.abs(translationX) > Math.abs(translationY) * 1.1 &&
+        Math.abs(translationX) >= width * 0.24;
+      const direction =
+        swipeDirection(translationX, translationY, velocityX, canceled) ||
+        (draggedEnough ? (translationX < 0 ? 1 : -1) : 0);
+
+      if (direction === 1 && idx < count - 1) {
+        releaseVelocitySV.set(velocityX);
         scheduleOnRN(goNext);
         return;
       }
-      if (direction === -1) {
-        dragX.set(0);
+      if (direction === -1 && idx > 0) {
+        releaseVelocitySV.set(velocityX);
         scheduleOnRN(goPrev);
         return;
       }
-      if (!reduceMotion && dragX.get() !== 0) {
-        dragX.set(withSpring(0, { duration: 320, dampingRatio: 0.84, velocity: velocityX * 0.2 }));
+      if (direction === 1 && idx === count - 1 && (hasNextProfileSV.get() || count > 1)) {
+        releaseVelocitySV.set(0);
+        scheduleOnRN(goNext);
+        if (!hasNextProfileSV.get() || reduceMotion) return;
+      }
+      if (direction === -1 && idx === 0 && (hasPrevProfileSV.get() || count > 1)) {
+        releaseVelocitySV.set(0);
+        scheduleOnRN(goPrev);
+        if (!hasPrevProfileSV.get() || reduceMotion) return;
+      }
+      if (!reduceMotion && width > 0) {
+        trackX.set(
+          withSpring(-idx * width, {
+            damping: 28,
+            stiffness: 320,
+            mass: 0.85,
+            overshootClamping: true,
+            velocity: velocityX,
+            reduceMotion: ReduceMotion.System,
+          }),
+        );
       }
     },
   });
@@ -287,70 +386,108 @@ export function StoryMomentsCard({
   }
 
   const caption = activeItem.prompt?.trim() || prompt?.trim() || "";
-  const identityLabel = name
-    ? `${name}${typeof age === "number" && age > 0 ? `, ${age}` : ""}`
-    : "";
+  const identityLabel =
+    !hideIdentity && name
+      ? `${name}${typeof age === "number" && age > 0 ? `, ${age}` : ""}`
+      : "";
   const showSideArrows = items.length > 1 || Boolean(onPrevProfile) || Boolean(onNextProfile);
-  const canManage = isSlotMode && Boolean(onRemove || onSetLead);
+  const canManage = isSlotMode && Boolean(onRemove || onSetLead || onRecord || onUpload);
   const isLead = activeIndex === 0 && hasVideo;
   const emptyBg = isDark ? palette.muted : "#F7F4EF";
   const emptyTrackBg = isDark ? "rgba(255, 255, 255, 0.24)" : "rgba(30, 24, 23, 0.16)";
   const emptyTrackFill = isDark ? "#ffffff" : "#1e1817";
+  const isHero = variant === "hero";
+
+  const renderSlide = (item: NormalizedSlot, idx: number, slideWidth?: number) => {
+    const slideHasVideo = Boolean(item.url);
+    const shouldMountVideo = slideHasVideo && Math.abs(idx - activeIndex) <= 1;
+    const failedKey = `${item.slot}:${item.url}:${item.revision ?? 0}`;
+    const slideFailed = Boolean(failedSlots[failedKey]);
+    return (
+      <View
+        key={`${item.slot}:${idx}`}
+        style={
+          slideWidth
+            ? { width: slideWidth, height: "100%", overflow: "hidden" }
+            : StyleSheet.absoluteFill
+        }
+      >
+        {shouldMountVideo ? (
+          <>
+            <StoryVideoSurface
+              key={`${item.url}:${item.revision ?? 0}`}
+              url={item.url}
+              muted={muted}
+              active={idx === activeIndex}
+              onProgress={setProgress}
+              onError={() => setFailedSlots((prev) => ({ ...prev, [failedKey]: true }))}
+            />
+
+            {slideFailed && (
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  {
+                    backgroundColor: "rgba(0,0,0,0.72)",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    paddingHorizontal: 24,
+                  },
+                ]}
+              >
+                <Text accessibilityRole="alert" style={{ color: "#ffffff", textAlign: "center" }}>
+                  Moment sa nepodarilo načítať.
+                </Text>
+              </View>
+            )}
+          </>
+        ) : null}
+      </View>
+    );
+  };
 
   return (
     <GestureDetector gesture={swipe} touchAction="pan-y">
-      <Animated.View
+      <View
+        onLayout={handleCardLayout}
         accessibilityLabel={`Profilové video ${activeIndex + 1}`}
-        style={[
-          {
-            width: "100%",
-            maxWidth: 400,
-            alignSelf: "center",
-            aspectRatio: 4 / 5,
-            borderRadius: 24,
-            borderCurve: "continuous",
-            overflow: "hidden",
-            backgroundColor: hasVideo ? "#121011" : emptyBg,
-            borderWidth: hasVideo ? 0 : 1,
-            borderColor: palette.border,
-            boxShadow: hasVideo
+        style={{
+          width: "100%",
+          maxWidth: isHero ? undefined : 400,
+          alignSelf: "center",
+          aspectRatio: 4 / 5,
+          borderRadius: isHero ? 0 : 24,
+          borderCurve: "continuous",
+          overflow: "hidden",
+          backgroundColor: hasVideo ? "#121011" : emptyBg,
+          borderWidth: isHero || hasVideo ? 0 : 1,
+          borderColor: palette.border,
+          boxShadow: isHero
+            ? undefined
+            : hasVideo
               ? "0 18px 40px -14px rgba(0, 0, 0, 0.45)"
               : "0 12px 28px -14px rgba(30, 24, 23, 0.16)",
-          },
-          cardStyle,
-        ]}
+        }}
       >
-        <Animated.View style={[StyleSheet.absoluteFill, slideStyle]}>
-          {hasVideo ? (
-            <>
-              <StoryVideoSurface
-                key={activeItem.url}
-                url={activeItem.url}
-                muted={muted}
-                onProgress={setProgress}
-                onError={() => setVideoFailed(true)}
-              />
-
-              {videoFailed && (
-                <View
-                  style={[
-                    StyleSheet.absoluteFill,
-                    {
-                      backgroundColor: "rgba(0,0,0,0.72)",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      paddingHorizontal: 24,
-                    },
-                  ]}
-                >
-                  <Text accessibilityRole="alert" style={{ color: "#ffffff", textAlign: "center" }}>
-                    Moment sa nepodarilo načítať.
-                  </Text>
-                </View>
-              )}
-            </>
-          ) : null}
-        </Animated.View>
+        {cardWidth > 0 ? (
+          <Animated.View
+            style={[
+              {
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                left: 0,
+                width: cardWidth * items.length,
+                flexDirection: "row",
+              },
+              trackStyle,
+            ]}
+          >
+            {items.map((item, idx) => renderSlide(item, idx, cardWidth))}
+          </Animated.View>
+        ) : (
+          renderSlide(activeItem, activeIndex)
+        )}
 
         {/* Left & right third tap zones (placed beneath interactive controls) */}
         <View
@@ -363,7 +500,16 @@ export function StoryMomentsCard({
             onPress={goPrev}
             style={{ flex: 1 }}
           />
-          <View pointerEvents="none" style={{ flex: 1 }} />
+          {onPressCard ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Zobraziť profil"
+              onPress={onPressCard}
+              style={{ flex: 1 }}
+            />
+          ) : (
+            <View pointerEvents="none" style={{ flex: 1 }} />
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Nasledujúci moment"
@@ -578,7 +724,6 @@ export function StoryMomentsCard({
                 onPress={() => {
                   if (isLead || busy) return;
                   haptic("tap");
-                  triggerSlide(-1);
                   onSetLead(activeItem.slot);
                   setRawIndex(0);
                 }}
@@ -599,6 +744,29 @@ export function StoryMomentsCard({
                   color={isLead ? "#FFD166" : "#ffffff"}
                   fill={isLead ? "#FFD166" : "none"}
                 />
+              </Pressable>
+            )}
+            {onRecord && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Nahrať video ${activeItem.slot + 1} znova`}
+                accessibilityState={{ disabled: busy }}
+                disabled={busy}
+                hitSlop={6}
+                onPress={() => onRecord(activeItem.slot)}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: "rgba(0, 0, 0, 0.48)",
+                  borderWidth: 1,
+                  borderColor: "rgba(255, 255, 255, 0.18)",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: busy ? 0.38 : 1,
+                }}
+              >
+                <Camera size={16} color="#ffffff" />
               </Pressable>
             )}
             {onRemove && (
@@ -779,7 +947,7 @@ export function StoryMomentsCard({
             </View>
           </>
         )}
-      </Animated.View>
+      </View>
     </GestureDetector>
   );
 }

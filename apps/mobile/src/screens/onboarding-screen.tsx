@@ -1,6 +1,5 @@
-import { useEvent } from "expo";
 import { useRouter } from "expo-router";
-import { Check, ChevronDown, Mic, Music, Pause, Play } from "lucide-react-native";
+import { Check, Mic, Music } from "lucide-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -12,7 +11,6 @@ import {
   View,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import { useVideoPlayer, VideoView } from "expo-video";
 import Animated, { FadeInUp, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -36,6 +34,7 @@ import { NebulaOrb } from "@/components/nebula-orb";
 import { PressureTest } from "@/components/pressure-test";
 import { PriorityBankroll, priorityDraftKey } from "@/components/priority-bankroll";
 import { ProfileSong, VoiceIntroPlayer } from "@/components/profile-card-details";
+import { StoryMomentsCard } from "@/components/story-moments-card";
 import { VideoRecorderModal } from "@/components/video-recorder-modal";
 import { VoiceIntroDrawer } from "@/components/voice-intro-drawer";
 import { useAuth } from "@/lib/auth-context";
@@ -221,7 +220,6 @@ export function OnboardingScreen({ userId }: { userId: string }) {
     () => profile?.favoriteSong ?? null,
   );
   const mediaPause = useRef<{ voice?: () => void; song?: () => void }>({});
-  const [optionalOpen, setOptionalOpen] = useState(false);
   const [mirrorChoice, setMirrorChoice] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -241,8 +239,8 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   const clips = SLOTS.map(
     (slot) => localClips[slot] ?? (pendingDeletes.includes(slot) ? null : remoteClips[slot]),
   );
-  const firstSlot = Math.max(0, clips.findIndex(Boolean));
-  const hasClip = clips.some(Boolean);
+  const filledCount = clips.filter(Boolean).length;
+  const hasClip = filledCount > 0;
 
   useEffect(() => {
     if (!completed) kv.set(draftKey, JSON.stringify(draft));
@@ -682,23 +680,6 @@ export function OnboardingScreen({ userId }: { userId: string }) {
     );
   }
 
-  const videoSlot = (slot: number) => (
-    <View key={slot} style={{ gap: 12, paddingVertical: 8 }}>
-      {clips[slot] && (
-        <SnippetPreview key={`${clips[slot]}:${clipRevisions[slot] ?? 0}`} uri={clips[slot]} />
-      )}
-      {action(clips[slot] ? "Nahrať znova" : "Nahrať kamerou", () => setRecorderSlot(slot), {
-        disabled: saving,
-      })}
-      {action("Vybrať z galérie", () => void chooseGallery(slot), {
-        secondary: true,
-        disabled: saving,
-      })}
-      {clips[slot] &&
-        action("Odstrániť video", () => removeClip(slot), { secondary: true, disabled: saving })}
-    </View>
-  );
-
   return (
     <KeyboardAvoidingView
       behavior={process.env.EXPO_OS === "ios" ? "padding" : "height"}
@@ -911,55 +892,31 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                   </Text>
                   {heading(
                     "Pridaj krátke video",
-                    "Pridaj jedno trojsekundové video. Ľudia v rozhovore ho uvidia, až keď s tým obaja súhlasíte. Ďalšie tri videá sú voliteľné.",
+                    "Pridaj aspoň jedno trojsekundové video. Ľudia v rozhovore ho uvidia, až keď s tým obaja súhlasíte. Potiahnutím doprava môžeš pridať ďalšie tri.",
                   )}
-                  <View style={panelStyle}>
-                    <Text
-                      accessibilityRole="header"
-                      style={{
-                        color: palette.foreground,
-                        fontSize: 20,
-                        fontFamily: typography.strong,
-                      }}
-                    >
-                      {hasClip ? "Prvé video" : "Prvé video do profilu"}
-                    </Text>
-                    {videoSlot(firstSlot)}
-                  </View>
-                  <View style={panelStyle}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: optionalOpen }}
-                      onPress={() => setOptionalOpen((value) => !value)}
-                      style={{
-                        minHeight: 44,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 8,
-                      }}
-                    >
-                      <Text style={{ ...fieldLabel, flexShrink: 1 }}>
-                        Ďalšie videá{" "}
-                        <Text style={{ color: palette.mutedForeground, fontWeight: "400" }}>
-                          (voliteľné)
-                        </Text>
-                      </Text>
-                      <ChevronDown
-                        size={20}
-                        color={palette.mutedForeground}
-                        style={{ transform: [{ rotate: optionalOpen ? "180deg" : "0deg" }] }}
-                      />
-                    </Pressable>
-                    {optionalOpen && SLOTS.filter((slot) => slot !== firstSlot).map(videoSlot)}
-                  </View>
+                  <StoryMomentsCard
+                    slots={SLOTS.map((slot) => ({
+                      slot,
+                      url: clips[slot] || "",
+                      revision: clipRevisions[slot] ?? 0,
+                    }))}
+                    name={name.trim() || undefined}
+                    age={age}
+                    busy={saving}
+                    onRecord={(slot) => {
+                      haptic("tap");
+                      setRecorderSlot(slot);
+                    }}
+                    onUpload={(slot) => void chooseGallery(slot)}
+                    onRemove={removeClip}
+                  />
+                  <Text style={{ color: palette.mutedForeground, textAlign: "center", fontSize: 13 }}>
+                    {`Nahrané videomomenty: ${filledCount} / ${SLOTS.length} · Videá sa prehrávajú bez zvuku.`}
+                  </Text>
                   {action(saving ? "Ukladám video…" : "Pokračovať", saveSnippets, {
                     busy: saving,
                     disabled: !hasClip || saving,
                   })}
-                  <Text style={{ color: palette.mutedForeground, textAlign: "center" }}>
-                    Videá sa prehrávajú bez zvuku.
-                  </Text>
                 </>
               )}
 
@@ -1359,88 +1316,3 @@ export function OnboardingScreen({ userId }: { userId: string }) {
 }
 
 const STAGE_ENTRANCE = FadeInUp.duration(270).reduceMotion(ReduceMotion.System);
-
-function SnippetPreview({ uri }: { uri: string }) {
-  const { palette } = useAppTheme();
-  const reduceMotion = useReducedMotion();
-  const player = useVideoPlayer(uri, (clip) => {
-    clip.loop = true;
-    clip.muted = true;
-    clip.timeUpdateEventInterval = 0.2;
-    if (!reduceMotion) clip.play();
-  });
-  const [playing, setPlaying] = useState(!reduceMotion);
-  const status = useEvent(player, "statusChange");
-
-  useEffect(() => {
-    const listener = player.addListener("timeUpdate", ({ currentTime }) => {
-      if (currentTime < 3) return;
-      player.currentTime = 0;
-    });
-    const ended = player.addListener("playToEnd", () => {
-      player.currentTime = 0;
-      if (playing) player.play();
-    });
-    return () => {
-      listener.remove();
-      ended.remove();
-    };
-  }, [player, playing]);
-
-  return (
-    <View style={{ gap: 6, alignItems: "center" }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={playing ? "Pozastaviť ukážku videa" : "Prehrať ukážku videa"}
-        onPress={() => {
-          if (playing) player.pause();
-          else player.play();
-          setPlaying(!playing);
-        }}
-        style={{
-          width: "100%",
-          maxWidth: 260,
-          aspectRatio: 4 / 5,
-          borderRadius: 18,
-          borderCurve: "continuous",
-          overflow: "hidden",
-          backgroundColor: "#151214",
-        }}
-      >
-        <VideoView
-          player={player}
-          nativeControls={false}
-          contentFit="cover"
-          surfaceType="textureView"
-          pointerEvents="none"
-          style={{ width: "100%", height: "100%" }}
-        />
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            right: 10,
-            bottom: 10,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 5,
-            paddingHorizontal: 10,
-            paddingVertical: 6,
-            borderRadius: 999,
-            backgroundColor: "rgba(21, 18, 20, 0.72)",
-          }}
-        >
-          {playing ? <Pause size={13} color="#ffffff" /> : <Play size={13} color="#ffffff" />}
-          <Text style={{ color: "#ffffff", fontSize: 12, fontFamily: typography.strong }}>
-            {playing ? "Prehráva sa" : "Prehrať"}
-          </Text>
-        </View>
-      </Pressable>
-      {status?.status === "error" && (
-        <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 13 }}>
-          Video sa nepodarilo načítať.
-        </Text>
-      )}
-    </View>
-  );
-}
