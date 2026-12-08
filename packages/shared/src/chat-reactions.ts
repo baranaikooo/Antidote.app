@@ -1,3 +1,6 @@
+export const MESSAGE_REACTION_EMOJIS = ["❤️", "😂", "😮", "👍", "😢", "🔥"] as const;
+export type MessageReactionEmoji = (typeof MESSAGE_REACTION_EMOJIS)[number];
+
 export const CHAT_GIFS = [
   { id: "EKrFksrzxQxlb5ahiq", label: "Ahoj" },
   { id: "MPxg9U887PS0B8XT4J", label: "Pozdrav" },

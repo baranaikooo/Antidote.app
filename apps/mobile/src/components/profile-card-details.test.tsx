@@ -41,6 +41,7 @@ vi.mock("lucide-react-native", () => ({
   Mic: () => null,
   Pause: () => null,
   Play: () => null,
+  ShieldCheck: () => null,
 }));
 vi.mock("@/typography", () => ({ typography: { title: "title" } }));
 vi.mock("expo-audio", () => ({

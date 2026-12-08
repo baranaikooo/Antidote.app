@@ -892,6 +892,33 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
         {activeTab === "overview" ? (
           <View style={{ gap: 14 }}>
+            {completeness < 100 && (
+              <View style={{ ...panel, gap: 8 }}>
+                <Text style={{ color: palette.foreground, fontWeight: "700", fontSize: 14 }}>
+                  Dokonči profil ({completeness} %)
+                </Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  {answered.length === 0 && (
+                    <ProfileAction
+                      label="+ Profilová otázka"
+                      onPress={() => openEditor("edit", "questions")}
+                    />
+                  )}
+                  {!introExists && (
+                    <ProfileAction label="+ Hlasová vizitka" onPress={() => openSheet("voice")} />
+                  )}
+                  {!profile.favoriteSong && (
+                    <ProfileAction label="+ Spotify skladba" onPress={() => openSheet("music")} />
+                  )}
+                  {filled.length === 0 && (
+                    <ProfileAction
+                      label="+ Videomoment"
+                      onPress={() => openEditor("edit", "moments")}
+                    />
+                  )}
+                </View>
+              </View>
+            )}
             <View style={{ flexDirection: "row", gap: 10 }}>
               <MotionPressable
                 accessibilityRole="button"

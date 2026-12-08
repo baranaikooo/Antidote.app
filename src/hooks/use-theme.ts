@@ -1,6 +1,4 @@
-import { Capacitor, SystemBars, SystemBarType } from "@capacitor/core";
 import { useEffect, useState } from "react";
-import { AppChrome } from "@/lib/app-chrome";
 import type { ThemeMode } from "@/lib/resonance";
 
 export function useTheme(): [ThemeMode, (m: ThemeMode) => void] {
@@ -18,16 +16,9 @@ export function useTheme(): [ThemeMode, (m: ThemeMode) => void] {
       document
         .querySelector('meta[name="theme-color"]')
         ?.setAttribute("content", dark ? "#151214" : "#f3f1ee");
-      if (Capacitor.isPluginAvailable("AppChrome")) {
-        void AppChrome.setTheme({ dark }).catch(() => {});
-      }
     }
 
     applyTheme(systemTheme.matches);
-    if (Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable("SystemBars")) {
-      void SystemBars.show({ bar: SystemBarType.StatusBar }).catch(() => {});
-      void SystemBars.show({ bar: SystemBarType.NavigationBar }).catch(() => {});
-    }
     try {
       localStorage.setItem("reson:theme", mode);
     } catch {

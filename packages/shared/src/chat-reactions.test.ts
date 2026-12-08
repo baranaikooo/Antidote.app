@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { FEATURED_GIFS, matchFeaturedGifs, readChatGif } from "./chat-reactions";
+import {
+  FEATURED_GIFS,
+  MESSAGE_REACTION_EMOJIS,
+  matchFeaturedGifs,
+  readChatGif,
+} from "./chat-reactions";
+import { toRankedMatch } from "./resonance";
 
 describe("chat GIFs", () => {
   it("reads messages containing either a featured GIF or a Klipy result", () => {
@@ -22,5 +28,21 @@ describe("chat GIFs", () => {
     expect(matchFeaturedGifs("prekvapena macka").map(({ label }) => label)).toEqual([
       "Prekvapená mačka",
     ]);
+  });
+
+  it("exposes supported message reaction emojis and maps liveness verification on matches", () => {
+    expect(MESSAGE_REACTION_EMOJIS).toHaveLength(6);
+    const ranked = toRankedMatch({
+      id: "u1",
+      name: "Eva",
+      age: 26,
+      city: "Košice",
+      top_priority: "rodina",
+      shared_reflection: null,
+      distance_km: 12,
+      score: 88,
+      liveness_verified: true,
+    });
+    expect(ranked.livenessVerified).toBe(true);
   });
 });

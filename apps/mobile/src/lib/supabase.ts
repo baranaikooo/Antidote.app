@@ -10,6 +10,7 @@ import {
   readProfileCustomization,
   readSituationScores,
   type ChatMessage,
+  type MessageReaction,
   type ProfileCustomization,
   type UserProfile,
   featuredProfileAnswer,
@@ -542,6 +543,7 @@ export async function fetchUserProfile(
     voiceIntroPath,
     voiceIntroUrl,
     voiceIntroDuration,
+    verifiedOnly: Boolean(data.verified_only),
     cognitiveDepth: data.cognitive_depth,
     conscientiousness: data.conscientiousness,
     extraversion: data.extraversion,
@@ -574,6 +576,7 @@ export type SavedMessageRow = {
   sender_id: string;
   message_text: string | null;
   reply_context: string | null;
+  reply_to_message_id: string | null;
   media_url: string | null;
   duration: number | null;
   created_at: string;
@@ -586,6 +589,7 @@ export async function saveChatMessage(
   gifUrl?: string,
   messageId: string = createUuid(),
   replyContext?: string,
+  replyToMessageId?: string,
 ): Promise<SavedMessageRow> {
   const { data, error } = await supabase
     .from("messages")
@@ -595,6 +599,7 @@ export async function saveChatMessage(
       sender_id: senderId,
       message_text: text,
       reply_context: replyContext,
+      reply_to_message_id: replyToMessageId ?? null,
       media_url: gifUrl ?? null,
       duration: null,
     })
@@ -633,7 +638,9 @@ export async function fetchChatMessages(
 ): Promise<{ messages: ChatMessage[]; olderCursor: ChatMessageCursor | null }> {
   const query = supabase
     .from("messages")
-    .select("id, sender_id, message_text, reply_context, created_at, media_url, duration")
+    .select(
+      "id, sender_id, message_text, reply_context, reply_to_message_id, created_at, media_url, duration",
+    )
     .eq("match_id", matchId)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
@@ -655,28 +662,74 @@ export async function fetchChatMessages(
   const orderedRows = rows.reverse();
   const voiceIndices: number[] = [];
   const voicePaths: string[] = [];
+  const imageIndices: number[] = [];
+  const imagePaths: string[] = [];
   orderedRows.forEach((m, index) => {
     if (m.duration && m.media_url) {
       voiceIndices.push(index);
       voicePaths.push(m.media_url);
+    } else if (!m.duration && m.media_url?.startsWith("chat-images/")) {
+      imageIndices.push(index);
+      imagePaths.push(m.media_url.slice("chat-images/".length));
     }
   });
-  const signedVoiceUrls = voicePaths.length
-    ? await getSignedMediaUrls("voice-messages", voicePaths)
-    : [];
+  const rowIds = orderedRows.map((row) => row.id);
+  const [signedVoiceUrls, signedImageUrls, reactionsResult] = await Promise.all([
+    voicePaths.length ? getSignedMediaUrls("voice-messages", voicePaths) : Promise.resolve([]),
+    imagePaths.length ? getSignedMediaUrls("chat-images", imagePaths) : Promise.resolve([]),
+    rowIds.length
+      ? supabase.from("message_reactions").select("message_id, user_id, emoji").in("message_id", rowIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
   const voiceUrlByRowIndex = new Map<number, string>();
   voiceIndices.forEach((rowIdx, i) => {
     voiceUrlByRowIndex.set(rowIdx, signedVoiceUrls[i] ?? "");
   });
+  const imageUrlByRowIndex = new Map<number, string>();
+  imageIndices.forEach((rowIdx, i) => {
+    imageUrlByRowIndex.set(rowIdx, signedImageUrls[i] ?? "");
+  });
+
+  const reactionsByMessage = new Map<string, MessageReaction[]>();
+  if (!reactionsResult.error && reactionsResult.data) {
+    const grouped = new Map<string, Map<string, { count: number; mine: boolean }>>();
+    for (const r of reactionsResult.data as { message_id: string; user_id: string; emoji: string }[]) {
+      let byEmoji = grouped.get(r.message_id);
+      if (!byEmoji) {
+        byEmoji = new Map();
+        grouped.set(r.message_id, byEmoji);
+      }
+      const entry = byEmoji.get(r.emoji) ?? { count: 0, mine: false };
+      entry.count += 1;
+      if (r.user_id === myUserId) entry.mine = true;
+      byEmoji.set(r.emoji, entry);
+    }
+    for (const [msgId, byEmoji] of grouped) {
+      reactionsByMessage.set(
+        msgId,
+        Array.from(byEmoji.entries()).map(([emoji, info]) => ({
+          emoji,
+          count: info.count,
+          mine: info.mine,
+        })),
+      );
+    }
+  }
 
   const messages: ChatMessage[] = orderedRows.map((m, index) => {
     const signedAudioUrl = voiceUrlByRowIndex.get(index);
+    const signedImageUrl = imageUrlByRowIndex.get(index);
     const media =
       m.duration && m.media_url
         ? signedAudioUrl
           ? { kind: "audio" as const, url: signedAudioUrl, duration: m.duration }
           : undefined
-        : readChatGif(m.media_url);
+        : m.media_url?.startsWith("chat-images/")
+          ? signedImageUrl
+            ? { kind: "image" as const, url: signedImageUrl, label: "Fotka" }
+            : undefined
+          : readChatGif(m.media_url);
     return {
       id: m.id,
       from: m.sender_id === myUserId ? "me" : "them",
@@ -688,6 +741,8 @@ export async function fetchChatMessages(
             : "Staršia obrazová príloha už nie je dostupná."
           : ""),
       replyContext: m.reply_context || undefined,
+      replyToMessageId: m.reply_to_message_id || undefined,
+      reactions: reactionsByMessage.get(m.id),
       ts: new Date(m.created_at).getTime(),
       createdAt: m.created_at,
       media,
@@ -787,6 +842,72 @@ export async function uploadVoiceMessageFile(
     throw dbError;
   }
   return dbData;
+}
+
+function inferImageMimeFromUri(uri: string): { contentType: string; ext: "jpg" | "png" | "webp" } {
+  const lower = uri.toLowerCase();
+  if (lower.endsWith(".png")) return { contentType: "image/png", ext: "png" };
+  if (lower.endsWith(".webp")) return { contentType: "image/webp", ext: "webp" };
+  return { contentType: "image/jpeg", ext: "jpg" };
+}
+
+export async function sendChatImageFile(
+  matchId: string,
+  senderId: string,
+  fileUri: string,
+  messageId: string = createUuid(),
+  replyToMessageId?: string,
+): Promise<{ row: SavedMessageRow; signedUrl: string }> {
+  const bytes = await readFileBytes(fileUri);
+  if (bytes.byteLength > 8_388_608) {
+    throw new Error("Obrázok môže mať najviac 8 MB.");
+  }
+  const { contentType, ext } = inferImageMimeFromUri(fileUri);
+  const path = `${senderId}/${matchId}_${messageId}.${ext}`;
+  const { error: uploadError } = await supabase.storage
+    .from("chat-images")
+    .upload(path, bytes, { contentType, upsert: false });
+  if (uploadError && String(uploadError.statusCode) !== "409") {
+    throw uploadError;
+  }
+
+  const { data: row, error: dbError } = await supabase
+    .from("messages")
+    .insert({
+      id: messageId,
+      match_id: matchId,
+      sender_id: senderId,
+      media_url: `chat-images/${path}`,
+      duration: null,
+      message_text: null,
+      reply_to_message_id: replyToMessageId ?? null,
+    })
+    .select()
+    .single();
+  if (dbError) throw dbError;
+  const signedUrl = await getSignedMediaUrl("chat-images", path);
+  return { row, signedUrl };
+}
+
+export async function toggleMessageReaction(
+  messageId: string,
+  userId: string,
+  emoji: string,
+  removeCurrent: boolean,
+): Promise<void> {
+  if (removeCurrent) {
+    const { error } = await supabase
+      .from("message_reactions")
+      .delete()
+      .eq("message_id", messageId)
+      .eq("user_id", userId);
+    if (error) throw error;
+    return;
+  }
+  const { error } = await supabase
+    .from("message_reactions")
+    .upsert({ message_id: messageId, user_id: userId, emoji }, { onConflict: "message_id,user_id" });
+  if (error) throw error;
 }
 
 export async function submitQuestionVoiceFile(

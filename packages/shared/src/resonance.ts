@@ -867,6 +867,7 @@ export type UserProfile = {
   voiceIntroUrl?: string | null;
   voiceIntroDuration?: number | null;
   verifiedAt?: string; // ISO timestamp of verification
+  verifiedOnly?: boolean;
   status?: "ACTIVE" | "FROZEN" | "BANNED";
   haptic_profile?: "STEALTH" | "TACTILE" | "MECHANICAL";
   geo_density?: "ECO_5KM" | "BALANCED_2KM" | "HIGH_FREQ_500M";
@@ -927,6 +928,7 @@ export type RecommendationRow = {
   priority_distribution?: unknown;
   voice_intro_path?: string | null;
   voice_intro_duration?: number | null;
+  liveness_verified?: boolean;
   distance_km: number | null;
   score: number;
 };
@@ -939,6 +941,7 @@ export type RankedMatch = Omit<
   | "priority_distribution"
   | "voice_intro_path"
   | "voice_intro_duration"
+  | "liveness_verified"
 > & {
   city: string;
   distanceKm?: number;
@@ -946,6 +949,7 @@ export type RankedMatch = Omit<
   priorityDistribution?: PriorityDistribution;
   voiceIntroPath?: string | null;
   voiceIntroDuration?: number | null;
+  livenessVerified?: boolean;
 };
 
 export const MAX_MATCH_PHOTOS = 6;
@@ -974,6 +978,7 @@ export function toRankedMatch(row: RecommendationRow): RankedMatch {
     priorityDistribution: readPriorityDistribution(row.priority_distribution),
     voiceIntroPath,
     voiceIntroDuration,
+    livenessVerified: Boolean(row.liveness_verified),
     distanceKm: row.distance_km ?? undefined,
     score: row.score,
   };
@@ -981,11 +986,19 @@ export function toRankedMatch(row: RecommendationRow): RankedMatch {
 
 // ============ Conversations (text DMs after voice chamber) ============
 
+export type MessageReaction = {
+  emoji: string;
+  count: number;
+  mine: boolean;
+};
+
 export type ChatMessage = {
   id: string;
   from: "me" | "them";
   text: string;
   replyContext?: string;
+  replyToMessageId?: string;
+  reactions?: MessageReaction[];
   ts: number;
   createdAt?: string;
   media?: { kind: "image" | "gif" | "audio"; url: string; duration?: number; label?: string };

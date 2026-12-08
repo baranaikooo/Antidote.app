@@ -1,7 +1,4 @@
 import { createClient, type AuthChangeEvent, type Session } from "@supabase/supabase-js";
-import { Capacitor } from "@capacitor/core";
-import { App } from "@capacitor/app";
-import { Browser } from "@capacitor/browser";
 import { APP_ORIGIN, GOOGLE_AUTH_RELAY_ORIGIN, LEGACY_APP_ORIGIN } from "./app-origins";
 import { ChatMessage, type UserProfile } from "./resonance";
 import { readPriorityDistribution } from "./priority-distribution";
@@ -26,42 +23,14 @@ const supabaseAnonKey = sanitize(
   (import.meta.env.VITE_SUPABASE_ANON_KEY as string) || fallbackTestKey,
 );
 
-const isNative = typeof window !== "undefined" && Capacitor.isNativePlatform();
-
 export const supabase = createClient(supabaseUrl || "", supabaseAnonKey || "", {
   auth: {
     flowType: "pkce",
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: !isNative,
+    detectSessionInUrl: true,
   },
 });
-
-if (isNative) {
-  let lastCode: string | undefined;
-  const handleAuthUrl = async (url: string) => {
-    const callback = new URL(url);
-    if (callback.protocol !== "antidote:" || callback.hostname !== "auth") return;
-
-    const code = callback.searchParams.get("code");
-    if (!code || code === lastCode) return;
-
-    lastCode = code;
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) throw error;
-    if (Capacitor.isPluginAvailable("Browser")) await Browser.close();
-  };
-  const reportCallbackFailure = () =>
-    console.warn("Antidote could not complete the Google sign-in callback.");
-  void App.addListener("appUrlOpen", ({ url }) => {
-    void handleAuthUrl(url).catch(reportCallbackFailure);
-  }).catch(reportCallbackFailure);
-  void App.getLaunchUrl()
-    .then((result) => {
-      if (result?.url) return handleAuthUrl(result.url);
-    })
-    .catch(reportCallbackFailure);
-}
 
 export const supabaseLogs: string[] = [];
 let logListener: ((msg: string) => void) | null = null;
@@ -89,12 +58,8 @@ export type AuthError = {
 export async function signInWithGoogle() {
   const origin = window.location.origin;
   const isProductionOrigin = origin === APP_ORIGIN || origin === LEGACY_APP_ORIGIN;
-  const needsRelay = isNative || isProductionOrigin;
-  const redirectTo = new URL("/", needsRelay ? GOOGLE_AUTH_RELAY_ORIGIN : origin);
-  if (isNative) {
-    if (!Capacitor.isPluginAvailable("Browser")) throw new Error("System browser unavailable");
-    redirectTo.searchParams.set("native_auth", "1");
-  } else if (isProductionOrigin) {
+  const redirectTo = new URL("/", isProductionOrigin ? GOOGLE_AUTH_RELAY_ORIGIN : origin);
+  if (isProductionOrigin) {
     redirectTo.searchParams.set("web_auth", origin === APP_ORIGIN ? "primary" : "1");
   }
 
@@ -102,17 +67,12 @@ export async function signInWithGoogle() {
     provider: "google",
     options: {
       redirectTo: redirectTo.href,
-      skipBrowserRedirect: isNative,
     },
   });
 
   if (error) {
     console.error("Google sign-in error:", error);
     throw error;
-  }
-
-  if (isNative && data.url) {
-    await Browser.open({ url: data.url });
   }
 
   return data;

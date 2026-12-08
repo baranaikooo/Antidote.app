@@ -1,7 +1,5 @@
-// Hybrid haptics wrapper: Uses Native Capacitor API on mobile, falls back to Vibration API on web.
+// Web haptics wrapper using the browser Vibration API.
 import { useCallback } from "react";
-import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
-import { Capacitor } from "@capacitor/core";
 
 export type HapticPattern =
   | "tap"
@@ -39,62 +37,6 @@ export async function haptic(p: HapticPattern) {
       : "TACTILE";
   if (profile === "STEALTH") return;
 
-  // 1. NATIVE CAPACITOR HAPTICS (iOS/Android APK)
-  if (Capacitor.isNativePlatform()) {
-    try {
-      if (profile === "MECHANICAL") {
-        // Boost everything to Heavy or Error/Warning notifications
-        switch (p) {
-          case "error":
-          case "destructive":
-            await Haptics.notification({ type: NotificationType.Error });
-            break;
-          case "success":
-            await Haptics.notification({ type: NotificationType.Success });
-            break;
-          case "warning":
-            await Haptics.notification({ type: NotificationType.Warning });
-            break;
-          default:
-            await Haptics.impact({ style: ImpactStyle.Heavy });
-            break;
-        }
-      } else {
-        // TACTILE (Standard tactile feedback)
-        switch (p) {
-          case "tap":
-          case "send":
-          case "tick":
-            await Haptics.impact({ style: ImpactStyle.Light });
-            break;
-          case "phase":
-          case "recording":
-          case "reveal":
-          case "medium":
-            await Haptics.impact({ style: ImpactStyle.Medium });
-            break;
-          case "heavy":
-            await Haptics.impact({ style: ImpactStyle.Heavy });
-            break;
-          case "warning":
-            await Haptics.notification({ type: NotificationType.Warning });
-            break;
-          case "error":
-          case "destructive":
-            await Haptics.notification({ type: NotificationType.Error });
-            break;
-          case "success":
-            await Haptics.notification({ type: NotificationType.Success });
-            break;
-        }
-      }
-      return; // Ak natívna haptika zbehla, nepokračujeme na webový fallback
-    } catch (e) {
-      console.warn("[Haptics] Native API failed, falling back to web vibration", e);
-    }
-  }
-
-  // 2. GRACEFUL DEGRADATION: WEB VIBRATION API FALLBACK
   if (typeof navigator === "undefined") return;
   const nav = navigator as Navigator & { vibrate?: (pattern: number | number[]) => boolean };
   if (typeof nav.vibrate !== "function") return;
