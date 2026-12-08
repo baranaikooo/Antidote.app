@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pickSnippetVideo } from "./snippet-video";
-import { SNIPPET_MAX_BYTES } from "./snippet-video-limits";
+import { SNIPPET_MAX_BYTES, stableVideoKey, toCachedVideoSource } from "./snippet-video-limits";
 
 const mocks = vi.hoisted(() => ({
   pick: vi.fn(),
@@ -56,5 +56,19 @@ describe("profile video picker", () => {
     chooseClip(null, SNIPPET_MAX_BYTES + 1);
     await expect(pickSnippetVideo()).rejects.toThrow("30 MB");
     expect(mocks.createPlayer).not.toHaveBeenCalled();
+  });
+
+  it("stabilizes signed video keys and enables caching only for remote URLs", () => {
+    expect(
+      stableVideoKey("https://cdn.example/storage/v1/object/sign/media-snippets/u1/0.mp4?token=abc"),
+    ).toBe("https://cdn.example/storage/v1/object/sign/media-snippets/u1/0.mp4");
+    expect(stableVideoKey("https://cdn.example/video.mp4?v=2")).toBe(
+      "https://cdn.example/video.mp4?v=2",
+    );
+    expect(toCachedVideoSource("https://cdn.example/video.mp4")).toEqual({
+      uri: "https://cdn.example/video.mp4",
+      useCaching: true,
+    });
+    expect(toCachedVideoSource("file:///local/clip.mp4")).toBe("file:///local/clip.mp4");
   });
 });

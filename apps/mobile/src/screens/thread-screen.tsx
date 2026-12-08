@@ -661,6 +661,8 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     queryKey: ["shared-videos", matchId, partner?.id, userId],
     enabled: Boolean(active && status?.is_unlocked && partner?.id),
     queryFn: () => fetchSharedProfileVideos(partner!.id),
+    staleTime: 15 * 60_000,
+    gcTime: 30 * 60_000,
   });
 
   useEffect(() => {
@@ -903,6 +905,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       } else {
         haptic("success");
         if (next.is_unlocked && !status?.is_unlocked) {
+          void queryClient.invalidateQueries({ queryKey: ["inbox-unlocked-videos", userId] });
           requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }));
         }
       }
@@ -1006,6 +1009,15 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const handleStopPlaying = useCallback(() => {
     setPlayingId(null);
   }, []);
+  const handleToggleReaction = useCallback(
+    (message: ChatMessage, emoji: string) => {
+      void toggleReaction(message, emoji);
+    },
+    [toggleReaction],
+  );
+  const handleMessageFromProfile = useCallback(() => {
+    setTimeout(() => composerRef.current?.focusInput(), 80);
+  }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
@@ -1045,6 +1057,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               videoUrl={videosQuery.data[0]}
               name={partner?.name ?? "Rozhovor"}
               seed={partner?.id ?? matchId}
+              paused={profileModalOpen || !isFocused}
               size={38}
               accessibilityLabel="Zobraziť profil"
               onPress={openPartnerProfile}
@@ -1223,6 +1236,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                           name={partner?.name}
                           age={partner?.age}
                           prompt={partner?.shared_reflection}
+                          paused={profileModalOpen || !isFocused}
                           onPressCard={openPartnerProfile}
                         />
                       ) : (
@@ -1384,7 +1398,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   onLongPress={handleLongPressMessage}
                   onPreviewImage={setPreviewImageUrl}
                   onPlayVoice={setPlayingId}
-                  onToggleReaction={(message, emoji) => void toggleReaction(message, emoji)}
+                  onToggleReaction={handleToggleReaction}
                 />
               )}
             />
@@ -1521,7 +1535,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           viewerTopPriority={profile?.topPriority}
           sharedQuestionText={question && !question.skipped ? question.question : null}
           onClose={() => setProfileModalOpen(false)}
-          onMessagePress={() => composerRef.current?.focusInput()}
+          onMessagePress={handleMessageFromProfile}
         />
       )}
       {active && (

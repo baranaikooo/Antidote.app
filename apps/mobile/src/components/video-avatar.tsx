@@ -4,32 +4,70 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import React, { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ResonanceAvatar } from "@/components/resonance-avatar";
-import { SNIPPET_SECONDS } from "@/lib/snippet-video-limits";
+import {
+  SNIPPET_SECONDS,
+  stableVideoKey,
+  toCachedVideoSource,
+} from "@/lib/snippet-video-limits";
 import { useAppTheme } from "@/lib/theme-context";
 
-function LoopingAvatarVideo({ url }: { url: string }) {
-  const player = useVideoPlayer(url, (clip) => {
-    clip.loop = true;
-    clip.muted = true;
-    clip.timeUpdateEventInterval = 0.25;
-    clip.play();
-  });
+function LoopingAvatarVideo({ url, paused = false }: { url: string; paused?: boolean }) {
+  const [focused, setFocused] = useState(true);
+  const [loadedUrl, setLoadedUrl] = useState(url);
+  const [firstFrameReady, setFirstFrameReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (stableVideoKey(url) !== stableVideoKey(loadedUrl)) {
+      setLoadedUrl(url);
+      setFirstFrameReady(false);
+      setFailed(false);
+    }
+  }, [loadedUrl, url]);
+
+  const player = useVideoPlayer(
+    toCachedVideoSource(loadedUrl),
+    (clip) => {
+      clip.loop = true;
+      clip.muted = true;
+      clip.timeUpdateEventInterval = 0.5;
+      if (!paused) clip.play();
+    },
+    { videoChangeFrameRateStrategy: "off" },
+  );
   const status = useEvent(player, "statusChange");
   const timeUpdate = useEvent(player, "timeUpdate");
-  const [failed, setFailed] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
-      player.play();
+      setFocused(true);
       return () => {
+        setFocused(false);
         player.pause();
       };
     }, [player]),
   );
 
   useEffect(() => {
-    if (status?.status === "error") setFailed(true);
-  }, [status?.status]);
+    if (focused && !paused) {
+      player.play();
+    } else {
+      player.pause();
+    }
+  }, [focused, paused, player]);
+
+  useEffect(() => {
+    if (status?.status === "readyToPlay") {
+      setFirstFrameReady(true);
+    } else if (status?.status === "error") {
+      if (url !== loadedUrl) {
+        setLoadedUrl(url);
+        setFirstFrameReady(false);
+      } else {
+        setFailed(true);
+      }
+    }
+  }, [loadedUrl, status?.status, url]);
 
   useEffect(() => {
     const current = timeUpdate?.currentTime ?? player.currentTime ?? 0;
@@ -46,8 +84,9 @@ function LoopingAvatarVideo({ url }: { url: string }) {
       nativeControls={false}
       contentFit="cover"
       surfaceType="textureView"
+      onFirstFrameRender={() => setFirstFrameReady(true)}
       pointerEvents="none"
-      style={StyleSheet.absoluteFill}
+      style={[StyleSheet.absoluteFill, { opacity: firstFrameReady ? 1 : 0 }]}
     />
   );
 }
@@ -57,6 +96,7 @@ export function VideoAvatar({
   name,
   seed,
   unread = false,
+  paused = false,
   size = 48,
   onPress,
   accessibilityLabel,
@@ -65,6 +105,7 @@ export function VideoAvatar({
   name: string;
   seed: string;
   unread?: boolean;
+  paused?: boolean;
   size?: number;
   onPress?: () => void;
   accessibilityLabel?: string;
@@ -95,7 +136,7 @@ export function VideoAvatar({
       >
         {initial}
       </Text>
-      <LoopingAvatarVideo key={videoUrl} url={videoUrl} />
+      <LoopingAvatarVideo key={stableVideoKey(videoUrl)} url={videoUrl} paused={paused} />
     </View>
   ) : (
     <ResonanceAvatar name={name} seed={seed} unread={unread} size={size} />

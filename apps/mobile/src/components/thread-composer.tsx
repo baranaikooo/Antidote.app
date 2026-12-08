@@ -165,11 +165,11 @@ export const ThreadComposer = memo(function ThreadComposer({
     ref,
     () => ({
       focusInput: () => {
-        requestAnimationFrame(() => inputRef.current?.focus());
+        inputRef.current?.focus();
       },
       setDraftText: (text: string) => {
         setInput(text);
-        requestAnimationFrame(() => inputRef.current?.focus());
+        inputRef.current?.focus();
       },
     }),
     [],
@@ -222,8 +222,7 @@ export const ThreadComposer = memo(function ThreadComposer({
   };
 
   return (
-    <Animated.View
-      layout={pillLayout}
+    <View
       onLayout={handleLayout}
       style={{
         backgroundColor: palette.glassBgStrong,
@@ -239,7 +238,6 @@ export const ThreadComposer = memo(function ThreadComposer({
         <Animated.View
           entering={drawerEnter}
           exiting={drawerExit}
-          layout={pillLayout}
           style={{
             flexDirection: "row",
             alignItems: "center",
@@ -480,7 +478,6 @@ export const ThreadComposer = memo(function ThreadComposer({
         <Animated.View
           entering={drawerEnter}
           exiting={drawerExit}
-          layout={pillLayout}
           style={{ gap: 8, paddingTop: 4 }}
         >
           <TextInput
@@ -537,6 +534,6 @@ export const ThreadComposer = memo(function ThreadComposer({
           </ScrollView>
         </Animated.View>
       )}
-    </Animated.View>
+    </View>
   );
 });
