@@ -6,43 +6,48 @@ import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import {
   ArrowDown,
   ArrowLeft,
-  Camera,
-  ChevronRight,
   Eye,
-  Image as ImageIcon,
-  Mic,
   MoreVertical,
   Reply,
-  Send,
   ShieldCheck,
   X,
 } from "lucide-react-native";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   View,
+  type ScrollViewProps,
 } from "react-native";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import {
+  KeyboardAvoidingView,
+  KeyboardChatScrollView,
+  KeyboardGestureArea,
+  KeyboardStickyView,
+  type KeyboardChatScrollViewRef,
+} from "react-native-keyboard-controller";
+import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  FEATURED_GIFS,
   MESSAGE_REACTION_EMOJIS,
   REPORT_REASONS,
-  isKlipyGif,
-  matchFeaturedGifs,
   type ChatGif,
   type ChatMessage,
 } from "@antidote/shared";
 import { introductionFor } from "@antidote/shared/match-intro";
+import { ImageLightbox } from "@/components/image-lightbox";
 import { MotionPressable } from "@/components/motion-pressable";
 import { SheetModal } from "@/components/sheet-modal";
 import { StoryMomentsCard } from "@/components/story-moments-card";
-import { VoiceRecorderBox } from "@/components/voice-recorder-box";
+import {
+  ThreadComposer,
+  type SendAttempt,
+  type ThreadComposerHandle,
+} from "@/components/thread-composer";
+import { VideoAvatar } from "@/components/video-avatar";
 import { ThreadAction, ThreadSharedQuestion } from "@/components/thread-shared-question";
 import { ThreadVoicePlayer } from "@/components/thread-voice-player";
 import { useAuth } from "@/lib/auth-context";
@@ -60,7 +65,7 @@ import {
 } from "@/lib/conversations";
 import { useHaptic } from "@/lib/haptics";
 import { readSharedQuestion } from "@/lib/shared-question";
-import { deleteLocalVoiceDraft, kv, readLocalVoiceDraft, saveLocalVoiceDraft } from "@/lib/storage";
+import { deleteLocalVoiceDraft, kv, readLocalVoiceDraft } from "@/lib/storage";
 import {
   saveChatMessage,
   sendChatImageFile,
@@ -73,8 +78,170 @@ import { mergeThreadMessages, useThreadMessages, useThreadPresence } from "@/lib
 import { createUuid } from "@/lib/uuid";
 
 const visibleContent = { startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.1 };
-type SendAttempt = { id: string; text: string; gif?: ChatGif; reply?: string; replyId?: string };
-type OptionPanel = "menu" | "confirm" | "report" | "privacy";
+type OptionPanel = "menu" | "confirm" | "report";
+
+const ThreadMessageRow = memo(function ThreadMessageRow({
+  item,
+  target,
+  isAudioActive,
+  onLongPress,
+  onPreviewImage,
+  onPlayVoice,
+  onToggleReaction,
+}: {
+  item: ChatMessage;
+  target: string;
+  isAudioActive: boolean;
+  onLongPress: (message: ChatMessage) => void;
+  onPreviewImage: (url: string) => void;
+  onPlayVoice: (id: string) => void;
+  onToggleReaction: (message: ChatMessage, emoji: string) => void;
+}) {
+  const { palette } = useAppTheme();
+  const mine = item.from === "me";
+  const audio = item.media?.kind === "audio";
+  const visualOnly =
+    (item.media?.kind === "image" || item.media?.kind === "gif") &&
+    !item.text &&
+    !item.replyContext;
+  const accentBubble = mine && !audio && !visualOnly;
+
+  return (
+    <View style={{ alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "88%", marginBottom: 10 }}>
+      <Pressable
+        onLongPress={() => onLongPress(item)}
+        delayLongPress={250}
+        style={{
+          width: audio ? "100%" : undefined,
+          backgroundColor: visualOnly
+            ? "transparent"
+            : accentBubble
+              ? palette.accent
+              : mine
+                ? palette.secondary
+                : palette.surface,
+          borderWidth: visualOnly ? 0 : 1.5,
+          borderColor: visualOnly ? "transparent" : palette.inkBorder,
+          borderRadius: 20,
+          borderBottomRightRadius: visualOnly ? 20 : mine ? 4 : 20,
+          borderBottomLeftRadius: visualOnly ? 20 : mine ? 20 : 4,
+          borderCurve: "continuous",
+          paddingHorizontal: visualOnly ? 0 : 14,
+          paddingVertical: visualOnly ? 0 : 10,
+          gap: 6,
+        }}
+      >
+        {item.replyContext && (
+          <Text
+            selectable
+            accessibilityLabel={"Odpoveď na správu. " + item.replyContext}
+            style={{
+              color: accentBubble ? palette.accentForeground : palette.mutedForeground,
+              fontSize: 12,
+              borderLeftWidth: 1,
+              borderColor: accentBubble ? palette.accentForeground : palette.border,
+              paddingLeft: 8,
+            }}
+          >
+            {item.replyContext}
+          </Text>
+        )}
+
+        {item.media?.kind === "gif" && (
+          <Image
+            accessibilityLabel={item.media.label ?? "GIF"}
+            source={{ uri: item.media.url }}
+            style={{ width: 180, height: 140, borderRadius: 12 }}
+            contentFit="contain"
+          />
+        )}
+
+        {item.media?.kind === "image" && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Zväčšiť fotku"
+            style={{ alignSelf: "center" }}
+            onPress={() => onPreviewImage(item.media!.url)}
+            onLongPress={() => onLongPress(item)}
+          >
+            <Image
+              accessibilityLabel={item.media.label ?? "Fotka"}
+              source={{ uri: item.media.url }}
+              style={{ width: 220, height: 220, borderRadius: 18 }}
+              contentFit="cover"
+            />
+          </Pressable>
+        )}
+
+        {item.media?.kind === "audio" &&
+          (target === "Measurement" ? (
+            <View style={{ minHeight: 66 }} />
+          ) : (
+            <ThreadVoicePlayer
+              key={item.id}
+              id={item.id}
+              url={item.media.url}
+              duration={item.media.duration}
+              label={mine ? "Tvoja hlasovka" : "Hlasová správa"}
+              received={!mine}
+              active={isAudioActive}
+              onActivate={onPlayVoice}
+            />
+          ))}
+
+        {item.text ? (
+          <Text
+            selectable
+            style={{
+              color: accentBubble ? palette.accentForeground : palette.foreground,
+              fontSize: 15,
+              lineHeight: 21,
+            }}
+          >
+            {item.text}
+          </Text>
+        ) : null}
+      </Pressable>
+      {!!item.reactions?.length && (
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: 4,
+            marginTop: 4,
+            alignSelf: mine ? "flex-end" : "flex-start",
+          }}
+        >
+          {item.reactions.map((reaction) => (
+            <Pressable
+              key={reaction.emoji}
+              accessibilityRole="button"
+              onPress={() => onToggleReaction(item, reaction.emoji)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 999,
+                backgroundColor: reaction.mine ? palette.resonanceGlow : palette.surface,
+                borderWidth: 1,
+                borderColor: reaction.mine ? palette.accent : palette.border,
+              }}
+            >
+              <Text style={{ fontSize: 13 }}>{reaction.emoji}</Text>
+              {reaction.count > 1 && (
+                <Text style={{ color: palette.foreground, fontSize: 11, fontWeight: "700" }}>
+                  {reaction.count}
+                </Text>
+              )}
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+});
 
 function ThreadModal({
   title,
@@ -158,7 +325,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const queryClient = useQueryClient();
 
   const listRef = useRef<FlashListRef<ChatMessage>>(null);
-  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const composerRef = useRef<ThreadComposerHandle>(null);
   const sendLock = useRef(false);
   const choiceLock = useRef(false);
   const lastReadId = useRef<string | null>(null);
@@ -169,7 +336,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [sentMessages, setSentMessages] = useState<ChatMessage[]>([]);
   const [atLatest, setAtLatest] = useState(true);
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const [input, setInput] = useState("");
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyToMessageId, setReplyToMessageId] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
@@ -178,12 +344,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [sending, setSending] = useState(false);
   const [failedSend, setFailedSend] = useState<SendAttempt | null>(null);
   const [voiceFailed, setVoiceFailed] = useState(false);
-  const [showVoiceRecorder, setShowVoiceRecorder] = useState(() => Boolean(voiceId.current));
-  const [showGifs, setShowGifs] = useState(false);
-  const [gifQuery, setGifQuery] = useState("");
-  const [gifSearch, setGifSearch] = useState("");
-  const [showVideos, setShowVideos] = useState(false);
-  const [showQuestion, setShowQuestion] = useState(false);
   const [optionPanel, setOptionPanel] = useState<OptionPanel | null>(null);
   const [choicePending, setChoicePending] = useState(false);
   const [choiceFailed, setChoiceFailed] = useState(false);
@@ -191,9 +351,27 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [feedbackFailed, setFeedbackFailed] = useState(false);
   const feedbackKey = "reson:pilot-feedback-skipped:" + userId + ":" + matchId;
   const [feedbackSkipped, setFeedbackSkipped] = useState(() => Boolean(kv.get(feedbackKey)));
-  const videoPromptKey = "antidote:video-prompt-dismissed:" + userId + ":" + matchId;
-  const [videoPromptDismissed, setVideoPromptDismissed] = useState(() =>
-    Boolean(kv.get(videoPromptKey)),
+  const composerHeightSV = useSharedValue(64 + Math.max(10, insets.bottom));
+  const [composerHeight, setComposerHeight] = useState(64 + Math.max(10, insets.bottom));
+  const ChatScrollComponent = useMemo(() => {
+    const Component = React.forwardRef<KeyboardChatScrollViewRef, ScrollViewProps>((props, ref) => (
+      <KeyboardChatScrollView
+        {...props}
+        ref={ref}
+        keyboardLiftBehavior="whenAtEnd"
+        offset={insets.bottom}
+        extraContentPadding={composerHeightSV}
+      />
+    ));
+    Component.displayName = "ThreadChatScrollView";
+    return Component;
+  }, [composerHeightSV, insets.bottom]);
+  const handleComposerHeight = useCallback(
+    (height: number) => {
+      composerHeightSV.set(height);
+      setComposerHeight((prev) => (Math.abs(prev - height) > 1 ? height : prev));
+    },
+    [composerHeightSV],
   );
 
   const matchRowQuery = useQuery({
@@ -213,13 +391,25 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const statusQuery = useQuery({
     queryKey: statusKey,
     queryFn: () => readConversationStatus(matchId, userId),
-  });
-  const questionQuery = useQuery({
-    queryKey: ["shared-question", matchId, userId],
-    queryFn: () => readSharedQuestion(matchId),
+    refetchInterval: (query) => {
+      const current = query.state.data;
+      return isFocused && current?.status === "active" && current.consent_pending ? 4000 : false;
+    },
   });
   const status = statusQuery.data;
   const active = status?.status === "active";
+  const questionQuery = useQuery({
+    queryKey: ["shared-question", matchId, userId],
+    queryFn: () => readSharedQuestion(matchId),
+    refetchInterval: (query) => {
+      const q = query.state.data;
+      if (!isFocused || !active || !q || q.skipped || !q.required) return false;
+      const ready = q.voice_required
+        ? Boolean(q.own_voice_path && q.partner_voice_path)
+        : Boolean(q.own_answer && q.partner_answer);
+      return ready ? false : 4000;
+    },
+  });
   const history = useThreadMessages(matchId, userId, active);
   const { partnerActivity, broadcastActivity } = useThreadPresence(matchId, userId, Boolean(active));
   const messages = useMemo(
@@ -236,7 +426,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     }
     voiceId.current = null;
     setSavedMsgDraft(null);
-    setShowVoiceRecorder(false);
     void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
   }, [history.messages, matchId, queryClient, savedMsgDraft, userId]);
   const question = questionQuery.data;
@@ -264,21 +453,12 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const introduction = partner && introductionFor(profile?.topPriority, partner);
   const videosQuery = useQuery({
     queryKey: ["shared-videos", matchId, partner?.id, userId],
-    enabled: Boolean(showVideos && status?.is_unlocked && partner?.id),
+    enabled: Boolean(active && status?.is_unlocked && partner?.id),
     queryFn: () => fetchSharedProfileVideos(partner!.id),
   });
 
   useEffect(() => {
-    if (
-      !isFocused ||
-      !atLatest ||
-      showQuestion ||
-      showVideos ||
-      optionPanel ||
-      !latestIncomingId ||
-      !active
-    )
-      return;
+    if (!isFocused || !atLatest || optionPanel || !latestIncomingId || !active) return;
     let live = true;
     let marking = false;
     async function mark() {
@@ -308,123 +488,93 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       live = false;
       subscription.remove();
     };
-  }, [
-    active,
-    atLatest,
-    isFocused,
-    latestIncomingId,
-    matchId,
-    optionPanel,
-    queryClient,
-    showQuestion,
-    showVideos,
-    userId,
-  ]);
+  }, [active, atLatest, isFocused, latestIncomingId, matchId, optionPanel, queryClient, userId]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setGifSearch(gifQuery.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [gifQuery]);
-  const gifQueryResult = useQuery({
-    queryKey: ["chat-gifs", gifSearch],
-    enabled: showGifs && gifSearch.length >= 2,
-    queryFn: async () => {
-      try {
-        const { data, error } = await supabase.functions.invoke("search-chat-gifs", {
-          body: { query: gifSearch },
-        });
-        if (!error && data?.source === "klipy" && Array.isArray(data.gifs)) {
-          return {
-            live: true,
-            gifs: (data.gifs as ChatGif[]).filter(
-              (gif) => isKlipyGif(gif?.url) && isKlipyGif(gif?.previewUrl),
-            ),
-          };
-        }
-      } catch {
-        // Keep the built-in catalog available when the live search fails.
-      }
-      return { live: false, gifs: matchFeaturedGifs(gifSearch) };
-    },
-  });
-  const gifPending =
-    gifQuery.trim().length >= 2 && (gifQuery.trim() !== gifSearch || gifQueryResult.isFetching);
-  const gifResults = gifPending
-    ? []
-    : gifSearch.length < 2
-      ? FEATURED_GIFS
-      : (gifQueryResult.data?.gifs ?? []);
-
-  const jumpToLatest = () => {
+  const jumpToLatest = useCallback(() => {
     listRef.current?.scrollToEnd({ animated: true });
     setAtLatest(true);
-  };
+  }, []);
 
-  const sendTextOrGif = async (gif?: ChatGif, retry?: SendAttempt) => {
-    if (!chatUnlocked || sendLock.current) return;
-    const text = gif ? "" : input.trim();
-    const context = gif ? undefined : (replyTo ?? undefined);
-    const replyId = gif ? undefined : (replyToMessageId ?? undefined);
-    if (!text && !gif && !retry) return;
-    const attempt =
-      retry ??
-      (failedSend?.text === text &&
-      failedSend?.gif?.url === gif?.url &&
-      failedSend?.reply === context &&
-      failedSend?.replyId === replyId
-        ? failedSend
-        : { id: createUuid(), text, gif, reply: context, replyId });
-    sendLock.current = true;
-    setSending(true);
-    setFailedSend(null);
-    setPhotoError(null);
-    try {
-      const row = await saveChatMessage(
-        matchId,
-        userId,
-        attempt.text,
-        attempt.gif?.url,
-        attempt.id,
-        attempt.reply,
-        attempt.replyId,
-      );
-      broadcastActivity(null);
-      jumpToLatest();
-      setSentMessages((previous) =>
-        mergeThreadMessages(previous, [
-          {
-            id: row.id,
-            from: "me",
-            text: attempt.text,
-            replyContext: row.reply_context ?? undefined,
-            replyToMessageId: row.reply_to_message_id ?? undefined,
-            ts: Date.parse(row.created_at),
-            createdAt: row.created_at,
-            media: attempt.gif
-              ? { kind: "gif", url: attempt.gif.url, label: attempt.gif.label }
-              : undefined,
-          },
-        ]),
-      );
+  const sendTextOrGif = useCallback(
+    async (rawText: string, gif?: ChatGif, retry?: SendAttempt) => {
+      if (!chatUnlocked) return;
+      const text = gif ? "" : rawText.trim();
+      const context = gif ? undefined : (replyTo ?? undefined);
+      const replyId = gif ? undefined : (replyToMessageId ?? undefined);
+      if (!text && !gif && !retry) return;
+      const attempt = retry ?? { id: createUuid(), text, gif, reply: context, replyId };
+      const optimistic: ChatMessage = {
+        id: attempt.id,
+        from: "me",
+        text: attempt.text,
+        replyContext: attempt.reply,
+        replyToMessageId: attempt.replyId,
+        ts: Date.now(),
+        media: attempt.gif
+          ? { kind: "gif", url: attempt.gif.url, label: attempt.gif.label }
+          : undefined,
+      };
+      setFailedSend(null);
+      setPhotoError(null);
       if (!attempt.gif) {
-        setInput((value) => (value.trim() === attempt.text ? "" : value));
         setReplyTo(null);
         setReplyToMessageId(null);
       }
-      setShowGifs(false);
-      history.refresh();
-      void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
-      haptic("success");
-    } catch {
-      setFailedSend(attempt);
-      haptic("warning");
-    } finally {
-      sendLock.current = false;
-      setSending(false);
-    }
-  };
+      setSentMessages((previous) => mergeThreadMessages(previous, [optimistic]));
+      broadcastActivity(null);
+      haptic("tap");
+      requestAnimationFrame(() => jumpToLatest());
 
-  const sendPhoto = async () => {
+      try {
+        const row = await saveChatMessage(
+          matchId,
+          userId,
+          attempt.text,
+          attempt.gif?.url,
+          attempt.id,
+          attempt.reply,
+          attempt.replyId,
+        );
+        setSentMessages((previous) =>
+          mergeThreadMessages(previous, [
+            {
+              ...optimistic,
+              id: row.id,
+              replyContext: row.reply_context ?? undefined,
+              replyToMessageId: row.reply_to_message_id ?? undefined,
+              ts: Date.parse(row.created_at),
+              createdAt: row.created_at,
+            },
+          ]),
+        );
+        history.refresh();
+        void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
+      } catch {
+        setSentMessages((previous) => previous.filter((m) => m.id !== attempt.id));
+        setFailedSend(attempt);
+        if (!attempt.gif) {
+          setReplyTo(attempt.reply ?? null);
+          setReplyToMessageId(attempt.replyId ?? null);
+          composerRef.current?.setDraftText(attempt.text);
+        }
+        haptic("warning");
+      }
+    },
+    [
+      broadcastActivity,
+      chatUnlocked,
+      haptic,
+      history,
+      jumpToLatest,
+      matchId,
+      queryClient,
+      replyTo,
+      replyToMessageId,
+      userId,
+    ],
+  );
+
+  const sendPhoto = useCallback(async () => {
     if (!chatUnlocked || sendLock.current) return;
     setPhotoError(null);
     try {
@@ -470,55 +620,60 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       sendLock.current = false;
       setSending(false);
     }
-  };
+  }, [chatUnlocked, haptic, history, jumpToLatest, matchId, queryClient, replyToMessageId, userId]);
 
-  const toggleReaction = async (message: ChatMessage, emoji: string) => {
-    const mine = Boolean(message.reactions?.find((r) => r.mine && r.emoji === emoji));
-    setActionMessage(null);
-    try {
-      await toggleMessageReaction(message.id, userId, emoji, mine);
-      haptic("tap");
-      history.refresh();
-    } catch {
-      haptic("error");
-    }
-  };
-
-  const sendVoice = async (uri: string, duration: number) => {
-    if (!chatUnlocked || sendLock.current) return;
-    sendLock.current = true;
-    setSending(true);
-    setVoiceFailed(false);
-    const id = (voiceId.current ??= createUuid());
-    try {
-      await uploadVoiceMessageFile(
-        matchId,
-        userId,
-        savedMsgDraft?.id === id ? savedMsgDraft.uri : uri,
-        duration,
-        id,
-      );
-      voiceId.current = null;
-      setSavedMsgDraft(null);
-      setShowVoiceRecorder(false);
-      broadcastActivity(null);
+  const toggleReaction = useCallback(
+    async (message: ChatMessage, emoji: string) => {
+      const mine = Boolean(message.reactions?.find((r) => r.mine && r.emoji === emoji));
+      setActionMessage(null);
       try {
-        deleteLocalVoiceDraft(userId, matchId, "message");
+        await toggleMessageReaction(message.id, userId, emoji, mine);
+        haptic("tap");
+        history.refresh();
       } catch {
-        // The server already saved the draft under its original ID.
+        haptic("error");
       }
-      jumpToLatest();
-      history.refresh();
-      void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
-      haptic("success");
-    } catch {
-      setVoiceFailed(true);
-      haptic("warning");
-    } finally {
-      sendLock.current = false;
-      setSending(false);
-    }
-  };
+    },
+    [haptic, history, userId],
+  );
+
+  const sendVoice = useCallback(
+    async (uri: string, duration: number) => {
+      if (!chatUnlocked || sendLock.current) return;
+      sendLock.current = true;
+      setSending(true);
+      setVoiceFailed(false);
+      const id = (voiceId.current ??= createUuid());
+      try {
+        await uploadVoiceMessageFile(
+          matchId,
+          userId,
+          savedMsgDraft?.id === id ? savedMsgDraft.uri : uri,
+          duration,
+          id,
+        );
+        voiceId.current = null;
+        setSavedMsgDraft(null);
+        broadcastActivity(null);
+        try {
+          deleteLocalVoiceDraft(userId, matchId, "message");
+        } catch {
+          // The server already saved the draft under its original ID.
+        }
+        jumpToLatest();
+        history.refresh();
+        void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
+        haptic("success");
+      } catch {
+        setVoiceFailed(true);
+        haptic("warning");
+      } finally {
+        sendLock.current = false;
+        setSending(false);
+      }
+    },
+    [broadcastActivity, chatUnlocked, haptic, history, jumpToLatest, matchId, queryClient, savedMsgDraft, userId],
+  );
 
   const backToInbox = () => {
     if (router.canGoBack()) router.back();
@@ -541,6 +696,9 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         backToInbox();
       } else {
         haptic("success");
+        if (next.is_unlocked && !status?.is_unlocked) {
+          requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }));
+        }
       }
     } catch {
       haptic("error");
@@ -577,23 +735,48 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       userId={userId}
       question={question}
       name={partner?.name ?? "Druhá osoba"}
-      playingId={playingId}
+      playingId={isFocused ? playingId : null}
       onPlay={setPlayingId}
+      onRecordingChange={(recording) => broadcastActivity(recording ? "recording" : null)}
       onReply={(answer) => {
         setReplyTo(answer);
         setReplyToMessageId(null);
         setFailedSend(null);
-        setShowQuestion(false);
-        requestAnimationFrame(() => inputRef.current?.focus());
+        composerRef.current?.focusInput();
       }}
     />
   );
 
+  const handleLongPressMessage = useCallback(
+    (message: ChatMessage) => {
+      haptic("tap");
+      setActionMessage(message);
+    },
+    [haptic],
+  );
+  const handleClearReply = useCallback(() => {
+    setReplyTo(null);
+    setReplyToMessageId(null);
+    setFailedSend(null);
+  }, []);
+  const handleDraftChange = useCallback(
+    (draft: ReturnType<typeof readLocalVoiceDraft>, id: string | null) => {
+      voiceId.current = id;
+      setVoiceFailed(false);
+      setSavedMsgDraft(draft);
+      void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
+    },
+    [queryClient, userId],
+  );
+  const handleVoiceCancel = useCallback(() => {
+    broadcastActivity(null);
+  }, [broadcastActivity]);
+  const handleStopPlaying = useCallback(() => {
+    setPlayingId(null);
+  }, []);
+
   return (
-    <KeyboardAvoidingView
-      behavior={process.env.EXPO_OS === "ios" ? "padding" : "height"}
-      style={{ flex: 1, backgroundColor: palette.background }}
-    >
+    <View style={{ flex: 1, backgroundColor: palette.background }}>
       {/* Header */}
       <View
         style={{
@@ -624,28 +807,40 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           <ArrowLeft size={18} color={palette.foreground} />
         </MotionPressable>
 
-        <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Text
-              accessibilityRole="header"
-              numberOfLines={1}
-              style={{ color: palette.foreground, fontSize: 18, fontWeight: "800" }}
-            >
-              {partner?.name ?? "Rozhovor"}
-            </Text>
-            {partner?.liveness_verified && (
-              <ShieldCheck size={15} color={palette.accentInk} accessibilityLabel="Overený profil" />
-            )}
+        <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10 }}>
+          {status?.is_unlocked && videosQuery.data?.[0] && (
+            <VideoAvatar
+              videoUrl={videosQuery.data[0]}
+              name={partner?.name ?? "Rozhovor"}
+              seed={partner?.id ?? matchId}
+              size={38}
+              accessibilityLabel="Zobraziť profilové videá"
+              onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
+            />
+          )}
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Text
+                accessibilityRole="header"
+                numberOfLines={1}
+                style={{ color: palette.foreground, fontSize: 18, fontWeight: "800" }}
+              >
+                {partner?.name ?? "Rozhovor"}
+              </Text>
+              {partner?.liveness_verified && (
+                <ShieldCheck size={15} color={palette.accentInk} accessibilityLabel="Overený profil" />
+              )}
+            </View>
+            {partnerActivity ? (
+              <Text numberOfLines={1} style={{ color: palette.accentInk, fontSize: 12, fontWeight: "600" }}>
+                {partnerActivity === "recording" ? "Nahráva hlasovku…" : "Píše…"}
+              </Text>
+            ) : partner?.city && !(question?.voice_required && !chatUnlocked) ? (
+              <Text numberOfLines={1} style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                {partner.city}
+              </Text>
+            ) : null}
           </View>
-          {partnerActivity ? (
-            <Text numberOfLines={1} style={{ color: palette.accentInk, fontSize: 12, fontWeight: "600" }}>
-              {partnerActivity === "recording" ? "Nahráva hlasovku…" : "Píše…"}
-            </Text>
-          ) : partner?.city && !(question?.voice_required && !chatUnlocked) ? (
-            <Text numberOfLines={1} style={{ color: palette.mutedForeground, fontSize: 12 }}>
-              {partner.city}
-            </Text>
-          ) : null}
         </View>
 
         {active && (
@@ -707,69 +902,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         </ScrollView>
       ) : (
         <View style={{ flex: 1 }}>
-          {question && !question.skipped && (
-            <MotionPressable
-              accessibilityRole="button"
-              onPress={() => {
-                setPlayingId(null);
-                setShowQuestion(true);
-              }}
-              style={{
-                minHeight: 44,
-                flexDirection: "row",
-                alignItems: "center",
-                paddingHorizontal: 16,
-                paddingVertical: 8,
-                borderBottomWidth: 1,
-                borderColor: palette.glassBorder,
-                backgroundColor: palette.glassBg,
-              }}
-            >
-              <Text style={{ flex: 1, color: palette.foreground, fontWeight: "700" }}>
-                Spoločná otázka
-              </Text>
-              <ChevronRight size={18} color={palette.mutedForeground} />
-            </MotionPressable>
-          )}
-          {active &&
-            chatUnlocked &&
-            !status.is_unlocked &&
-            !status.consent_pending &&
-            messages.length >= 6 &&
-            !videoPromptDismissed && (
-              <View
-                style={{
-                  backgroundColor: palette.surface,
-                  borderBottomWidth: 1,
-                  borderColor: palette.border,
-                  paddingHorizontal: 14,
-                  paddingVertical: 10,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 10,
-                }}
-              >
-                <Eye size={16} color={palette.accentInk} />
-                <Text style={{ flex: 1, color: palette.foreground, fontSize: 13 }}>
-                  Už si píšete dlhšie — chcete si odomknúť profilové videá?
-                </Text>
-                <ThreadAction
-                  label="Zdieľať"
-                  disabled={choicePending}
-                  onPress={() => void handleChoice("share")}
-                />
-                <MotionPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Skryť návrh na videá"
-                  onPress={() => {
-                    kv.set(videoPromptKey, "1");
-                    setVideoPromptDismissed(true);
-                  }}
-                >
-                  <X size={16} color={palette.mutedForeground} />
-                </MotionPressable>
-              </View>
-            )}
           {history.failed && (
             <View style={{ padding: 12, gap: 5 }}>
               <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
@@ -779,34 +911,91 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             </View>
           )}
           {/* Messages */}
-          <FlashList
-            ref={listRef}
-            data={messages}
-            extraData={showQuestion || !isFocused ? null : playingId}
-            keyExtractor={(m) => m.id}
-            getItemType={(item) => item.media?.kind ?? "text"}
-            keyboardShouldPersistTaps="handled"
-            maintainVisibleContentPosition={visibleContent}
-            scrollEventThrottle={32}
-            onScroll={({ nativeEvent }) => {
-              const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
-              setAtLatest(contentSize.height - contentOffset.y - layoutMeasurement.height <= 72);
-            }}
-            contentContainerStyle={{ padding: 14 }}
+          <KeyboardGestureArea
+            interpolator="ios"
+            textInputNativeID="thread-composer-input"
+            offset={composerHeight}
+            style={{ flex: 1 }}
+          >
+            <FlashList
+              ref={listRef}
+              renderScrollComponent={ChatScrollComponent}
+              data={messages}
+              extraData={isFocused ? playingId : null}
+              keyExtractor={(m) => m.id}
+              getItemType={(item) => item.media?.kind ?? "text"}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+              maintainVisibleContentPosition={visibleContent}
+              scrollEventThrottle={32}
+              onScroll={({ nativeEvent }) => {
+                const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+                setAtLatest(contentSize.height - contentOffset.y - layoutMeasurement.height <= 72);
+              }}
+              contentContainerStyle={{ padding: 14 }}
             ListHeaderComponent={
-              history.olderCursor ? (
-                <View style={{ alignItems: "center", paddingBottom: 10, gap: 6 }}>
-                  <ThreadAction
-                    label={
-                      history.loadingOlder ? "Načítavam staršie správy…" : "Načítať staršie správy"
-                    }
-                    disabled={history.loadingOlder}
-                    onPress={() => void history.loadOlder()}
-                  />
-                  {history.olderFailed && (
-                    <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                      Staršie správy sa nepodarilo načítať. Skús to znova.
-                    </Text>
+              (question && !question.skipped) || status.is_unlocked || history.olderCursor ? (
+                <View style={{ gap: 12, marginBottom: messages.length > 0 ? 12 : 4 }}>
+                  {question && !question.skipped ? sharedQuestion : null}
+                  {status.is_unlocked && (
+                    <View
+                      style={{
+                        backgroundColor: palette.surface,
+                        borderRadius: 24,
+                        borderCurve: "continuous",
+                        borderWidth: 1.5,
+                        borderColor: palette.inkBorder,
+                        padding: 14,
+                        gap: 10,
+                      }}
+                    >
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                        <Eye size={16} color={palette.accentInk} />
+                        <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                          Zdieľané videá z profilu
+                        </Text>
+                      </View>
+                      {videosQuery.isLoading ? (
+                        <ActivityIndicator color={palette.accent} />
+                      ) : videosQuery.isError ? (
+                        <>
+                          <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+                            Videá sa nepodarilo načítať.
+                          </Text>
+                          <ThreadAction
+                            label="Skúsiť znova"
+                            onPress={() => void videosQuery.refetch()}
+                          />
+                        </>
+                      ) : videosQuery.data?.length ? (
+                        <StoryMomentsCard
+                          videos={videosQuery.data}
+                          name={partner?.name}
+                          age={partner?.age}
+                          prompt={partner?.shared_reflection}
+                        />
+                      ) : (
+                        <Text style={{ color: palette.mutedForeground }}>
+                          Profil nemá dostupné videá.
+                        </Text>
+                      )}
+                    </View>
+                  )}
+                  {history.olderCursor && (
+                    <View style={{ alignItems: "center", gap: 6 }}>
+                      <ThreadAction
+                        label={
+                          history.loadingOlder ? "Načítavam staršie správy…" : "Načítať staršie správy"
+                        }
+                        disabled={history.loadingOlder}
+                        onPress={() => void history.loadOlder()}
+                      />
+                      {history.olderFailed && (
+                        <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+                          Staršie správy sa nepodarilo načítať. Skús to znova.
+                        </Text>
+                      )}
+                    </View>
                   )}
                 </View>
               ) : null
@@ -836,7 +1025,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                         setReplyTo(reflection);
                         setReplyToMessageId(null);
                         setFailedSend(null);
-                        inputRef.current?.focus();
+                        composerRef.current?.focusInput();
                       }}
                     />
                   )}
@@ -844,498 +1033,144 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               ) : null
             }
             ListFooterComponent={
-              pilotFeedbackQuery.data === false && !feedbackSkipped ? (
-                <View
-                  style={{
-                    backgroundColor: palette.surface,
-                    borderRadius: 20,
-                    padding: 15,
-                    marginTop: 6,
-                    gap: 8,
-                  }}
-                >
-                  <Text style={{ color: palette.foreground, fontWeight: "700" }}>
-                    Chcel/a by si v tomto rozhovore pokračovať?
-                  </Text>
-                  <Text style={{ color: palette.mutedForeground }}>
-                    Odpoveď je dobrovoľná. Druhá osoba ju neuvidí.
-                  </Text>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    <ThreadAction
-                      disabled={feedbackPending}
-                      label="Áno"
-                      onPress={() => void submitFeedback(true)}
-                    />
-                    <ThreadAction
-                      disabled={feedbackPending}
-                      label="Nie"
-                      onPress={() => void submitFeedback(false)}
-                    />
-                    <ThreadAction
-                      disabled={feedbackPending}
-                      label="Preskočiť"
-                      onPress={() => {
-                        kv.set(feedbackKey, "1");
-                        setFeedbackSkipped(true);
+              !status.is_unlocked || (pilotFeedbackQuery.data === false && !feedbackSkipped) ? (
+                <View style={{ gap: 10, marginTop: messages.length > 0 ? 6 : 12 }}>
+                  {!status.is_unlocked && (
+                    <View
+                      style={{
+                        backgroundColor: palette.surface,
+                        borderRadius: 20,
+                        borderCurve: "continuous",
+                        borderWidth: 1.5,
+                        borderColor: palette.inkBorder,
+                        padding: 15,
+                        gap: 8,
                       }}
-                    />
-                  </View>
-                  {feedbackFailed && (
-                    <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                      Odpoveď sa nepodarilo uložiť. Skús to znova.
-                    </Text>
+                    >
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                        <Eye size={16} color={palette.accentInk} />
+                        <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                          Zdieľanie videí z profilu
+                        </Text>
+                      </View>
+                      <Text style={{ color: palette.mutedForeground }}>
+                        {status.consent_pending
+                          ? "Súhlas uložený. Čakáme na rozhodnutie druhej osoby."
+                          : "Videá sa sprístupnia, keď s tým budete obaja súhlasiť."}
+                      </Text>
+                      <ThreadAction
+                        label={
+                          status.consent_pending ? "Odvolať súhlas" : "Súhlasím so zdieľaním videí"
+                        }
+                        primary={!status.consent_pending}
+                        disabled={choicePending}
+                        onPress={() => void handleChoice(status.consent_pending ? "withdraw" : "share")}
+                      />
+                      {choiceFailed && !optionPanel && (
+                        <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+                          Voľbu sa nepodarilo uložiť. Skús to znova.
+                        </Text>
+                      )}
+                    </View>
+                  )}
+                  {pilotFeedbackQuery.data === false && !feedbackSkipped && (
+                    <View
+                      style={{
+                        backgroundColor: palette.surface,
+                        borderRadius: 20,
+                        padding: 15,
+                        gap: 8,
+                      }}
+                    >
+                      <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                        Chcel/a by si v tomto rozhovore pokračovať?
+                      </Text>
+                      <Text style={{ color: palette.mutedForeground }}>
+                        Odpoveď je dobrovoľná. Druhá osoba ju neuvidí.
+                      </Text>
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                        <ThreadAction
+                          disabled={feedbackPending}
+                          label="Áno"
+                          onPress={() => void submitFeedback(true)}
+                        />
+                        <ThreadAction
+                          disabled={feedbackPending}
+                          label="Nie"
+                          onPress={() => void submitFeedback(false)}
+                        />
+                        <ThreadAction
+                          disabled={feedbackPending}
+                          label="Preskočiť"
+                          onPress={() => {
+                            kv.set(feedbackKey, "1");
+                            setFeedbackSkipped(true);
+                          }}
+                        />
+                      </View>
+                      {feedbackFailed && (
+                        <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+                          Odpoveď sa nepodarilo uložiť. Skús to znova.
+                        </Text>
+                      )}
+                    </View>
                   )}
                 </View>
               ) : null
             }
-            renderItem={({ item, target }) => {
-              const mine = item.from === "me";
-              const audio = item.media?.kind === "audio";
-              const accentBubble = mine && !audio;
-              return (
-                <View style={{ alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "88%", marginBottom: 10 }}>
-                  <Pressable
-                    onLongPress={() => {
-                      haptic("tap");
-                      setActionMessage(item);
-                    }}
-                    delayLongPress={250}
-                    style={{
-                      width: audio ? "100%" : undefined,
-                      backgroundColor: accentBubble
-                        ? palette.accent
-                        : mine
-                          ? palette.secondary
-                          : palette.surface,
-                      borderWidth: 1.5,
-                      borderColor: palette.inkBorder,
-                      borderRadius: 20,
-                      borderBottomRightRadius: mine ? 4 : 20,
-                      borderBottomLeftRadius: mine ? 20 : 4,
-                      borderCurve: "continuous",
-                      paddingHorizontal: 14,
-                      paddingVertical: 10,
-                      gap: 6,
-                    }}
-                  >
-                    {item.replyContext && (
-                      <Text
-                        selectable
-                        accessibilityLabel={"Odpoveď na správu. " + item.replyContext}
-                        style={{
-                          color: accentBubble ? palette.accentForeground : palette.mutedForeground,
-                          fontSize: 12,
-                          borderLeftWidth: 1,
-                          borderColor: accentBubble ? palette.accentForeground : palette.border,
-                          paddingLeft: 8,
-                        }}
-                      >
-                        {item.replyContext}
-                      </Text>
-                    )}
+              renderItem={({ item, target }) => (
+                <ThreadMessageRow
+                  item={item}
+                  target={target}
+                  isAudioActive={isFocused && playingId === item.id}
+                  onLongPress={handleLongPressMessage}
+                  onPreviewImage={setPreviewImageUrl}
+                  onPlayVoice={setPlayingId}
+                  onToggleReaction={(message, emoji) => void toggleReaction(message, emoji)}
+                />
+              )}
+            />
+          </KeyboardGestureArea>
 
-                    {item.media?.kind === "gif" && (
-                      <Image
-                        accessibilityLabel={item.media.label ?? "GIF"}
-                        source={{ uri: item.media.url }}
-                        style={{ width: 180, height: 140, borderRadius: 12 }}
-                        contentFit="contain"
-                      />
-                    )}
-
-                    {item.media?.kind === "image" && (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Zväčšiť fotku"
-                        onPress={() => setPreviewImageUrl(item.media!.url)}
-                        onLongPress={() => {
-                          haptic("tap");
-                          setActionMessage(item);
-                        }}
-                      >
-                        <Image
-                          accessibilityLabel={item.media.label ?? "Fotka"}
-                          source={{ uri: item.media.url }}
-                          style={{ width: 210, height: 210, borderRadius: 12 }}
-                          contentFit="cover"
-                        />
-                      </Pressable>
-                    )}
-
-                    {item.media?.kind === "audio" &&
-                      (target === "Measurement" ? (
-                        <View style={{ minHeight: 66 }} />
-                      ) : (
-                        <ThreadVoicePlayer
-                          key={item.id}
-                          id={item.id}
-                          url={item.media.url}
-                          duration={item.media.duration}
-                          label={mine ? "Tvoja odpoveď" : "Hlasová správa"}
-                          received={!mine}
-                          active={isFocused && !showQuestion && playingId === item.id}
-                          onActivate={setPlayingId}
-                        />
-                      ))}
-
-                    {item.text ? (
-                      <Text
-                        selectable
-                        style={{
-                          color: accentBubble ? palette.accentForeground : palette.foreground,
-                          fontSize: 15,
-                          lineHeight: 21,
-                        }}
-                      >
-                        {item.text}
-                      </Text>
-                    ) : null}
-                  </Pressable>
-                  {!!item.reactions?.length && (
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        flexWrap: "wrap",
-                        gap: 4,
-                        marginTop: 4,
-                        alignSelf: mine ? "flex-end" : "flex-start",
-                      }}
-                    >
-                      {item.reactions.map((reaction) => (
-                        <Pressable
-                          key={reaction.emoji}
-                          accessibilityRole="button"
-                          onPress={() => void toggleReaction(item, reaction.emoji)}
-                          style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: 4,
-                            paddingHorizontal: 8,
-                            paddingVertical: 3,
-                            borderRadius: 999,
-                            backgroundColor: reaction.mine ? palette.resonanceGlow : palette.surface,
-                            borderWidth: 1,
-                            borderColor: reaction.mine ? palette.accent : palette.border,
-                          }}
-                        >
-                          <Text style={{ fontSize: 13 }}>{reaction.emoji}</Text>
-                          {reaction.count > 1 && (
-                            <Text style={{ color: palette.foreground, fontSize: 11, fontWeight: "700" }}>
-                              {reaction.count}
-                            </Text>
-                          )}
-                        </Pressable>
-                      ))}
-                    </View>
-                  )}
-                </View>
-              );
-            }}
-          />
-          {!atLatest && messages.length > 0 && (
-            <View style={{ alignItems: "center", paddingBottom: 5 }}>
-              <ThreadAction
-                label="Na koniec"
-                onPress={jumpToLatest}
-                icon={<ArrowDown size={16} color={palette.foreground} />}
-              />
-            </View>
-          )}
-
-          {/* Composer */}
-          <View
-            style={{
-              backgroundColor: palette.glassBgStrong,
-              borderTopWidth: 1,
-              borderTopColor: palette.border,
-              paddingHorizontal: 12,
-              paddingTop: 10,
-              paddingBottom: Math.max(10, insets.bottom),
-              gap: 8,
-            }}
+          <KeyboardStickyView
+            offset={{ closed: 0, opened: insets.bottom }}
+            style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
           >
-            {replyTo && (
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  backgroundColor: palette.muted,
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
-                  borderRadius: 12,
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
-                  <Reply size={14} color={palette.accent} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: palette.foreground, fontWeight: "700" }}>
-                      {replyToMessageId ? "Odpovedáš na správu" : "Reaguješ na zdieľanú odpoveď"}
-                    </Text>
-                    <Text
-                      numberOfLines={1}
-                      style={{ color: palette.mutedForeground, fontSize: 12 }}
-                    >
-                      {replyTo}
-                    </Text>
-                  </View>
-                </View>
-                <MotionPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Zrušiť odpoveď"
-                  hitSlop={12}
-                  disabled={sending}
-                  onPress={() => {
-                    setReplyTo(null);
-                    setReplyToMessageId(null);
-                    setFailedSend(null);
-                  }}
-                >
-                  <X size={14} color={palette.mutedForeground} />
-                </MotionPressable>
-              </View>
-            )}
-            {failedSend && (
-              <View style={{ gap: 6 }}>
-                <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                  Správu sa nepodarilo odoslať. Skús to znova.
-                </Text>
-                {(failedSend.gif ||
-                  (failedSend.text === input.trim() && (failedSend.reply ?? null) === replyTo)) && (
-                  <ThreadAction
-                    label="Skúsiť znova"
-                    disabled={sending}
-                    onPress={() => void sendTextOrGif(failedSend.gif, failedSend)}
-                  />
-                )}
-              </View>
-            )}
-            {photoError && (
-              <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 12 }}>
-                {photoError}
-              </Text>
-            )}
-            {voiceFailed && showVoiceRecorder && (
-              <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                Hlasovú správu sa nepodarilo odoslať. Skús to znova.
-              </Text>
-            )}
-
-            {showVoiceRecorder ? (
-              <VoiceRecorderBox
-                maxSeconds={60}
-                initialUri={savedMsgDraft ? savedMsgDraft.uri : undefined}
-                initialDuration={savedMsgDraft ? savedMsgDraft.duration : undefined}
-                sending={sending}
-                submitLabel={voiceFailed ? "Skúsiť znova" : "Odoslať hlasovku"}
-                onCancel={() => {
-                  broadcastActivity(null);
-                  setShowVoiceRecorder(false);
-                }}
-                onDraftChange={(d) => {
-                  const id = d ? createUuid() : null;
-                  voiceId.current = id;
-                  setVoiceFailed(false);
-                  if (d && id) {
-                    setSavedMsgDraft(
-                      saveLocalVoiceDraft({
-                        userId,
-                        matchId,
-                        kind: "message",
-                        id,
-                        sourceUri: d.uri,
-                        duration: d.duration,
-                        updatedAt: Date.now(),
-                      }),
-                    );
-                  } else {
-                    deleteLocalVoiceDraft(userId, matchId, "message");
-                    setSavedMsgDraft(null);
-                  }
-                  void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
-                }}
-                onSubmit={sendVoice}
-              />
-            ) : (
-              <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6 }}>
-                <MotionPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Nahrať hlasovú správu"
-                  disabled={sending}
-                  onPress={() => {
-                    haptic("tap");
-                    setPlayingId(null);
-                    setShowGifs(false);
-                    setShowVoiceRecorder(true);
-                    broadcastActivity("recording");
-                  }}
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 22,
-                    backgroundColor: palette.muted,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Mic size={20} color={palette.accentInk} />
-                </MotionPressable>
-                <MotionPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Poslať fotku"
-                  disabled={sending}
-                  onPress={() => void sendPhoto()}
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 999,
-                    backgroundColor: palette.muted,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Camera size={18} color={palette.foreground} />
-                </MotionPressable>
-                <MotionPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="GIFy"
-                  onPress={() => {
-                    haptic("tap");
-                    setShowGifs((v) => !v);
-                  }}
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 999,
-                    backgroundColor: showGifs ? palette.accent : palette.muted,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <ImageIcon
-                    size={18}
-                    color={showGifs ? palette.accentForeground : palette.foreground}
-                  />
-                </MotionPressable>
-
-                <TextInput
-                  ref={inputRef}
-                  accessibilityLabel="Správa"
-                  value={input}
-                  onChangeText={(next) => {
-                    setInput(next);
-                    broadcastActivity(next.trim().length > 0 ? "typing" : null);
-                  }}
-                  onBlur={() => broadcastActivity(null)}
-                  multiline
-                  maxLength={2000}
-                  placeholder={replyTo ? "Napíš, čo ťa zaujalo…" : "Napíš správu…"}
-                  placeholderTextColor={palette.mutedForeground}
-                  style={{
-                    flex: 1,
-                    maxHeight: 110,
-                    minHeight: 44,
-                    backgroundColor: palette.muted,
-                    borderRadius: 20,
-                    paddingHorizontal: 14,
-                    paddingVertical: 10,
-                    fontSize: 15,
-                    color: palette.foreground,
-                  }}
+            {!atLatest && messages.length > 0 && (
+              <View pointerEvents="box-none" style={{ alignItems: "center", paddingBottom: 8 }}>
+                <ThreadAction
+                  label="Na koniec"
+                  onPress={jumpToLatest}
+                  icon={<ArrowDown size={16} color={palette.foreground} />}
                 />
-
-                <MotionPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Odoslať správu"
-                  onPress={() => void sendTextOrGif()}
-                  disabled={sending || !input.trim()}
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 999,
-                    backgroundColor: palette.accent,
-                    opacity: input.trim() ? 1 : 0.55,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  {sending ? (
-                    <ActivityIndicator size="small" color="#ffffff" />
-                  ) : (
-                    <Send size={17} color="#ffffff" />
-                  )}
-                </MotionPressable>
               </View>
             )}
-
-            {showGifs && (
-              <View style={{ gap: 8, paddingTop: 4 }}>
-                <TextInput
-                  accessibilityLabel="Hľadať GIFy"
-                  value={gifQuery}
-                  onChangeText={setGifQuery}
-                  placeholder="Hľadať GIFy…"
-                  maxLength={80}
-                  placeholderTextColor={palette.mutedForeground}
-                  style={{
-                    backgroundColor: palette.muted,
-                    borderRadius: 12,
-                    paddingHorizontal: 12,
-                    paddingVertical: 8,
-                    color: palette.foreground,
-                    fontSize: 13,
-                  }}
-                />
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
-                  {gifPending
-                    ? "Hľadám GIFy…"
-                    : gifSearch.length < 2
-                      ? "Odporúčané GIFy"
-                      : !gifQueryResult.data?.live
-                        ? "Výsledky z obľúbeného výberu GIFov."
-                        : gifResults.length
-                          ? "Výsledky z KLIPY"
-                          : "Žiadne GIFy. Skús iné slovo."}
-                </Text>
-                <ScrollView
-                  horizontal
-                  keyboardShouldPersistTaps="handled"
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 8 }}
-                >
-                  {gifResults.map((gif) => (
-                    <MotionPressable
-                      accessibilityRole="button"
-                      accessibilityLabel={"Odoslať GIF – " + gif.label}
-                      disabled={sending}
-                      key={gif.url}
-                      onPress={() => void sendTextOrGif(gif)}
-                    >
-                      <Image
-                        source={{ uri: gif.previewUrl }}
-                        style={{ width: 96, height: 76, borderRadius: 12 }}
-                        contentFit="cover"
-                      />
-                    </MotionPressable>
-                  ))}
-                </ScrollView>
-              </View>
-            )}
-          </View>
+            <ThreadComposer
+              ref={composerRef}
+              userId={userId}
+              matchId={matchId}
+              replyTo={replyTo}
+              replyToMessageId={replyToMessageId}
+              sending={sending}
+              failedSend={failedSend}
+              photoError={photoError}
+              voiceFailed={voiceFailed}
+              savedMsgDraft={savedMsgDraft}
+              initialShowVoiceRecorder={Boolean(voiceId.current)}
+              onClearReply={handleClearReply}
+              onSendTextOrGif={(text, gif, retry) => void sendTextOrGif(text, gif, retry)}
+              onSendPhoto={sendPhoto}
+              onSendVoice={sendVoice}
+              onDraftChange={handleDraftChange}
+              onVoiceCancel={handleVoiceCancel}
+              onStopPlaying={handleStopPlaying}
+              onBroadcastActivity={broadcastActivity}
+              onHeightChange={handleComposerHeight}
+            />
+          </KeyboardStickyView>
         </View>
       )}
 
-      {active && showQuestion && sharedQuestion && (
-        <ThreadModal
-          title="Spoločná otázka"
-          onClose={() => {
-            setPlayingId(null);
-            setShowQuestion(false);
-          }}
-        >
-          {sharedQuestion}
-        </ThreadModal>
-      )}
       {active && optionPanel && (
         <ThreadModal
           title={
@@ -1343,7 +1178,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               menu: "Možnosti rozhovoru",
               confirm: "Ukončiť tento rozhovor?",
               report: "Nahlásiť a ukončiť",
-              privacy: "Zdieľanie videí z profilu",
             }[optionPanel]
           }
           onBack={
@@ -1364,22 +1198,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               <Text style={{ color: palette.mutedForeground }}>
                 Rozhovor môžeš ukončiť kedykoľvek.
               </Text>
-              {chatUnlocked && question && !question.skipped && (
-                <ThreadAction
-                  label="Spoločná otázka"
-                  onPress={() => {
-                    setOptionPanel(null);
-                    setShowQuestion(true);
-                  }}
-                />
-              )}
-              {messages.length > 0 && (
-                <ThreadAction
-                  label="Zdieľanie videí z profilu"
-                  onPress={() => setOptionPanel("privacy")}
-                  icon={<Eye size={16} color={palette.foreground} />}
-                />
-              )}
               <ThreadAction label="Ukončiť rozhovor" onPress={() => setOptionPanel("confirm")} />
               <ThreadAction
                 label="Nahlásiť a ukončiť"
@@ -1415,70 +1233,10 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                 onPress={() => void handleChoice(reason as ConversationChoice)}
               />
             ))}
-          {optionPanel === "privacy" && (
-            <>
-              <Text style={{ color: palette.mutedForeground }}>
-                {status.is_unlocked
-                  ? "Obaja ste súhlasili so zdieľaním profilových videí."
-                  : "Videá sa sprístupnia, keď s tým budete obaja súhlasiť."}
-              </Text>
-              {status.is_unlocked ? (
-                <ThreadAction
-                  label="Zobraziť videá"
-                  onPress={() => {
-                    setOptionPanel(null);
-                    setShowVideos(true);
-                  }}
-                />
-              ) : (
-                <>
-                  {status.consent_pending && (
-                    <Text style={{ color: palette.foreground }}>
-                      Súhlas uložený. Čakáme na rozhodnutie druhej osoby.
-                    </Text>
-                  )}
-                  <ThreadAction
-                    label={
-                      status.consent_pending ? "Odvolať súhlas" : "Súhlasím so zdieľaním videí"
-                    }
-                    disabled={choicePending}
-                    onPress={() => void handleChoice(status.consent_pending ? "withdraw" : "share")}
-                  />
-                </>
-              )}
-            </>
-          )}
           {choiceFailed && (
             <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
               Voľbu sa nepodarilo uložiť. Skús to znova.
             </Text>
-          )}
-        </ThreadModal>
-      )}
-      {active && showVideos && (
-        <ThreadModal title="Zdieľanie videí z profilu" onClose={() => setShowVideos(false)}>
-          {!status.is_unlocked ? (
-            <Text style={{ color: palette.foreground }}>
-              Videá sa sprístupnia, keď s tým budete obaja súhlasiť.
-            </Text>
-          ) : videosQuery.isLoading ? (
-            <ActivityIndicator color={palette.accent} />
-          ) : videosQuery.isError ? (
-            <>
-              <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                Videá sa nepodarilo načítať.
-              </Text>
-              <ThreadAction label="Skúsiť znova" onPress={() => void videosQuery.refetch()} />
-            </>
-          ) : videosQuery.data?.length ? (
-            <StoryMomentsCard
-              videos={videosQuery.data}
-              name={partner?.name}
-              age={partner?.age}
-              prompt={partner?.shared_reflection}
-            />
-          ) : (
-            <Text style={{ color: palette.mutedForeground }}>Profil nemá dostupné videá.</Text>
           )}
         </ThreadModal>
       )}
@@ -1525,20 +1283,14 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               setReplyTo(snippet);
               setReplyToMessageId(actionMessage.id);
               setActionMessage(null);
-              requestAnimationFrame(() => inputRef.current?.focus());
+              composerRef.current?.focusInput();
             }}
           />
         </ThreadModal>
       )}
-      {active && previewImageUrl && (
-        <ThreadModal title="Fotka" onClose={() => setPreviewImageUrl(null)}>
-          <Image
-            source={{ uri: previewImageUrl }}
-            style={{ width: "100%", height: 420, borderRadius: 16 }}
-            contentFit="contain"
-          />
-        </ThreadModal>
+      {active && (
+        <ImageLightbox uri={previewImageUrl} onClose={() => setPreviewImageUrl(null)} />
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }

@@ -5,7 +5,7 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from "expo-audio";
-import { Mic, Send, Square, Trash2 } from "lucide-react-native";
+import { Mic, Send, Square, Trash2, X } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { ThreadVoicePlayer } from "@/components/thread-voice-player";
@@ -18,6 +18,10 @@ type Props = {
   initialDuration?: number;
   sending?: boolean;
   submitLabel?: string;
+  recordingLabel?: string;
+  previewLabel?: string;
+  autoStart?: boolean;
+  onRecordingChange?: (recording: boolean) => void;
   onDraftChange?: (draft: { uri: string; duration: number } | null) => void;
   onSubmit: (uri: string, durationSeconds: number) => Promise<void> | void;
   onCancel?: () => void;
@@ -46,6 +50,10 @@ export function VoiceRecorderBox({
   initialDuration = 0,
   sending = false,
   submitLabel = "Odoslať",
+  recordingLabel = "Nahrávam",
+  previewLabel = "Hlasovka",
+  autoStart = false,
+  onRecordingChange,
   onDraftChange,
   onSubmit,
   onCancel,
@@ -56,8 +64,11 @@ export function VoiceRecorderBox({
   const state = useAudioRecorderState(recorder, 120);
   const lock = useRef(false);
   const mounted = useRef(false);
+  const didAutoStart = useRef(false);
   const recordingMode = useRef(false);
   const levels = useRef<number[]>([]);
+  const onRecordingChangeRef = useRef(onRecordingChange);
+  onRecordingChangeRef.current = onRecordingChange;
   const [recordingSetup, setRecordingSetup] = useState(false);
   const [uri, setUri] = useState(initialUri);
   const [duration, setDuration] = useState(initialDuration);
@@ -68,13 +79,34 @@ export function VoiceRecorderBox({
 
   useEffect(() => {
     mounted.current = true;
+    if (autoStart && !initialUri && !didAutoStart.current) {
+      didAutoStart.current = true;
+      void startRecording();
+    }
     return () => {
       mounted.current = false;
       if (recordingMode.current) {
         void setAudioModeAsync(playbackMode).catch(() => {});
       }
     };
+    // Auto-start runs once on mount when opening a fresh recorder.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const notify = onRecordingChangeRef.current;
+    if (!notify) return;
+    if (!state.isRecording) {
+      notify(false);
+      return;
+    }
+    notify(true);
+    const id = setInterval(() => onRecordingChangeRef.current?.(true), 2000);
+    return () => {
+      clearInterval(id);
+      onRecordingChangeRef.current?.(false);
+    };
+  }, [state.isRecording]);
 
   async function startRecording() {
     if (lock.current) return;
@@ -179,18 +211,30 @@ export function VoiceRecorderBox({
           <ThreadVoicePlayer
             id={uri}
             url={uri}
-            label="Skontroluj si odpoveď pred odoslaním"
+            label={previewLabel}
             duration={duration}
             peaks={peaks}
             active={!sending}
             onActivate={() => {}}
             preview
           />
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            {onCancel && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Zavrieť"
+                disabled={sending}
+                onPress={onCancel}
+                style={{ ...button, width: 44, paddingHorizontal: 0, backgroundColor: palette.muted }}
+              >
+                <X size={17} color={palette.foreground} />
+              </Pressable>
+            )}
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Zahodiť nahrávku"
               disabled={sending}
-              style={{ ...button, backgroundColor: palette.muted }}
+              style={{ ...button, width: 44, paddingHorizontal: 0, backgroundColor: palette.muted }}
               onPress={() => {
                 haptic("warning");
                 try {
@@ -204,13 +248,12 @@ export function VoiceRecorderBox({
               }}
             >
               <Trash2 size={16} color={palette.foreground} />
-              <Text style={{ color: palette.foreground, fontWeight: "700" }}>Zahodiť</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={sending ? "Odosielam…" : submitLabel}
               disabled={sending}
-              style={{ ...button, flexGrow: 1, backgroundColor: palette.accent }}
+              style={{ ...button, flex: 1, backgroundColor: palette.accent }}
               onPress={() => void onSubmit(uri, duration)}
             >
               {sending ? (
@@ -225,28 +268,28 @@ export function VoiceRecorderBox({
               )}
             </Pressable>
           </View>
-          {onCancel && (
-            <Pressable
-              accessibilityRole="button"
-              disabled={sending}
-              onPress={onCancel}
-              style={{ ...button, alignSelf: "flex-start", backgroundColor: palette.muted }}
-            >
-              <Text style={{ color: palette.foreground, fontWeight: "700" }}>Späť na rozhovor</Text>
-            </Pressable>
-          )}
         </>
       ) : state.isRecording ? (
         <>
           <View
             style={{
               flexDirection: "row",
-              flexWrap: "wrap",
+              alignItems: "center",
               justifyContent: "space-between",
-              gap: 6,
+              gap: 8,
             }}
           >
-            <Text style={{ color: palette.accentInk, fontWeight: "700" }}>Nahrávaš odpoveď</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+              <View
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 4,
+                  backgroundColor: palette.accent,
+                }}
+              />
+              <Text style={{ color: palette.accentInk, fontWeight: "700" }}>{recordingLabel}</Text>
+            </View>
             <Text style={{ color: palette.foreground, fontVariant: ["tabular-nums"] }}>
               {formatTime(elapsed)} / {formatTime(maxSeconds)}
             </Text>
@@ -269,7 +312,7 @@ export function VoiceRecorderBox({
           </View>
           <View
             style={{
-              height: 40,
+              height: 36,
               flexDirection: "row",
               gap: 3,
               alignItems: "center",
@@ -283,70 +326,66 @@ export function VoiceRecorderBox({
                 key={index}
                 style={{
                   flex: 1,
-                  height: 5 + Math.min(29, liveLevel * (34 - Math.abs(index - 9.5) * 2)),
+                  height: 5 + Math.min(25, liveLevel * (30 - Math.abs(index - 9.5) * 2)),
                   borderRadius: 5,
                   backgroundColor: palette.accent,
                 }}
               />
             ))}
           </View>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Zahodiť nahrávanie"
               disabled={recordingSetup}
-              style={{ ...button, backgroundColor: palette.muted }}
+              style={{ ...button, width: 44, paddingHorizontal: 0, backgroundColor: palette.muted }}
               onPress={() => void finishRecording(false)}
             >
               <Trash2 size={16} color={palette.foreground} />
-              <Text style={{ color: palette.foreground, fontWeight: "700" }}>Zahodiť</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Zastaviť nahrávanie"
               disabled={recordingSetup}
-              style={{ ...button, flexGrow: 1, backgroundColor: palette.accent }}
+              style={{ ...button, flex: 1, backgroundColor: palette.accent }}
               onPress={() => void finishRecording(true)}
             >
               <Square size={14} color={palette.accentForeground} fill={palette.accentForeground} />
-              <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
-                Hotovo · vypočuť si
-              </Text>
+              <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>Hotovo</Text>
             </Pressable>
           </View>
         </>
       ) : (
-        <View style={{ alignItems: "center", gap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Nahrať hlasovú odpoveď"
+            accessibilityLabel="Nahrať hlasovku"
             disabled={recordingSetup}
             onPress={() => void startRecording()}
             style={{
               ...button,
-              width: 62,
-              height: 62,
-              borderRadius: 31,
+              flex: 1,
               backgroundColor: palette.accent,
             }}
           >
             {recordingSetup ? (
               <ActivityIndicator color={palette.accentForeground} />
             ) : (
-              <Mic size={24} color={palette.accentForeground} />
+              <>
+                <Mic size={18} color={palette.accentForeground} />
+                <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>Nahrať</Text>
+              </>
             )}
           </Pressable>
-          <Text style={{ color: palette.foreground, fontWeight: "700" }}>Nahrať odpoveď</Text>
-          <Text style={{ color: palette.mutedForeground, textAlign: "center" }}>
-            Povolíš mikrofón a pred odoslaním si môžeš nahrávku vypočuť.
-          </Text>
           {onCancel && (
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Zavrieť"
               disabled={recordingSetup}
               onPress={onCancel}
-              style={{ ...button, backgroundColor: palette.muted }}
+              style={{ ...button, width: 44, paddingHorizontal: 0, backgroundColor: palette.muted }}
             >
-              <Text style={{ color: palette.foreground, fontWeight: "700" }}>Späť na rozhovor</Text>
+              <X size={17} color={palette.foreground} />
             </Pressable>
           )}
         </View>
