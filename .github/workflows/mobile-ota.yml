@@ -52,5 +52,9 @@ jobs:
         working-directory: apps/mobile
         env:
           ANTIDOTE_UPDATE_CHANNEL: production
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: eas update --branch production --platform android --environment production --message "$GITHUB_SHA" --non-interactive
