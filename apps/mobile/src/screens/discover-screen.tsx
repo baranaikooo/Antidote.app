@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Compass,
   Flag,
+  MapPin,
   MessageCircle,
   Radar,
   RefreshCw,
@@ -49,6 +50,7 @@ import { useDockScroll } from "@/lib/dock-scroll";
 import { fetchConversationInbox } from "@/lib/conversation-inbox";
 import { fetchConversationPartners, reportDiscoveredProfile } from "@/lib/conversations";
 import { useHaptic } from "@/lib/haptics";
+import { useRefreshLocation } from "@/lib/startup-permissions";
 import { getOrCreateMatch, getSignedMediaUrl, supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
@@ -80,6 +82,7 @@ export function DiscoverScreen() {
   const { user, profile, setProfile } = useAuth();
   const router = useRouter();
   const haptic = useHaptic();
+  const refreshLocation = useRefreshLocation();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
@@ -88,12 +91,16 @@ export function DiscoverScreen() {
   const savedRadius = normalizeSearchRadius(profile?.radiusKm ?? WORLDWIDE_RADIUS);
   const savedOrientation = profile?.orientation ?? "bi";
   const savedVerifiedOnly = Boolean(profile?.verifiedOnly);
+  const hasCoords = Boolean(profile?.coords);
+  const needsLocation = Boolean(profile && !hasCoords && savedRadius < WORLDWIDE_RADIUS);
 
   const [index, setIndex] = useState(0);
   const [forward, setForward] = useState(true);
   const [startingChat, setStartingChat] = useState(false);
   const openingChat = useRef(false);
   const [openError, setOpenError] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftRadius, setDraftRadius] = useState(savedRadius);
   const [draftOrientation, setDraftOrientation] = useState<Orientation>(savedOrientation);
@@ -108,7 +115,14 @@ export function DiscoverScreen() {
     draftOrientation !== savedOrientation ||
     draftVerifiedOnly !== savedVerifiedOnly;
 
-  const matchesKey = ["discover", user?.id, savedRadius, savedOrientation, savedVerifiedOnly];
+  const matchesKey = [
+    "discover",
+    user?.id,
+    savedRadius,
+    savedOrientation,
+    savedVerifiedOnly,
+    hasCoords,
+  ];
   const matchesQuery = useQuery({
     queryKey: matchesKey,
     enabled: Boolean(user?.id && profile?.topPriority),
@@ -213,6 +227,32 @@ export function DiscoverScreen() {
     } finally {
       openingChat.current = false;
       setStartingChat(false);
+    }
+  }
+
+  function openFilters() {
+    haptic("tap");
+    setDraftRadius(savedRadius);
+    setDraftOrientation(savedOrientation);
+    setDraftVerifiedOnly(savedVerifiedOnly);
+    setFilterError(false);
+    setFilterOpen(true);
+  }
+
+  async function enableLocation() {
+    if (locating) return;
+    haptic("tap");
+    setLocating(true);
+    setLocationError(false);
+    try {
+      await refreshLocation();
+      await matchesQuery.refetch();
+      haptic("success");
+    } catch {
+      setLocationError(true);
+      haptic("error");
+    } finally {
+      setLocating(false);
     }
   }
 
@@ -343,14 +383,7 @@ export function DiscoverScreen() {
             accessibilityRole="button"
             accessibilityLabel={`Filtre odporúčaní, aktuálne ${formatSearchRange(savedRadius)}`}
             accessibilityState={{ expanded: filterOpen }}
-            onPress={() => {
-              haptic("tap");
-              setDraftRadius(savedRadius);
-              setDraftOrientation(savedOrientation);
-              setDraftVerifiedOnly(savedVerifiedOnly);
-              setFilterError(false);
-              setFilterOpen(true);
-            }}
+            onPress={openFilters}
             style={{
               ...button,
               backgroundColor: palette.glassBgStrong,
@@ -380,6 +413,30 @@ export function DiscoverScreen() {
             </Text>
             <ChevronRight size={20} color={palette.foreground} />
           </MotionPressable>
+        )}
+
+        {profile && !hasCoords && savedRadius >= WORLDWIDE_RADIUS && (
+          <View style={{ gap: 6 }}>
+            <MotionPressable
+              accessibilityRole="button"
+              disabled={locating}
+              onPress={() => void enableLocation()}
+              style={{ ...button, ...panel, justifyContent: "space-between", paddingVertical: 10 }}
+            >
+              <MapPin size={18} color={palette.accentInk} />
+              <Text style={{ color: palette.foreground, flex: 1, fontSize: 13 }}>
+                {locating
+                  ? "Zisťujem polohu…"
+                  : "Bez polohy ťa nevidia ľudia s filtrom okruhu. Ťukni pre zapnutie."}
+              </Text>
+              <ChevronRight size={18} color={palette.foreground} />
+            </MotionPressable>
+            {locationError && (
+              <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 13 }}>
+                Polohu sa nepodarilo získať. Povoľ k nej prístup v nastaveniach zariadenia.
+              </Text>
+            )}
+          </View>
         )}
 
         {current ? (
@@ -574,6 +631,8 @@ export function DiscoverScreen() {
           <View style={{ ...panel, padding: 24, gap: 10 }}>
             {loadingMatches || savingFilters ? (
               <ActivityIndicator color={palette.accent} />
+            ) : needsLocation && !matchesQuery.isError ? (
+              <MapPin size={24} color={palette.accentInk} />
             ) : (
               <Radar size={24} color={palette.accentInk} />
             )}
@@ -587,15 +646,58 @@ export function DiscoverScreen() {
                   ? "Hľadám nové spojenia…"
                   : matchesQuery.isError
                     ? "Spojenia sa nepodarilo načítať"
-                    : "Zatiaľ žiadne nové spojenia"}
+                    : needsLocation
+                      ? "Chýba tvoja poloha"
+                      : "Zatiaľ žiadne nové spojenia"}
             </Text>
             <Text style={{ color: palette.mutedForeground }}>
               {matchesQuery.isError
                 ? "Skontroluj pripojenie a skús hľadať znova."
-                : savedRadius < WORLDWIDE_RADIUS
-                  ? "V tomto okruhu momentálne nemáš žiadne odporúčania."
-                  : "Odporúčania sa tu objavia, keď budú dostupné."}
+                : needsLocation
+                  ? `Pre spojenia v okruhu do ${savedRadius} km potrebujeme tvoju polohu. Bez nej neuvidíš ľudí v okolí a ostatní v ich okruhu neuvidia teba.`
+                  : savedRadius < WORLDWIDE_RADIUS
+                    ? "V tomto okruhu momentálne nemáš žiadne odporúčania."
+                    : "Odporúčania sa tu objavia, keď budú dostupné."}
             </Text>
+            {!savingFilters && !loadingMatches && !matchesQuery.isError && needsLocation && (
+              <>
+                {locationError && (
+                  <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+                    Polohu sa nepodarilo získať. Povoľ prístup v nastaveniach zariadenia alebo
+                    prepni okruh na Celý svet.
+                  </Text>
+                )}
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
+                  <MotionPressable
+                    accessibilityRole="button"
+                    disabled={locating}
+                    onPress={() => void enableLocation()}
+                    style={{
+                      ...accentButton,
+                      minHeight: 44,
+                      paddingHorizontal: 16,
+                      opacity: locating ? 0.6 : 1,
+                    }}
+                  >
+                    <MapPin size={17} color={palette.accentForeground} />
+                    <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
+                      {locating ? "Zisťujem polohu…" : "Zapnúť polohu"}
+                    </Text>
+                  </MotionPressable>
+                  <MotionPressable
+                    accessibilityRole="button"
+                    disabled={locating}
+                    onPress={openFilters}
+                    style={button}
+                  >
+                    <SlidersHorizontal size={16} color={palette.foreground} />
+                    <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                      Otvoriť filtre
+                    </Text>
+                  </MotionPressable>
+                </View>
+              </>
+            )}
             {matchesQuery.isError && (
               <MotionPressable
                 accessibilityRole="button"

@@ -357,7 +357,12 @@ export function OnboardingScreen({ userId }: { userId: string }) {
     if (!gender || !target) return warn("Vyber, ako sa chceš uvádzať a koho hľadáš.");
     void submit(async () => {
       await saveUserProfile(userId, { ...baseProfile, topPriority: "", status: "ACTIVE" });
-      setProfile({ ...baseProfile, topPriority: "" });
+      setProfile((previous) => ({
+        ...baseProfile,
+        coords: baseProfile.coords ?? previous?.coords,
+        city: position?.city ?? previous?.city ?? baseProfile.city,
+        topPriority: "",
+      }));
       update({ stage: "snippets" });
       haptic("success");
     }, "Profil sa nepodarilo uložiť. Skús to znova.");
@@ -507,7 +512,11 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   const goToConnections = useCallback(() => {
     if (!completed || leaving.current) return;
     leaving.current = true;
-    setProfile(completed.profile);
+    setProfile((previous) => ({
+      ...completed.profile,
+      coords: completed.profile.coords ?? previous?.coords,
+      city: completed.profile.city || previous?.city || "Bratislava",
+    }));
     router.replace("/(tabs)");
     void refreshProfile();
   }, [completed, refreshProfile, router, setProfile]);
