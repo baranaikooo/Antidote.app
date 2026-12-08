@@ -3,7 +3,7 @@ import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { AudioLines, CircleUserRound, MessagesSquare } from "lucide-react-native";
 import React, { use } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import { useKeyboardState } from "react-native-keyboard-controller";
 import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { MotionPressable } from "@/components/motion-pressable";
@@ -26,18 +26,12 @@ export function GlassDock({
   unread,
 }: BottomTabBarProps & { unread: number }) {
   const { palette, isDark } = useAppTheme();
-  const { progress: keyboardProgress } = useReanimatedKeyboardAnimation();
+  const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
   const { fontScale } = useWindowDimensions();
+  const labelHeight = 18 * Math.max(fontScale, 1);
   const haptic = useHaptic();
   const nativeGlass = process.env.EXPO_OS === "ios" && isLiquidGlassAvailable();
   const progress = use(DockScrollContext)?.[state.routes[state.index].name as keyof typeof TABS];
-  const keyboardHideStyle = useAnimatedStyle(() => {
-    const hidden = keyboardProgress.get() > 0;
-    return {
-      opacity: hidden ? 0 : 1,
-      transform: [{ translateY: hidden ? 200 : 0 }],
-    };
-  });
   const dockStyle = useAnimatedStyle(() => {
     const value = progress?.get() ?? 0;
     return {
@@ -55,26 +49,26 @@ export function GlassDock({
     };
   });
 
-  const labelHeight = 18 * Math.max(fontScale, 1);
+  const hidden = Boolean(keyboardVisible);
 
   return (
-    <Animated.View
+    <View
       accessibilityRole="tablist"
       accessibilityLabel="Hlavná navigácia"
-      pointerEvents="box-none"
-      style={[
-        {
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          paddingLeft: Math.max(insets.left, 20),
-          paddingRight: Math.max(insets.right, 20),
-          paddingBottom: Math.max(12, insets.bottom + 6),
-          alignItems: "center",
-        },
-        keyboardHideStyle,
-      ]}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
+      pointerEvents={hidden ? "none" : "box-none"}
+      style={{
+        opacity: hidden ? 0 : 1,
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 0,
+        paddingLeft: Math.max(insets.left, 20),
+        paddingRight: Math.max(insets.right, 20),
+        paddingBottom: Math.max(12, insets.bottom + 6),
+        alignItems: "center",
+      }}
     >
       <Animated.View
         style={[{
@@ -207,6 +201,6 @@ export function GlassDock({
           );
         })}
       </Animated.View>
-    </Animated.View>
+    </View>
   );
 }

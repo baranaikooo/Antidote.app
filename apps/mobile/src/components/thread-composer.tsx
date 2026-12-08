@@ -9,13 +9,13 @@ import {
   View,
   type LayoutChangeEvent,
 } from "react-native";
-import { KeyboardController } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
   FadeIn,
   FadeInDown,
   FadeOut,
   FadeOutDown,
+  LinearTransition,
   ReduceMotion,
   ZoomIn,
   ZoomOut,
@@ -53,6 +53,11 @@ export type SendAttempt = {
 
 const pillEaseOut = Easing.bezier(0.22, 1, 0.36, 1);
 const pillEaseIn = Easing.bezier(0.4, 0, 1, 1);
+const pillLayout = LinearTransition.springify()
+  .damping(24)
+  .stiffness(320)
+  .mass(0.7)
+  .reduceMotion(ReduceMotion.System);
 const iconEnter = FadeIn.duration(160).easing(pillEaseOut).reduceMotion(ReduceMotion.System);
 const iconExit = FadeOut.duration(110).easing(pillEaseIn).reduceMotion(ReduceMotion.System);
 const sendEnter = ZoomIn.springify()
@@ -141,18 +146,11 @@ export const ThreadComposer = memo(function ThreadComposer({
   const insets = useSafeAreaInsets();
   const haptic = useHaptic();
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [input, setInput] = useState("");
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(initialShowVoiceRecorder);
   const [showGifs, setShowGifs] = useState(false);
   const [gifQuery, setGifQuery] = useState("");
   const [gifSearch, setGifSearch] = useState("");
-
-  useEffect(() => {
-    return () => {
-      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
-    };
-  }, []);
 
   useEffect(() => {
     if (!savedMsgDraft) setShowVoiceRecorder(false);
@@ -165,47 +163,15 @@ export const ThreadComposer = memo(function ThreadComposer({
 
   useImperativeHandle(
     ref,
-    () => {
-      const requestFocus = () => {
-        const node = inputRef.current;
-        if (!node) return;
-        const keyboardOpen =
-          typeof KeyboardController?.isVisible === "function"
-            ? KeyboardController.isVisible()
-            : false;
-        // On Android, dismissing the IME via Back leaves ReactEditText focused,
-        // so calling focus() without blurring first can fail to re-open the IME.
-        if (!keyboardOpen && typeof node.isFocused === "function" && node.isFocused()) {
-          node.blur();
-          requestAnimationFrame(() => inputRef.current?.focus());
-          return;
-        }
-        node.focus();
-      };
-
-      const focusWithRetry = () => {
-        setShowVoiceRecorder(false);
-        setShowGifs(false);
-        if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
-        requestFocus();
-        if (typeof KeyboardController?.isVisible === "function") {
-          focusTimerRef.current = setTimeout(() => {
-            focusTimerRef.current = null;
-            if (!KeyboardController.isVisible()) {
-              requestFocus();
-            }
-          }, 120);
-        }
-      };
-
-      return {
-        focusInput: focusWithRetry,
-        setDraftText: (text: string) => {
-          setInput(text);
-          focusWithRetry();
-        },
-      };
-    },
+    () => ({
+      focusInput: () => {
+        inputRef.current?.focus();
+      },
+      setDraftText: (text: string) => {
+        setInput(text);
+        inputRef.current?.focus();
+      },
+    }),
     [],
   );
 
@@ -328,7 +294,7 @@ export const ThreadComposer = memo(function ThreadComposer({
       )}
 
       {showVoiceRecorder ? (
-        <Animated.View entering={iconEnter} exiting={iconExit}>
+        <Animated.View entering={iconEnter} exiting={iconExit} layout={pillLayout}>
           <VoiceRecorderBox
             maxSeconds={60}
             initialUri={savedMsgDraft ? savedMsgDraft.uri : undefined}
@@ -364,7 +330,8 @@ export const ThreadComposer = memo(function ThreadComposer({
           />
         </Animated.View>
       ) : (
-        <View
+        <Animated.View
+          layout={pillLayout}
           style={{
             flexDirection: "row",
             alignItems: "flex-end",
@@ -379,7 +346,7 @@ export const ThreadComposer = memo(function ThreadComposer({
           }}
         >
           {!typingMode && (
-            <Animated.View entering={iconEnter} exiting={iconExit}>
+            <Animated.View entering={iconEnter} exiting={iconExit} layout={pillLayout}>
               <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Poslať fotku"
@@ -432,6 +399,7 @@ export const ThreadComposer = memo(function ThreadComposer({
             <Animated.View
               entering={iconEnter}
               exiting={iconExit}
+              layout={pillLayout}
               style={{ flexDirection: "row", alignItems: "center", gap: 2 }}
             >
               <MotionPressable
@@ -478,7 +446,7 @@ export const ThreadComposer = memo(function ThreadComposer({
           )}
 
           {typingMode && (
-            <Animated.View entering={sendEnter} exiting={sendExit}>
+            <Animated.View entering={sendEnter} exiting={sendExit} layout={pillLayout}>
               <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Odoslať správu"
@@ -503,7 +471,7 @@ export const ThreadComposer = memo(function ThreadComposer({
               </MotionPressable>
             </Animated.View>
           )}
-        </View>
+        </Animated.View>
       )}
 
       {showGifs && (
