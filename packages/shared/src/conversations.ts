@@ -111,7 +111,7 @@ export async function fetchSharedProfileVideosWithClient(
 
   const { data: signed, error: signError } = await client.storage
     .from("media-snippets")
-    .createSignedUrls(paths, 300);
+    .createSignedUrls(paths, 3600);
   if (signError || !signed) return [];
 
   const byPath = new Map<string, string>();

@@ -49,14 +49,17 @@ export function GlassDock({
     };
   });
 
-  if (keyboardVisible) return null;
+  const hidden = Boolean(keyboardVisible);
 
   return (
     <View
       accessibilityRole="tablist"
       accessibilityLabel="Hlavná navigácia"
-      pointerEvents="box-none"
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
+      pointerEvents={hidden ? "none" : "box-none"}
       style={{
+        display: hidden ? "none" : "flex",
         position: "absolute",
         left: 0,
         right: 0,

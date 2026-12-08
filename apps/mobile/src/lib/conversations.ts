@@ -75,7 +75,7 @@ export async function fetchUnlockedConversationVideos(
     .from("media-snippets")
     .createSignedUrls(
       valid.map(([, path]) => path),
-      300,
+      3600,
     );
   if (signError || !signed) return {};
 

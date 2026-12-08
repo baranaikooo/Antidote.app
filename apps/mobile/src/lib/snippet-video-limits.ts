@@ -1,3 +1,14 @@
 export const SNIPPET_SECONDS = 3;
 export const SNIPPET_MAX_BYTES = 30 * 1024 * 1024;
 export const SNIPPET_SIZE_MESSAGE = "Video je príliš veľké. Maximálny limit je 30 MB.";
+
+export function stableVideoKey(url: string): string {
+  const queryStart = url.indexOf("?");
+  if (queryStart === -1) return url;
+  const query = url.slice(queryStart + 1);
+  return /(^|&)token=/.test(query) ? url.slice(0, queryStart) : url;
+}
+
+export function toCachedVideoSource(url: string): string | { uri: string; useCaching: boolean } {
+  return /^https?:\/\//i.test(url) ? { uri: url, useCaching: true } : url;
+}

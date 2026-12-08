@@ -68,13 +68,14 @@ export function MessagesScreen() {
     queryKey: ["inbox-unlocked-videos", user?.id, matchIds],
     enabled: Boolean(user?.id && matchIds.length > 0),
     queryFn: () => fetchUnlockedConversationVideos(matchIds, user!.id),
-    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+    staleTime: 15 * 60_000,
+    gcTime: 30 * 60_000,
   });
   useFocusEffect(
     useCallback(() => {
       if (user?.id) {
         void client.invalidateQueries({ queryKey: ["inbox", user.id] });
-        void client.invalidateQueries({ queryKey: ["inbox-unlocked-videos", user.id] });
       }
     }, [client, user?.id]),
   );

@@ -87,6 +87,7 @@ vi.mock("lucide-react-native", () => {
 vi.mock("react-native", () => ({
   ActivityIndicator: () => <div data-testid="loading" />,
   AppState: { currentState: "active", addEventListener: () => ({ remove: vi.fn() }) },
+  BackHandler: { addEventListener: () => ({ remove: vi.fn() }) },
   Modal: ({ children, visible }: { children?: React.ReactNode; visible?: boolean }) =>
     visible ? <div data-testid="modal">{children}</div> : null,
   Pressable: ({
@@ -132,10 +133,11 @@ vi.mock("react-native", () => ({
       placeholder?: string;
       accessibilityLabel?: string;
     },
-    _ref,
+    ref: React.ForwardedRef<HTMLInputElement>,
   ) {
     return (
       <input
+        ref={ref}
         aria-label={accessibilityLabel}
         placeholder={placeholder}
         value={value ?? ""}
@@ -538,5 +540,11 @@ describe("ThreadScreen", () => {
       expect(screen.getByLabelText("Odpovedať na správu")).toBeTruthy();
       expect(screen.getByLabelText("Zdieľať text správy")).toBeTruthy();
     });
+
+    fireEvent.click(screen.getByLabelText("Odpovedať na správu"));
+
+    expect(screen.queryByLabelText("Reagovať ❤️")).toBeNull();
+    expect(screen.getByText("Odpovedáš na správu")).toBeTruthy();
+    expect(document.activeElement).toBe(input);
   });
 });

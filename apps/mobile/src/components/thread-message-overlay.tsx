@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { Maximize2, Mic, Reply, Share2 } from "lucide-react-native";
 import React, { useEffect } from "react";
 import {
-  Modal,
+  BackHandler,
   Pressable,
   Share,
   StyleSheet,
@@ -83,6 +83,15 @@ export function ThreadMessageOverlay({
     );
   }, [message, progress, reduceMotion]);
 
+  useEffect(() => {
+    if (!message || typeof BackHandler?.addEventListener !== "function") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [message, onClose]);
+
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: progress.get(),
   }));
@@ -151,31 +160,27 @@ export function ThreadMessageOverlay({
   };
 
   return (
-    <Modal
-      visible
-      transparent
-      statusBarTranslucent
-      animationType="none"
-      onRequestClose={onClose}
+    <View
+      accessibilityViewIsModal
+      style={[StyleSheet.absoluteFill, { zIndex: 100, elevation: 24 }]}
     >
-      <View accessibilityViewIsModal style={StyleSheet.absoluteFill}>
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              backgroundColor: isDark
-                ? "rgba(9, 7, 9, 0.76)"
-                : "rgba(22, 16, 17, 0.56)",
-            },
-            backdropStyle,
-          ]}
-        >
-          <Pressable
-            accessible={false}
-            onPress={onClose}
-            style={StyleSheet.absoluteFill}
-          />
-        </Animated.View>
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            backgroundColor: isDark
+              ? "rgba(9, 7, 9, 0.76)"
+              : "rgba(22, 16, 17, 0.56)",
+          },
+          backdropStyle,
+        ]}
+      >
+        <Pressable
+          accessible={false}
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
 
         <View
           pointerEvents="box-none"
@@ -421,7 +426,6 @@ export function ThreadMessageOverlay({
             )}
           </Animated.View>
         </View>
-      </View>
-    </Modal>
+    </View>
   );
 }
