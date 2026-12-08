@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, Switch, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   FadeInLeft,
@@ -39,6 +39,7 @@ import {
   type ReportReason,
 } from "@antidote/shared";
 import { AntidoteLogo } from "@/components/antidote-logo";
+import { AppSwitch } from "@/components/app-switch";
 import { MotionPressable } from "@/components/motion-pressable";
 import { MatchCardIdentity, ProfileCardDetails } from "@/components/profile-card-details";
 import { SheetModal } from "@/components/sheet-modal";
@@ -741,7 +742,7 @@ export function DiscoverScreen() {
                 Zobrazí iba ľudí s dokončeným Didit overením.
               </Text>
             </View>
-            <Switch
+            <AppSwitch
               accessibilityLabel="Iba overené profily"
               value={draftVerifiedOnly}
               disabled={savingFilters}
@@ -749,7 +750,6 @@ export function DiscoverScreen() {
                 haptic("tap");
                 setDraftVerifiedOnly(value);
               }}
-              trackColor={{ false: palette.muted, true: palette.accent }}
             />
           </View>
           {filterError && (

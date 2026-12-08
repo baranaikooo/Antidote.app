@@ -1,16 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCameraPermissions, useMicrophonePermissions } from "expo-camera";
 import { Link, Redirect, useRouter } from "expo-router";
-import { ArrowLeft, ChevronRight, LogOut, Trash2 } from "lucide-react-native";
-import { type ReactNode, useState } from "react";
-import { Alert, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import {
+  ArrowLeft,
+  BellOff,
+  BellRing,
+  ChevronRight,
+  Heart,
+  LogOut,
+  MessageCircle,
+  Mic,
+  Trash2,
+} from "lucide-react-native";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Alert, AppState, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ThemeMode, UserProfile } from "@antidote/shared";
+import { AppSwitch } from "@/components/app-switch";
 import { AppUpdateSettings } from "@/components/update-notice";
 import { useAuth } from "@/lib/auth-context";
 import { triggerHapticForProfile, useHaptic } from "@/lib/haptics";
 import {
   acceptNotificationPrimer,
+  getNotificationDeviceStatus,
   readPushNotificationOptions,
   updatePushNotificationOptions,
   type PushNotificationOptions,
@@ -194,30 +206,105 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
   const [accountBusy, setAccountBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [pushBusy, setPushBusy] = useState(false);
+  const pendingPushSavesRef = useRef(0);
+  const confirmedPushRef = useRef<PushNotificationOptions | null>(null);
+  const pushSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const deviceStatusQuery = useQuery({
+    queryKey: ["push-device-status", userId],
+    queryFn: getNotificationDeviceStatus,
+  });
   const notificationOptionsQuery = useQuery({
     queryKey: ["push-options", userId],
     queryFn: readPushNotificationOptions,
   });
-  const pushOptions: PushNotificationOptions = notificationOptionsQuery.data ?? {
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        void deviceStatusQuery.refetch();
+        void notificationOptionsQuery.refetch();
+      }
+    });
+    return () => subscription.remove();
+  }, [deviceStatusQuery, notificationOptionsQuery]);
+
+  const deviceStatus = deviceStatusQuery.data;
+  const pushSupported = deviceStatus?.supported ?? true;
+  const osGranted = deviceStatus?.granted ?? false;
+  const pushRegistered =
+    notificationOptionsQuery.data !== null && notificationOptionsQuery.data !== undefined;
+  const togglesInteractive =
+    pushSupported && osGranted && !notificationOptionsQuery.isLoading && !notificationOptionsQuery.isError;
+  const defaultPushOptions: PushNotificationOptions = {
     voice_replies: true,
     chat_messages: true,
     new_matches: true,
   };
-  const togglePushOption = async (key: keyof PushNotificationOptions, nextValue: boolean) => {
+  const pushOptions: PushNotificationOptions = notificationOptionsQuery.data ?? defaultPushOptions;
+
+  const enableDeviceNotifications = async () => {
     if (pushBusy) return;
     haptic("tap");
-    const updated: PushNotificationOptions = { ...pushOptions, [key]: nextValue };
+    if (deviceStatus && !deviceStatus.canAskAgain && !deviceStatus.granted) {
+      await Linking.openSettings().catch(() => {
+        setNotice("Otvor nastavenia zariadenia a povoľ upozornenia pre Antidote.");
+      });
+      return;
+    }
     setPushBusy(true);
     try {
-      await updatePushNotificationOptions(userId, updated);
-      queryClient.setQueryData(["push-options", userId], updated);
-      haptic("success");
-    } catch {
+      const granted = await acceptNotificationPrimer(userId);
+      await Promise.all([deviceStatusQuery.refetch(), notificationOptionsQuery.refetch()]);
+      if (granted) {
+        haptic("success");
+        setNotice("Upozornenia boli zapnuté.");
+      } else {
+        haptic("warning");
+        setNotice("Upozornenia nie sú v zariadení povolené.");
+      }
+    } catch (error) {
       haptic("error");
-      setNotice("Nastavenie upozornení sa nepodarilo uložiť.");
+      setNotice(
+        error instanceof Error ? error.message : "Upozornenia sa nepodarilo zapnúť.",
+      );
     } finally {
       setPushBusy(false);
     }
+  };
+
+  const togglePushOption = (key: keyof PushNotificationOptions, nextValue: boolean) => {
+    if (!togglesInteractive) return;
+    haptic("tap");
+    const current =
+      queryClient.getQueryData<PushNotificationOptions | null>(["push-options", userId]) ?? null;
+    if (pendingPushSavesRef.current === 0) {
+      confirmedPushRef.current = current;
+    }
+    const updated: PushNotificationOptions = {
+      ...(current ?? defaultPushOptions),
+      [key]: nextValue,
+    };
+    queryClient.setQueryData(["push-options", userId], updated);
+    pendingPushSavesRef.current += 1;
+
+    pushSaveQueueRef.current = pushSaveQueueRef.current.then(async () => {
+      try {
+        await updatePushNotificationOptions(userId, updated);
+        confirmedPushRef.current = updated;
+        if (pendingPushSavesRef.current === 1) {
+          haptic("success");
+        }
+      } catch (error) {
+        if (pendingPushSavesRef.current === 1) {
+          queryClient.setQueryData(["push-options", userId], confirmedPushRef.current);
+        }
+        haptic("error");
+        setNotice(
+          error instanceof Error ? error.message : "Nastavenie upozornení sa nepodarilo uložiť.",
+        );
+      } finally {
+        pendingPushSavesRef.current = Math.max(0, pendingPushSavesRef.current - 1);
+      }
+    });
   };
 
   const save = useMutation({
@@ -412,52 +499,217 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
       </SettingsPanel>
 
       <SettingsPanel title="Upozornenia">
-        {notificationOptionsQuery.data === null && (
-          <SettingsRow
-            label={pushBusy ? "Zapínam upozornenia…" : "Povoliť upozornenia v zariadení"}
-            disabled={pushBusy}
-            onPress={() => {
-              if (pushBusy) return;
-              setPushBusy(true);
-              void acceptNotificationPrimer(userId)
-                .then((granted) => {
-                  if (granted) {
-                    haptic("success");
-                    setNotice("Upozornenia boli zapnuté.");
-                    void notificationOptionsQuery.refetch();
-                  } else {
-                    setNotice("Upozornenia nie sú v zariadení povolené.");
-                  }
-                })
-                .catch(() => setNotice("Upozornenia sa nepodarilo zapnúť."))
-                .finally(() => setPushBusy(false));
-            }}
-          />
-        )}
-        {(
-          [
-            ["voice_replies", "Hlasové odpovede", "Keď druhá osoba nahrá odpoveď na otázku."],
-            ["chat_messages", "Nové správy", "Správy a hlasovky v otvorených rozhovoroch."],
-            ["new_matches", "Nové spojenia", "Keď ti niekto otvorí prvú spoločnú otázku."],
-          ] as const
-        ).map(([key, title, description]) => (
+        {notificationOptionsQuery.isError ? (
           <View
-            key={key}
-            style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 }}
+            style={{
+              backgroundColor: palette.background,
+              borderColor: palette.border,
+              borderWidth: 1,
+              borderRadius: 16,
+              padding: 12,
+              gap: 10,
+            }}
           >
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ color: palette.foreground, fontWeight: "600" }}>{title}</Text>
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{description}</Text>
-            </View>
-            <Switch
-              accessibilityLabel={title}
-              value={Boolean(pushOptions[key] ?? true)}
-              disabled={pushBusy || notificationOptionsQuery.isLoading}
-              onValueChange={(value) => void togglePushOption(key, value)}
-              trackColor={{ false: palette.muted, true: palette.accent }}
-            />
+            <Text style={{ color: palette.destructive, fontWeight: "600" }}>
+              Nastavenia upozornení sa nepodarilo načítať.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                haptic("tap");
+                void Promise.all([deviceStatusQuery.refetch(), notificationOptionsQuery.refetch()]);
+              }}
+              style={{
+                minHeight: 42,
+                borderRadius: 999,
+                backgroundColor: palette.accent,
+                alignItems: "center",
+                justifyContent: "center",
+                paddingHorizontal: 14,
+              }}
+            >
+              <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
+                Skúsiť znova
+              </Text>
+            </Pressable>
           </View>
-        ))}
+        ) : (
+          <>
+            {deviceStatus && !deviceStatus.supported ? (
+              <View
+                style={{
+                  backgroundColor: palette.background,
+                  borderColor: palette.border,
+                  borderWidth: 1,
+                  borderRadius: 16,
+                  padding: 12,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 10,
+                }}
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 11,
+                    backgroundColor: palette.muted,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <BellOff size={17} color={palette.mutedForeground} />
+                </View>
+                <Text style={{ flex: 1, color: palette.mutedForeground, fontSize: 13 }}>
+                  Push upozornenia nie sú v tomto zostavení zariadenia dostupné.
+                </Text>
+              </View>
+            ) : deviceStatus && (!osGranted || !pushRegistered) && !notificationOptionsQuery.isLoading ? (
+              <View
+                style={{
+                  backgroundColor: palette.background,
+                  borderColor: palette.border,
+                  borderWidth: 1,
+                  borderRadius: 16,
+                  padding: 12,
+                  gap: 10,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 11,
+                      backgroundColor: palette.secondary,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {osGranted ? (
+                      <BellRing size={17} color={palette.accentInk} />
+                    ) : (
+                      <BellOff size={17} color={palette.accentInk} />
+                    )}
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                      {osGranted
+                        ? "Dokonči aktiváciu upozornení"
+                        : "Upozornenia v zariadení sú vypnuté"}
+                    </Text>
+                    <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                      {osGranted
+                        ? "Kliknutím nižšie alebo prepnutím kategórie aktivuješ doručovanie pre toto zariadenie."
+                        : "Povoľ upozornenia, aby ti neušli hlasovky ani nové spojenia."}
+                    </Text>
+                  </View>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={pushBusy}
+                  onPress={() => void enableDeviceNotifications()}
+                  style={{
+                    minHeight: 44,
+                    borderRadius: 999,
+                    backgroundColor: palette.accent,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    paddingHorizontal: 14,
+                    opacity: pushBusy ? 0.6 : 1,
+                  }}
+                >
+                  <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
+                    {pushBusy
+                      ? "Zapínam upozornenia…"
+                      : !osGranted && !deviceStatus.canAskAgain
+                        ? "Otvoriť nastavenia zariadenia"
+                        : "Zapnúť upozornenia"}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            <View
+              style={{
+                backgroundColor: palette.background,
+                borderColor: palette.border,
+                borderWidth: 1,
+                borderRadius: 16,
+                overflow: "hidden",
+              }}
+            >
+              {(
+                [
+                  [
+                    "voice_replies",
+                    "Hlasové odpovede",
+                    "Keď druhá osoba nahrá odpoveď na otázku.",
+                    Mic,
+                  ],
+                  [
+                    "chat_messages",
+                    "Nové správy",
+                    "Správy a hlasovky v otvorených rozhovoroch.",
+                    MessageCircle,
+                  ],
+                  [
+                    "new_matches",
+                    "Nové spojenia",
+                    "Keď ti niekto otvorí prvú spoločnú otázku.",
+                    Heart,
+                  ],
+                ] as const
+              ).map(([key, title, description, Icon], index) => {
+                const checked = osGranted ? Boolean(pushOptions[key] ?? true) : false;
+                return (
+                  <View
+                    key={key}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 12,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      minHeight: 56,
+                      borderTopWidth: index > 0 ? 1 : 0,
+                      borderTopColor: palette.border,
+                      opacity: togglesInteractive ? 1 : 0.6,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 11,
+                        backgroundColor: checked ? palette.secondary : palette.muted,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Icon
+                        size={17}
+                        color={checked ? palette.accentInk : palette.mutedForeground}
+                      />
+                    </View>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={{ color: palette.foreground, fontWeight: "600" }}>{title}</Text>
+                      <Text style={{ color: palette.mutedForeground, fontSize: 12, lineHeight: 16 }}>
+                        {description}
+                      </Text>
+                    </View>
+                    <AppSwitch
+                      accessibilityLabel={title}
+                      value={checked}
+                      disabled={!togglesInteractive}
+                      onValueChange={(value) => togglePushOption(key, value)}
+                    />
+                  </View>
+                );
+              })}
+            </View>
+          </>
+        )}
       </SettingsPanel>
 
       <SettingsPanel title="Aktualizácie aplikácie">

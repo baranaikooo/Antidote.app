@@ -67,10 +67,25 @@ describe("private Android push registration", () => {
   it("binds the FCM token to the native audience when accepting the first-launch prompt", async () => {
     await expect(acceptNotificationPrimer("my-account")).resolves.toBe(true);
     expect(mocks.prepare).toHaveBeenCalledExactlyOnceWith("my-account");
-    expect(mocks.rpc).toHaveBeenNthCalledWith(3, "register_android_preview_device", {
+    expect(mocks.rpc).toHaveBeenNthCalledWith(3, "register_push_device", {
       p_token: "fcm-token",
+      p_platform: "android",
       p_chat_messages: true,
       p_voice_replies: true,
+      p_new_matches: true,
+      p_preview_audience: "local-audience",
+    });
+  });
+
+  it("re-enables device registration after previous dismissal", async () => {
+    mocks.preferences.set("antidote:voice-alerts:my-account", "dismissed");
+    await expect(acceptNotificationPrimer("my-account")).resolves.toBe(true);
+    expect(mocks.rpc).toHaveBeenCalledWith("register_push_device", {
+      p_token: "fcm-token",
+      p_platform: "android",
+      p_chat_messages: true,
+      p_voice_replies: true,
+      p_new_matches: true,
       p_preview_audience: "local-audience",
     });
   });
@@ -103,6 +118,23 @@ describe("private Android push registration", () => {
       p_voice_replies: true,
       p_chat_messages: false,
       p_new_matches: true,
+    });
+  });
+
+  it("registers the device with chosen preferences when set_notification_options reports unregistered (42501)", async () => {
+    mocks.rpc.mockImplementationOnce(async () => ({ error: { code: "42501" } }));
+    await updatePushNotificationOptions("my-account", {
+      voice_replies: true,
+      chat_messages: false,
+      new_matches: false,
+    });
+    expect(mocks.rpc).toHaveBeenLastCalledWith("register_push_device", {
+      p_token: "fcm-token",
+      p_platform: "android",
+      p_voice_replies: true,
+      p_chat_messages: false,
+      p_new_matches: false,
+      p_preview_audience: "local-audience",
     });
   });
 });
