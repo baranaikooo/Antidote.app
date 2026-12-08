@@ -28,7 +28,6 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withSpring,
-  type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
@@ -83,52 +82,75 @@ function normalizeMoments(
     .filter((entry) => Boolean(entry.url));
 }
 
-const StoryProgressSegment = memo(function StoryProgressSegment({
-  active,
-  filled,
+const StoryProgressBars = memo(function StoryProgressBars({
+  items,
+  activeIndex,
   hasVideo,
-  progressSV,
   trackColor,
   fillColor,
+  listenerRef,
 }: {
-  active: boolean;
-  filled: boolean;
+  items: ReadonlyArray<NormalizedSlot>;
+  activeIndex: number;
   hasVideo: boolean;
-  progressSV: SharedValue<number>;
   trackColor: string;
   fillColor: string;
+  listenerRef: React.RefObject<((ratio: number) => void) | null>;
 }) {
-  const fillStyle = useAnimatedStyle(() => {
-    const pct = active
-      ? hasVideo
-        ? Math.round(progressSV.get() * 1000) / 10
-        : 100
-      : filled
-        ? 100
-        : 0;
-    return { width: `${pct}%` };
-  }, [active, filled, hasVideo, progressSV]);
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    setProgress(0);
+    listenerRef.current = setProgress;
+    return () => {
+      if (listenerRef.current === setProgress) listenerRef.current = null;
+    };
+  }, [activeIndex, hasVideo, listenerRef]);
 
   return (
     <View
+      pointerEvents="none"
       style={{
-        flex: 1,
-        height: 3,
-        borderRadius: 999,
-        backgroundColor: trackColor,
-        overflow: "hidden",
+        position: "absolute",
+        top: 12,
+        left: 12,
+        right: 12,
+        zIndex: 20,
+        flexDirection: "row",
+        gap: 5,
       }}
     >
-      <Animated.View
-        style={[
-          {
-            height: "100%",
-            borderRadius: 999,
-            backgroundColor: fillColor,
-          },
-          fillStyle,
-        ]}
-      />
+      {items.map((item, idx) => {
+        const fillPct =
+          idx < activeIndex
+            ? 100
+            : idx > activeIndex
+              ? 0
+              : hasVideo
+                ? Math.round(progress * 1000) / 10
+                : 100;
+        return (
+          <View
+            key={`${idx}:${item.slot}:${stableVideoKey(item.url)}`}
+            style={{
+              flex: 1,
+              height: 3,
+              borderRadius: 999,
+              backgroundColor: trackColor,
+              overflow: "hidden",
+            }}
+          >
+            <View
+              style={{
+                width: `${fillPct}%`,
+                height: "100%",
+                borderRadius: 999,
+                backgroundColor: fillColor,
+              }}
+            />
+          </View>
+        );
+      })}
     </View>
   );
 });
@@ -161,16 +183,12 @@ function StoryVideoSurface({
     }
   }, [loadedUrl, url]);
 
-  const player = useVideoPlayer(
-    toCachedVideoSource(loadedUrl),
-    (clip) => {
-      clip.loop = true;
-      clip.muted = muted;
-      clip.timeUpdateEventInterval = 0.05;
-      if (active && !paused) clip.play();
-    },
-    { videoChangeFrameRateStrategy: "off" },
-  );
+  const player = useVideoPlayer(toCachedVideoSource(loadedUrl), (clip) => {
+    clip.loop = true;
+    clip.muted = muted;
+    clip.timeUpdateEventInterval = 0.05;
+    if (active && !paused) clip.play();
+  });
 
   const status = useEvent(player, "statusChange");
   const timeUpdate = useEvent(player, "timeUpdate");
@@ -293,16 +311,13 @@ export function StoryMomentsCard({
   const activeItem = items[activeIndex];
   const hasVideo = Boolean(activeItem?.url);
   const [muted, setMuted] = useState(true);
-  const progressSV = useSharedValue(0);
+  const progressListenerRef = useRef<((ratio: number) => void) | null>(null);
   const [failedSlots, setFailedSlots] = useState<Record<string, boolean>>({});
   const [cardWidth, setCardWidth] = useState(0);
 
-  const handleProgress = useCallback(
-    (ratio: number) => {
-      progressSV.set(ratio);
-    },
-    [progressSV],
-  );
+  const handleProgress = useCallback((ratio: number) => {
+    progressListenerRef.current?.(ratio);
+  }, []);
 
   const prevItemsRef = useRef(items);
   const cardWidthSV = useSharedValue(0);
@@ -372,8 +387,8 @@ export function StoryMomentsCard({
   }, [isSlotMode, items, rawIndex]);
 
   useEffect(() => {
-    progressSV.set(0);
-  }, [activeIndex, activeItem?.url, progressSV]);
+    progressListenerRef.current?.(0);
+  }, [activeIndex, activeItem?.url]);
 
   const goPrev = useCallback(() => {
     if (!items.length) return;
@@ -633,30 +648,14 @@ export function StoryMomentsCard({
         </View>
 
         {/* Top segmented progress bars */}
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            top: 12,
-            left: 12,
-            right: 12,
-            zIndex: 20,
-            flexDirection: "row",
-            gap: 5,
-          }}
-        >
-          {items.map((item, idx) => (
-            <StoryProgressSegment
-              key={`${idx}:${item.slot}:${stableVideoKey(item.url)}`}
-              active={idx === activeIndex}
-              filled={idx < activeIndex}
-              hasVideo={hasVideo}
-              progressSV={progressSV}
-              trackColor={hasVideo ? "rgba(255, 255, 255, 0.32)" : emptyTrackBg}
-              fillColor={hasVideo ? "#ffffff" : emptyTrackFill}
-            />
-          ))}
-        </View>
+        <StoryProgressBars
+          items={items}
+          activeIndex={activeIndex}
+          hasVideo={hasVideo}
+          trackColor={hasVideo ? "rgba(255, 255, 255, 0.32)" : emptyTrackBg}
+          fillColor={hasVideo ? "#ffffff" : emptyTrackFill}
+          listenerRef={progressListenerRef}
+        />
 
         {/* Empty slot card content (rendered above tap zones so buttons always receive taps) */}
         {!hasVideo && (
