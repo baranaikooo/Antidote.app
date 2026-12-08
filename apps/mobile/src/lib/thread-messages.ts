@@ -89,6 +89,13 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
       )
       .on(
         "postgres_changes",
+        { event: "*", schema: "public", table: "message_reactions" },
+        () => {
+          refresh();
+        },
+      )
+      .on(
+        "postgres_changes",
         { event: "UPDATE", schema: "public", table: "matches", filter: `id=eq.${matchId}` },
         refreshStatus,
       )
@@ -135,4 +142,60 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
     loadOlder,
     refresh,
   };
+}
+
+export type ThreadActivity = "typing" | "recording" | null;
+
+export function useThreadPresence(matchId: string, userId: string, enabled: boolean) {
+  const [partnerActivity, setPartnerActivity] = useState<ThreadActivity>(null);
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const clearTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lastBroadcast = useRef<{ kind: ThreadActivity; at: number }>({ kind: null, at: 0 });
+
+  useEffect(() => {
+    if (!enabled || !matchId || !userId) {
+      setPartnerActivity(null);
+      return;
+    }
+    const channel = supabase.channel(`thread-presence:${matchId}`);
+    channelRef.current = channel;
+    channel
+      .on("broadcast", { event: "activity" }, ({ payload }) => {
+        if (!payload || payload.userId === userId) return;
+        const kind =
+          payload.kind === "typing" || payload.kind === "recording" ? payload.kind : null;
+        clearTimeout(clearTimer.current);
+        setPartnerActivity(kind);
+        if (kind) {
+          clearTimer.current = setTimeout(() => setPartnerActivity(null), 4000);
+        }
+      })
+      .subscribe();
+
+    return () => {
+      clearTimeout(clearTimer.current);
+      channelRef.current = null;
+      void supabase.removeChannel(channel);
+    };
+  }, [enabled, matchId, userId]);
+
+  const broadcastActivity = useCallback(
+    (kind: ThreadActivity) => {
+      const channel = channelRef.current;
+      if (!channel || !enabled) return;
+      const now = Date.now();
+      if (kind && lastBroadcast.current.kind === kind && now - lastBroadcast.current.at < 2000) {
+        return;
+      }
+      lastBroadcast.current = { kind, at: now };
+      void channel.send({
+        type: "broadcast",
+        event: "activity",
+        payload: { userId, kind },
+      });
+    },
+    [enabled, userId],
+  );
+
+  return { partnerActivity, broadcastActivity };
 }

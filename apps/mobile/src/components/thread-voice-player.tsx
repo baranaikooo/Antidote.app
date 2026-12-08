@@ -40,7 +40,7 @@ export function ThreadVoicePlayer({
   const { palette } = useAppTheme();
   const player = useAudioPlayer(url, { updateInterval: 100 });
   const status = useAudioPlayerStatus(player);
-  const [speed, setSpeed] = useState<1 | 1.25>(1);
+  const [speed, setSpeed] = useState<1 | 1.25 | 1.5>(1);
   const [failed, setFailed] = useState(false);
   const [listened, setListened] = useState(
     () => kv.get(`antidote:voice-listened:${id}`) === "true",
@@ -239,7 +239,7 @@ export function ThreadVoicePlayer({
             accessibilityRole="button"
             accessibilityLabel={`Rýchlosť prehrávania · ${speed}×`}
             onPress={() => {
-              const next = speed === 1 ? 1.25 : 1;
+              const next: 1 | 1.25 | 1.5 = speed === 1 ? 1.25 : speed === 1.25 ? 1.5 : 1;
               player.setPlaybackRate(next);
               setSpeed(next);
             }}

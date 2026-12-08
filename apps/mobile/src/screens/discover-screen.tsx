@@ -5,14 +5,16 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  Flag,
   MessageCircle,
   Radar,
   RefreshCw,
+  ShieldCheck,
   SlidersHorizontal,
   X,
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, Switch, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   FadeInLeft,
@@ -27,12 +29,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import {
   PRIORITY_CATEGORIES,
+  REPORT_REASONS,
   computeMatchCompatibility,
   recommendationReason,
   toRankedMatch,
   type Orientation,
   type RankedMatch,
   type RecommendationRow,
+  type ReportReason,
 } from "@antidote/shared";
 import { AntidoteLogo } from "@/components/antidote-logo";
 import { MotionPressable } from "@/components/motion-pressable";
@@ -42,7 +46,7 @@ import { useAuth } from "@/lib/auth-context";
 import { swipeDirection } from "@/lib/discover-swipe";
 import { useDockScroll } from "@/lib/dock-scroll";
 import { fetchConversationInbox } from "@/lib/conversation-inbox";
-import { fetchConversationPartners } from "@/lib/conversations";
+import { fetchConversationPartners, reportDiscoveredProfile } from "@/lib/conversations";
 import { useHaptic } from "@/lib/haptics";
 import { getOrCreateMatch, getSignedMediaUrl, supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
@@ -82,6 +86,7 @@ export function DiscoverScreen() {
   const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateX: dragX.get() }] }));
   const savedRadius = normalizeSearchRadius(profile?.radiusKm ?? WORLDWIDE_RADIUS);
   const savedOrientation = profile?.orientation ?? "bi";
+  const savedVerifiedOnly = Boolean(profile?.verifiedOnly);
 
   const [index, setIndex] = useState(0);
   const [forward, setForward] = useState(true);
@@ -91,11 +96,18 @@ export function DiscoverScreen() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftRadius, setDraftRadius] = useState(savedRadius);
   const [draftOrientation, setDraftOrientation] = useState<Orientation>(savedOrientation);
+  const [draftVerifiedOnly, setDraftVerifiedOnly] = useState(savedVerifiedOnly);
   const [savingFilters, setSavingFilters] = useState(false);
   const [filterError, setFilterError] = useState(false);
-  const hasChanges = draftRadius !== savedRadius || draftOrientation !== savedOrientation;
+  const [reportTarget, setReportTarget] = useState<RankedMatch | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const [reportError, setReportError] = useState(false);
+  const hasChanges =
+    draftRadius !== savedRadius ||
+    draftOrientation !== savedOrientation ||
+    draftVerifiedOnly !== savedVerifiedOnly;
 
-  const matchesKey = ["discover", user?.id, savedRadius, savedOrientation];
+  const matchesKey = ["discover", user?.id, savedRadius, savedOrientation, savedVerifiedOnly];
   const matchesQuery = useQuery({
     queryKey: matchesKey,
     enabled: Boolean(user?.id && profile?.topPriority),
@@ -210,13 +222,22 @@ export function DiscoverScreen() {
     try {
       const { error } = await supabase
         .from("profiles")
-        .update({ radius_km: draftRadius, orientation: draftOrientation })
+        .update({
+          radius_km: draftRadius,
+          orientation: draftOrientation,
+          verified_only: draftVerifiedOnly,
+        })
         .eq("id", user.id);
       if (error) throw error;
       setIndex(0);
       setProfile((previous) =>
         previous?.id === user.id
-          ? { ...previous, radiusKm: draftRadius, orientation: draftOrientation }
+          ? {
+              ...previous,
+              radiusKm: draftRadius,
+              orientation: draftOrientation,
+              verifiedOnly: draftVerifiedOnly,
+            }
           : previous,
       );
       setFilterOpen(false);
@@ -226,6 +247,28 @@ export function DiscoverScreen() {
       haptic("error");
     } finally {
       setSavingFilters(false);
+    }
+  }
+
+  async function submitProfileReport(reason: ReportReason) {
+    if (!reportTarget || reporting) return;
+    setReporting(true);
+    setReportError(false);
+    try {
+      await reportDiscoveredProfile(reportTarget.id, reason);
+      const targetId = reportTarget.id;
+      queryClient.setQueryData<RankedMatch[]>(matchesKey, (previous) =>
+        previous?.filter(({ id }) => id !== targetId),
+      );
+      void queryClient.invalidateQueries({ queryKey: ["inbox", user?.id] });
+      setReportTarget(null);
+      setIndex(0);
+      haptic("success");
+    } catch {
+      setReportError(true);
+      haptic("error");
+    } finally {
+      setReporting(false);
     }
   }
 
@@ -303,6 +346,7 @@ export function DiscoverScreen() {
               haptic("tap");
               setDraftRadius(savedRadius);
               setDraftOrientation(savedOrientation);
+              setDraftVerifiedOnly(savedVerifiedOnly);
               setFilterError(false);
               setFilterOpen(true);
             }}
@@ -436,13 +480,38 @@ export function DiscoverScreen() {
                   </>
                 )}
                 <View style={{ backgroundColor: palette.glassBgStrong, padding: 18, gap: 12 }}>
-                  <MatchCardIdentity
-                    name={current.name}
-                    age={current.age}
-                    city={current.city}
-                    distanceKm={distanceReason && !sharedReason ? undefined : current.distanceKm}
-                    seed={current.id}
-                  />
+                  <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <MatchCardIdentity
+                        name={current.name}
+                        age={current.age}
+                        city={current.city}
+                        distanceKm={distanceReason && !sharedReason ? undefined : current.distanceKm}
+                        seed={current.id}
+                        verified={current.livenessVerified}
+                      />
+                    </View>
+                    <MotionPressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Nahlásiť profil"
+                      hitSlop={8}
+                      onPress={() => {
+                        haptic("tap");
+                        setReportError(false);
+                        setReportTarget(current);
+                      }}
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 20,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: palette.muted,
+                      }}
+                    >
+                      <Flag size={16} color={palette.mutedForeground} />
+                    </MotionPressable>
+                  </View>
                   {reason && (
                     <View
                       style={{
@@ -653,6 +722,36 @@ export function DiscoverScreen() {
               );
             })}
           </View>
+          <View
+            style={{
+              backgroundColor: palette.background,
+              borderRadius: 14,
+              padding: 12,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+            }}
+          >
+            <ShieldCheck size={18} color={palette.accentInk} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                Iba overené profily
+              </Text>
+              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                Zobrazí iba ľudí s dokončeným Didit overením.
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel="Iba overené profily"
+              value={draftVerifiedOnly}
+              disabled={savingFilters}
+              onValueChange={(value) => {
+                haptic("tap");
+                setDraftVerifiedOnly(value);
+              }}
+              trackColor={{ false: palette.muted, true: palette.accent }}
+            />
+          </View>
           {filterError && (
             <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
               Filtre sa nepodarilo uložiť. Skús to znova.
@@ -676,6 +775,70 @@ export function DiscoverScreen() {
               haptic("tap");
               setFilterOpen(false);
             }}
+            style={button}
+          >
+            <Text style={{ color: palette.foreground, fontWeight: "700" }}>Zrušiť</Text>
+          </MotionPressable>
+        </ScrollView>
+      </SheetModal>
+
+      <SheetModal
+        visible={Boolean(reportTarget)}
+        onRequestClose={() => {
+          if (!reporting) setReportTarget(null);
+        }}
+      >
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          style={{ ...panel, backgroundColor: palette.surface, flexGrow: 0, maxHeight: "85%" }}
+          contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 18, gap: 12 }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <Text
+              accessibilityRole="header"
+              style={{ color: palette.foreground, fontSize: 20, fontWeight: "800" }}
+            >
+              Nahlásiť profil
+            </Text>
+            <MotionPressable
+              accessibilityRole="button"
+              accessibilityLabel="Zavrieť nahlásenie"
+              disabled={reporting}
+              onPress={() => setReportTarget(null)}
+              style={button}
+            >
+              <X size={20} color={palette.foreground} />
+            </MotionPressable>
+          </View>
+          <Text style={{ color: palette.mutedForeground }}>
+            Profil sa ti už v Spojeniach nezobrazí a podnet zaznamenáme na kontrolu.
+          </Text>
+          {Object.entries(REPORT_REASONS).map(([reason, label]) => (
+            <MotionPressable
+              key={reason}
+              accessibilityRole="button"
+              disabled={reporting}
+              onPress={() => void submitProfileReport(reason as ReportReason)}
+              style={{ ...button, justifyContent: "flex-start", paddingHorizontal: 14 }}
+            >
+              <Text style={{ color: palette.foreground, fontWeight: "600" }}>{label}</Text>
+            </MotionPressable>
+          ))}
+          {reportError && (
+            <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+              Profil sa nepodarilo nahlásiť. Skús to znova.
+            </Text>
+          )}
+          <MotionPressable
+            accessibilityRole="button"
+            disabled={reporting}
+            onPress={() => setReportTarget(null)}
             style={button}
           >
             <Text style={{ color: palette.foreground, fontWeight: "700" }}>Zrušiť</Text>

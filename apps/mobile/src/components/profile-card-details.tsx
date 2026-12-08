@@ -1,6 +1,15 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { Image } from "expo-image";
-import { ChevronDown, ChevronUp, Disc3, ExternalLink, Mic, Pause, Play } from "lucide-react-native";
+import {
+  ChevronDown,
+  ChevronUp,
+  Disc3,
+  ExternalLink,
+  Mic,
+  Pause,
+  Play,
+  ShieldCheck,
+} from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
@@ -20,12 +29,14 @@ export function MatchCardIdentity({
   city,
   distanceKm,
   seed,
+  verified = false,
 }: {
   name: string;
   age: number;
   city?: string | null;
   distanceKm?: number;
   seed?: string;
+  verified?: boolean;
 }) {
   const { palette } = useAppTheme();
   const details = [
@@ -37,12 +48,33 @@ export function MatchCardIdentity({
     <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
       <ResonanceAvatar name={name} seed={seed || name} />
       <View style={{ flex: 1, gap: 3 }}>
-        <Text
-          accessibilityRole="header"
-          style={{ color: palette.foreground, fontSize: 24, fontFamily: typography.title }}
-        >
-          {name}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          <Text
+            accessibilityRole="header"
+            style={{ color: palette.foreground, fontSize: 24, fontFamily: typography.title }}
+          >
+            {name}
+          </Text>
+          {verified && (
+            <View
+              accessibilityLabel="Overený profil"
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+                backgroundColor: palette.resonanceGlow,
+                borderRadius: 999,
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+              }}
+            >
+              <ShieldCheck size={13} color={palette.accentInk} />
+              <Text style={{ color: palette.accentInk, fontSize: 11, fontWeight: "700" }}>
+                Overený
+              </Text>
+            </View>
+          )}
+        </View>
         {!!details.length && (
           <Text style={{ color: palette.mutedForeground }}>{details.join(" · ")}</Text>
         )}

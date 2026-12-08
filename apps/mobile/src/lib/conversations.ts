@@ -2,8 +2,10 @@ import {
   fetchConversationPartnersWithClient,
   fetchSharedProfileVideosWithClient,
   readConversationStatusWithClient,
+  reportDiscoveredProfileWithClient,
   setConversationChoiceWithClient,
   type ConversationChoice,
+  type ReportReason,
 } from "@antidote/shared/conversations";
 import { supabase } from "./supabase";
 
@@ -27,6 +29,10 @@ export function readConversationStatus(matchId: string, userId: string) {
 
 export function setConversationChoice(matchId: string, choice: ConversationChoice) {
   return setConversationChoiceWithClient(supabase, matchId, choice);
+}
+
+export function reportDiscoveredProfile(targetId: string, reason: ReportReason) {
+  return reportDiscoveredProfileWithClient(supabase, targetId, reason);
 }
 
 export function fetchSharedProfileVideos(ownerId: string) {

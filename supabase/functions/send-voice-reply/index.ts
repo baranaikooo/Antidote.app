@@ -1,18 +1,26 @@
 import { createClient } from "npm:@supabase/supabase-js@2.108.2";
 import { importPKCS8, SignJWT } from "npm:jose@6.1.3";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { notificationPreviewTitle } from "./notification-copy.ts";
+import {
+  notificationGenericTitle,
+  notificationPreviewTitle,
+  type NotificationKind,
+} from "./notification-copy.ts";
 
 const secret = Deno.env.get("VOICE_REPLY_WEBHOOK_SECRET");
 const serviceAccount = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
+const expoAccessToken = Deno.env.get("EXPO_ACCESS_TOKEN");
 const googleTokenUrl = "https://oauth2.googleapis.com/token";
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const encoder = new TextEncoder();
+
 type DeliveryDevice = {
   lease: string;
   device_session: string | null;
   token: string | null;
+  platform?: "android" | "ios" | null;
   is_message: boolean;
+  notification_kind?: NotificationKind | null;
   sender_name: string | null;
   sender_gender: string | null;
   audience: string | null;
@@ -49,6 +57,51 @@ async function getGoogleToken(account: {
   return token;
 }
 
+async function sendExpoIosNotification(
+  device: DeliveryDevice,
+  kind: NotificationKind,
+  ticket: string,
+) {
+  const preview = device.audience
+    ? notificationPreviewTitle(kind, device.sender_name, device.sender_gender)
+    : "";
+  const title = preview || notificationGenericTitle(kind);
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  };
+  if (expoAccessToken) {
+    headers.Authorization = `Bearer ${expoAccessToken}`;
+  }
+  const response = await fetch("https://exp.host/--/api/v2/push/send", {
+    method: "POST",
+    signal: AbortSignal.timeout(7000),
+    headers,
+    body: JSON.stringify({
+      to: device.token,
+      title: "Antidote",
+      body: title,
+      sound: "default",
+      data: {
+        antidote_kind: kind,
+        notification_id: ticket,
+      },
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(`Expo push status ${response.status}`);
+  }
+  const payload = await response.json().catch(() => null);
+  const entry = Array.isArray(payload?.data) ? payload.data[0] : payload?.data;
+  if (entry?.status === "error") {
+    if (entry?.details?.error === "DeviceNotRegistered") {
+      return device.device_session;
+    }
+    throw new Error(`Expo push error ${entry?.details?.error ?? "unknown"}`);
+  }
+  return device.device_session;
+}
+
 Deno.serve(async (request) => {
   if (request.method !== "POST") return new Response(null, { status: 405 });
   const signature = request.headers.get("x-voice-reply-signature") ?? "";
@@ -65,7 +118,6 @@ Deno.serve(async (request) => {
   if (!timingSafeEqual(encoder.encode(signature), encoder.encode(expected))) {
     return new Response(null, { status: 401 });
   }
-  if (!serviceAccount) return new Response(null, { status: 503 });
 
   try {
     const supabase = createClient(
@@ -75,80 +127,104 @@ Deno.serve(async (request) => {
         auth: { persistSession: false, autoRefreshToken: false },
       },
     );
-    const { data: devices, error } = await supabase.rpc(
-      "claim_android_notification_attempt",
-      {
-        p_ticket: ticket,
-      },
-    );
-    if (error) throw new Error(`Device lookup failed (${error.code})`);
+
+    const claimNew = await supabase.rpc("claim_push_notification_attempt", {
+      p_ticket: ticket,
+    });
+    const claim =
+      claimNew.error?.code === "PGRST202" || claimNew.error?.code === "42883"
+        ? await supabase.rpc("claim_android_notification_attempt", {
+            p_ticket: ticket,
+          })
+        : claimNew;
+
+    if (claim.error) throw new Error(`Device lookup failed (${claim.error.code})`);
+    const devices = claim.data as DeliveryDevice[] | null;
     if (!devices?.length) return new Response(null, { status: 204 });
 
     const lease = devices[0].lease;
-    const recipients = (devices as DeliveryDevice[]).filter(
+    const recipients = devices.filter(
       (device) => device.token !== null && device.device_session !== null,
     );
-    const account = JSON.parse(serviceAccount);
-    const accessToken = recipients.length
-      ? await getGoogleToken(account)
-      : null;
-    const project = encodeURIComponent(account.project_id);
-    const results = await Promise.allSettled(recipients.map(async (device) => {
-      const title = device.is_message ? "Máš novú správu" : "Máš novú odpoveď";
-      const payload = device.audience === null
-        ? {
-          notification: { title },
-          android: {
-            ttl: "86400s",
-            notification: {
-              channel_id: device.is_message ? "chat-messages" : "voice-replies",
-              tag: ticket,
-              visibility: "PUBLIC",
-            },
-          },
+    const hasAndroid = recipients.some((d) => (d.platform ?? "android") === "android");
+    if (hasAndroid && !serviceAccount) return new Response(null, { status: 503 });
+
+    const account = serviceAccount ? JSON.parse(serviceAccount) : null;
+    const accessToken =
+      hasAndroid && account ? await getGoogleToken(account) : null;
+    const project = account ? encodeURIComponent(account.project_id) : "";
+
+    const results = await Promise.allSettled(
+      recipients.map(async (device) => {
+        const kind: NotificationKind =
+          device.notification_kind ?? (device.is_message ? "message" : "voice_reply");
+
+        if (device.platform === "ios") {
+          return await sendExpoIosNotification(device, kind, ticket);
         }
-        : {
-          data: {
-            antidote_kind: device.is_message ? "message" : "voice_reply",
-            sender_name: device.sender_name ?? "",
-            preview_title: notificationPreviewTitle(
-              device.is_message,
-              device.sender_name,
-              device.sender_gender,
-            ),
-            audience: device.audience,
-            notification_id: ticket,
-          },
-          android: { ttl: "86400s", priority: "HIGH" },
-        };
-      const result = await fetch(
-        `https://fcm.googleapis.com/v1/projects/${project}/messages:send`,
-        {
-          method: "POST",
-          signal: AbortSignal.timeout(7000),
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({
-            message: {
-              token: device.token,
-              ...payload,
+
+        const title = notificationGenericTitle(kind);
+        const channelId = kind === "message" ? "chat-messages" : "voice-replies";
+        const fcmPayload =
+          device.audience === null
+            ? {
+                notification: { title },
+                android: {
+                  ttl: "86400s",
+                  notification: {
+                    channel_id: channelId,
+                    tag: ticket,
+                    visibility: "PUBLIC",
+                  },
+                },
+              }
+            : {
+                data: {
+                  antidote_kind: kind,
+                  sender_name: device.sender_name ?? "",
+                  preview_title: notificationPreviewTitle(
+                    kind,
+                    device.sender_name,
+                    device.sender_gender,
+                  ),
+                  audience: device.audience,
+                  notification_id: ticket,
+                },
+                android: { ttl: "86400s", priority: "HIGH" },
+              };
+
+        const result = await fetch(
+          `https://fcm.googleapis.com/v1/projects/${project}/messages:send`,
+          {
+            method: "POST",
+            signal: AbortSignal.timeout(7000),
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessToken}`,
             },
-          }),
-        },
-      );
-      if (result.ok) return device.device_session;
-      if (result.status === 404) {
-        const payload = await result.json().catch(() => null);
-        if (
-          payload?.error?.details?.some((detail: { errorCode?: string }) =>
-            detail.errorCode === "UNREGISTERED"
-          )
-        ) return device.device_session;
-      }
-      throw new Error(`FCM status ${result.status}`);
-    }));
+            body: JSON.stringify({
+              message: {
+                token: device.token,
+                ...fcmPayload,
+              },
+            }),
+          },
+        );
+        if (result.ok) return device.device_session;
+        if (result.status === 404) {
+          const errPayload = await result.json().catch(() => null);
+          if (
+            errPayload?.error?.details?.some(
+              (detail: { errorCode?: string }) => detail.errorCode === "UNREGISTERED",
+            )
+          ) {
+            return device.device_session;
+          }
+        }
+        throw new Error(`FCM status ${result.status}`);
+      }),
+    );
+
     const retry = results.some((result) => result.status === "rejected");
     const { error: finishError } = await supabase.rpc(
       "finish_android_notification_attempt",
@@ -156,7 +232,7 @@ Deno.serve(async (request) => {
         p_ticket: ticket,
         p_lease: lease,
         p_settled: results.flatMap((result) =>
-          result.status === "fulfilled" ? [result.value] : []
+          result.status === "fulfilled" ? [result.value] : [],
         ),
         p_retry: retry,
       },
@@ -167,14 +243,14 @@ Deno.serve(async (request) => {
       );
     }
     if (retry) {
-      console.warn("Retrying one or more Android notification deliveries");
+      console.warn("Retrying one or more push notification deliveries");
     }
     return new Response(null, { status: 204 });
   } catch (error) {
     console.error(
       error instanceof Error
         ? error.message
-        : "Voice notification delivery failed",
+        : "Push notification delivery failed",
     );
     return new Response(null, { status: 502 });
   }

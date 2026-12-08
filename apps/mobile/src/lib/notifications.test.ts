@@ -4,6 +4,7 @@ import {
   clearDeliveredNotifications,
   dismissNotificationPrimer,
   shouldShowNotificationPrimer,
+  updatePushNotificationOptions,
 } from "./notifications";
 
 const mocks = vi.hoisted(() => ({
@@ -22,6 +23,9 @@ vi.mock("expo", () => ({
     prepare: mocks.prepare,
     clear: mocks.clear,
   }),
+}));
+vi.mock("expo-constants", () => ({
+  default: { expoConfig: { extra: { eas: { projectId: "test-eas-id" } } } },
 }));
 vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 vi.mock("expo-notifications", () => ({
@@ -52,13 +56,18 @@ describe("private Android push registration", () => {
     });
     mocks.getDevicePushTokenAsync.mockResolvedValue({ data: "fcm-token" });
     mocks.prepare.mockReturnValue("local-audience");
-    mocks.rpc.mockResolvedValue({ error: null });
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name === "notification_options") {
+        return { error: { code: "PGRST202" } };
+      }
+      return { data: null, error: null };
+    });
   });
 
   it("binds the FCM token to the native audience when accepting the first-launch prompt", async () => {
     await expect(acceptNotificationPrimer("my-account")).resolves.toBe(true);
     expect(mocks.prepare).toHaveBeenCalledExactlyOnceWith("my-account");
-    expect(mocks.rpc).toHaveBeenNthCalledWith(2, "register_android_preview_device", {
+    expect(mocks.rpc).toHaveBeenNthCalledWith(3, "register_android_preview_device", {
       p_token: "fcm-token",
       p_chat_messages: true,
       p_voice_replies: true,
@@ -74,7 +83,7 @@ describe("private Android push registration", () => {
     await expect(acceptNotificationPrimer("my-account")).rejects.toThrow("Účet sa zmenil");
     expect(mocks.clear).toHaveBeenCalledOnce();
     expect(mocks.prepare).not.toHaveBeenCalled();
-    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("android_notification_options");
+    expect(mocks.rpc).toHaveBeenCalledWith("android_notification_options");
   });
 
   it("keeps the first-launch prompt dismissed even if Android still allows permission requests", async () => {
@@ -82,5 +91,18 @@ describe("private Android push registration", () => {
     await expect(shouldShowNotificationPrimer()).resolves.toBe(true);
     dismissNotificationPrimer();
     await expect(shouldShowNotificationPrimer()).resolves.toBe(false);
+  });
+
+  it("updates granular push notification preferences via set_notification_options", async () => {
+    await updatePushNotificationOptions("my-account", {
+      voice_replies: true,
+      chat_messages: false,
+      new_matches: true,
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith("set_notification_options", {
+      p_voice_replies: true,
+      p_chat_messages: false,
+      p_new_matches: true,
+    });
   });
 });

@@ -24,6 +24,7 @@ export type ConversationPartner = {
   city: string;
   top_priority: string | null;
   shared_reflection: string | null;
+  liveness_verified?: boolean;
 };
 
 export async function fetchConversationPartnersWithClient(
@@ -72,6 +73,18 @@ export async function setConversationChoiceWithClient(
     .single();
   if (error) throw error;
   return data as ConversationStatus;
+}
+
+export async function reportDiscoveredProfileWithClient(
+  client: SupabaseClient,
+  targetId: string,
+  reason: ReportReason,
+): Promise<void> {
+  const { error } = await client.rpc("report_discovered_profile", {
+    p_target_id: targetId,
+    p_reason: reason,
+  });
+  if (error) throw error;
 }
 
 export function getOwnerStoragePath(raw: string, ownerId: string): string | null {

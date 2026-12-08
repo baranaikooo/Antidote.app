@@ -1,14 +1,20 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCameraPermissions, useMicrophonePermissions } from "expo-camera";
 import { Link, Redirect, useRouter } from "expo-router";
 import { ArrowLeft, ChevronRight, LogOut, Trash2 } from "lucide-react-native";
 import { type ReactNode, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ThemeMode, UserProfile } from "@antidote/shared";
 import { AppUpdateSettings } from "@/components/update-notice";
 import { useAuth } from "@/lib/auth-context";
 import { triggerHapticForProfile, useHaptic } from "@/lib/haptics";
+import {
+  acceptNotificationPrimer,
+  readPushNotificationOptions,
+  updatePushNotificationOptions,
+  type PushNotificationOptions,
+} from "@/lib/notifications";
 import { messageAlertsStorageKey } from "@antidote/shared/message-notifications";
 import {
   clearSnippetDraftFiles,
@@ -184,8 +190,35 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
   const [cameraPermission] = useCameraPermissions();
   const [microphonePermission] = useMicrophonePermissions();
   const refreshLocation = useRefreshLocation();
+  const queryClient = useQueryClient();
   const [accountBusy, setAccountBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [pushBusy, setPushBusy] = useState(false);
+  const notificationOptionsQuery = useQuery({
+    queryKey: ["push-options", userId],
+    queryFn: readPushNotificationOptions,
+  });
+  const pushOptions: PushNotificationOptions = notificationOptionsQuery.data ?? {
+    voice_replies: true,
+    chat_messages: true,
+    new_matches: true,
+  };
+  const togglePushOption = async (key: keyof PushNotificationOptions, nextValue: boolean) => {
+    if (pushBusy) return;
+    haptic("tap");
+    const updated: PushNotificationOptions = { ...pushOptions, [key]: nextValue };
+    setPushBusy(true);
+    try {
+      await updatePushNotificationOptions(userId, updated);
+      queryClient.setQueryData(["push-options", userId], updated);
+      haptic("success");
+    } catch {
+      haptic("error");
+      setNotice("Nastavenie upozornení sa nepodarilo uložiť.");
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const save = useMutation({
     mutationFn: async (change: SettingsPatch) => {
@@ -376,9 +409,55 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
             save.mutate({ geo_density });
           }}
         />
-        <Text style={{ color: palette.mutedForeground }}>
-          Upozornenia na neaktivitu a koniec hlasového chatu sú zapnuté.
-        </Text>
+      </SettingsPanel>
+
+      <SettingsPanel title="Upozornenia">
+        {notificationOptionsQuery.data === null && (
+          <SettingsRow
+            label={pushBusy ? "Zapínam upozornenia…" : "Povoliť upozornenia v zariadení"}
+            disabled={pushBusy}
+            onPress={() => {
+              if (pushBusy) return;
+              setPushBusy(true);
+              void acceptNotificationPrimer(userId)
+                .then((granted) => {
+                  if (granted) {
+                    haptic("success");
+                    setNotice("Upozornenia boli zapnuté.");
+                    void notificationOptionsQuery.refetch();
+                  } else {
+                    setNotice("Upozornenia nie sú v zariadení povolené.");
+                  }
+                })
+                .catch(() => setNotice("Upozornenia sa nepodarilo zapnúť."))
+                .finally(() => setPushBusy(false));
+            }}
+          />
+        )}
+        {(
+          [
+            ["voice_replies", "Hlasové odpovede", "Keď druhá osoba nahrá odpoveď na otázku."],
+            ["chat_messages", "Nové správy", "Správy a hlasovky v otvorených rozhovoroch."],
+            ["new_matches", "Nové spojenia", "Keď ti niekto otvorí prvú spoločnú otázku."],
+          ] as const
+        ).map(([key, title, description]) => (
+          <View
+            key={key}
+            style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 }}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: palette.foreground, fontWeight: "600" }}>{title}</Text>
+              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{description}</Text>
+            </View>
+            <Switch
+              accessibilityLabel={title}
+              value={Boolean(pushOptions[key] ?? true)}
+              disabled={pushBusy || notificationOptionsQuery.isLoading}
+              onValueChange={(value) => void togglePushOption(key, value)}
+              trackColor={{ false: palette.muted, true: palette.accent }}
+            />
+          </View>
+        ))}
       </SettingsPanel>
 
       <SettingsPanel title="Aktualizácie aplikácie">

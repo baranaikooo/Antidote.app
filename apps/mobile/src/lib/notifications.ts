@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from "expo";
+import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { kv } from "./storage";
@@ -16,9 +17,10 @@ const previews =
     ? requireOptionalNativeModule<PreviewModule>("AntidoteNotificationPreviews")
     : null;
 
-type NativeAlertOptions = {
+export type PushNotificationOptions = {
   voice_replies: boolean;
   chat_messages: boolean;
+  new_matches?: boolean;
 };
 
 const PRIMER_CHOICE_KEY = "antidote:primer:notifications";
@@ -27,11 +29,13 @@ const choiceKey = (userId: string) => `antidote:voice-alerts:${userId}`;
 let registrationGeneration = 0;
 let refresh: { userId: string; promise: Promise<void> } | undefined;
 
-function hasAndroidPush() {
+function hasPushSupport() {
+  if (Platform.OS === "ios") return true;
   return previews?.hasFirebaseMessaging() ?? false;
 }
 
 async function setupNotificationChannels() {
+  if (Platform.OS !== "android") return;
   await Promise.all([
     Notifications.setNotificationChannelAsync("voice-replies-private", {
       name: "Hlasové odpovede",
@@ -47,24 +51,42 @@ async function setupNotificationChannels() {
 }
 
 async function requestPushPermission() {
-  if (!hasAndroidPush()) return false;
+  if (!hasPushSupport()) return false;
   await setupNotificationChannels();
   const existing = await Notifications.getPermissionsAsync();
   if (existing.granted || !existing.canAskAgain) return existing.granted;
   return (await Notifications.requestPermissionsAsync()).granted;
 }
 
-async function registerDevice(userId: string, options?: NativeAlertOptions) {
-  if (!previews) throw new Error("Android upozornenia sú nedostupné.");
+async function obtainPushToken(): Promise<string> {
+  if (Platform.OS === "ios") {
+    const projectId =
+      Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
+    const { data: token } = await Notifications.getExpoPushTokenAsync(
+      projectId ? { projectId } : undefined,
+    );
+    if (typeof token !== "string" || !token) {
+      throw new Error("iOS zariadenie sa nepodarilo zaregistrovať.");
+    }
+    return token;
+  }
+  const { data: token } = await Notifications.getDevicePushTokenAsync();
+  if (typeof token !== "string" || !token) {
+    throw new Error("Zariadenie sa nepodarilo zaregistrovať.");
+  }
+  return token;
+}
+
+async function registerDevice(userId: string, options?: PushNotificationOptions) {
+  if (!hasPushSupport()) throw new Error("Upozornenia sú nedostupné.");
+  if (Platform.OS === "android" && !previews) throw new Error("Android upozornenia sú nedostupné.");
   const generation = registrationGeneration;
   const {
     data: { session },
   } = await supabase.auth.getSession();
   if (session?.user.id !== userId) throw new Error("Účet sa zmenil.");
 
-  const { data: token } = await Notifications.getDevicePushTokenAsync();
-  if (typeof token !== "string" || !token)
-    throw new Error("Zariadenie sa nepodarilo zaregistrovať.");
+  const token = await obtainPushToken();
   const {
     data: { session: active },
   } = await supabase.auth.getSession();
@@ -72,23 +94,75 @@ async function registerDevice(userId: string, options?: NativeAlertOptions) {
     throw new Error("Účet sa zmenil.");
   }
 
+  if (Platform.OS === "ios") {
+    const { error } = await supabase.rpc("register_push_device", {
+      p_token: token,
+      p_platform: "ios",
+      p_voice_replies: options?.voice_replies ?? null,
+      p_chat_messages: options?.chat_messages ?? null,
+      p_new_matches: options?.new_matches ?? null,
+      p_preview_audience: userId,
+    });
+    if (error) throw error;
+    return;
+  }
+
   const { error } = await supabase.rpc("register_android_preview_device", {
     p_token: token,
     p_voice_replies: options?.voice_replies ?? null,
     p_chat_messages: options?.chat_messages ?? null,
-    p_preview_audience: previews.prepare(userId),
+    p_preview_audience: previews!.prepare(userId),
   });
   if (error) throw error;
 }
 
-async function readNotificationOptions(): Promise<NativeAlertOptions | null> {
+export async function readPushNotificationOptions(): Promise<PushNotificationOptions | null> {
+  if (Platform.OS === "ios") {
+    const { data, error } = await supabase.rpc("notification_options");
+    if (error) throw error;
+    return data as PushNotificationOptions | null;
+  }
+  const preferred = await supabase.rpc("notification_options");
+  if (!preferred.error) return preferred.data as PushNotificationOptions | null;
+  if (preferred.error.code !== "PGRST202" && preferred.error.code !== "42883") {
+    throw preferred.error;
+  }
   const { data, error } = await supabase.rpc("android_notification_options");
   if (error) throw error;
-  return data as NativeAlertOptions | null;
+  return data as PushNotificationOptions | null;
+}
+
+export async function updatePushNotificationOptions(
+  userId: string,
+  options: PushNotificationOptions,
+): Promise<void> {
+  const result = await supabase.rpc("set_notification_options", {
+    p_voice_replies: options.voice_replies,
+    p_chat_messages: options.chat_messages,
+    p_new_matches: options.new_matches ?? true,
+  });
+  if (!result.error) return;
+  if (result.error.code === "42501") {
+    await registerDevice(userId, options);
+    return;
+  }
+  if (
+    Platform.OS === "android" &&
+    (result.error.code === "PGRST202" || result.error.code === "42883")
+  ) {
+    const legacy = await supabase.rpc("set_android_notification_options", {
+      p_voice_replies: options.voice_replies,
+      p_chat_messages: options.chat_messages,
+      p_show_sender: true,
+    });
+    if (legacy.error) throw legacy.error;
+    return;
+  }
+  throw result.error;
 }
 
 export async function shouldShowNotificationPrimer() {
-  if (!hasAndroidPush() || kv.get(PRIMER_CHOICE_KEY)) return false;
+  if (!hasPushSupport() || kv.get(PRIMER_CHOICE_KEY)) return false;
   const permission = await Notifications.getPermissionsAsync().catch(() => null);
   return Boolean(permission && !permission.granted && permission.canAskAgain);
 }
@@ -106,7 +180,7 @@ export function dismissNotificationPrimer() {
 }
 
 export function refreshNotificationRegistration(userId: string) {
-  if (!hasAndroidPush()) return;
+  if (!hasPushSupport()) return;
   if (refresh?.userId === userId) return refresh.promise;
   const promise = (async () => {
     const pending = kv.get(PRIMER_PENDING_KEY) === "1";
@@ -114,9 +188,9 @@ export function refreshNotificationRegistration(userId: string) {
     if ((!pending && choice !== "enabled") || !(await Notifications.getPermissionsAsync()).granted)
       return;
     if (pending && !choice) {
-      const current = await readNotificationOptions();
-      const options = current ?? { voice_replies: true, chat_messages: true };
-      if (options.voice_replies || options.chat_messages) {
+      const current = await readPushNotificationOptions();
+      const options = current ?? { voice_replies: true, chat_messages: true, new_matches: true };
+      if (options.voice_replies || options.chat_messages || options.new_matches) {
         await registerDevice(userId, current ? undefined : options);
         kv.set(choiceKey(userId), "enabled");
       } else {
