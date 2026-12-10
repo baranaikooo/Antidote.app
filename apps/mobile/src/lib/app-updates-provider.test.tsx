@@ -99,7 +99,7 @@ function NoticeState() {
   );
 }
 
-it("announces OTA before the download completes and remembers dismissal for the same update", async () => {
+it("announces OTA only once it can reload and remembers dismissal for the same update", async () => {
   vi.stubGlobal("__DEV__", false);
   mocks.channel = "production";
   mocks.fetchAndroidRelease.mockResolvedValue({ code: 96, name: "1.0.96" });
@@ -114,23 +114,36 @@ it("announces OTA before the download completes and remembers dismissal for the 
   mocks.availableId = "ota-1";
   mocks.isDownloading = true;
   rerender(renderNotice());
+  expect(screen.queryByText("available")).toBeNull();
+  expect(screen.getByText("APK notice")).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Reload" }).disabled).toBe(true);
+
+  mocks.downloadedId = "ota-1";
+  mocks.isDownloading = false;
+  rerender(renderNotice());
   expect(screen.getByText("available")).toBeTruthy();
   expect(screen.queryByText("APK notice")).toBeNull();
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Reload" }).disabled).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Reload" }).disabled).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+  expect(mocks.reloadAsync).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
   expect(screen.queryByText("available")).toBeNull();
   expect(screen.getByText("APK notice")).toBeTruthy();
 
-  mocks.downloadedId = "ota-1";
-  mocks.isDownloading = false;
+  mocks.availableId = undefined;
   rerender(renderNotice());
   expect(screen.queryByText("available")).toBeNull();
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Reload" }).disabled).toBe(false);
 
   mocks.availableId = "ota-2";
   rerender(renderNotice());
-  expect(screen.getByText("available")).toBeTruthy();
+  expect(screen.queryByText("available")).toBeNull();
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Reload" }).disabled).toBe(true);
+
+  mocks.downloadedId = "ota-2";
+  rerender(renderNotice());
+  expect(screen.getByText("available")).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Reload" }).disabled).toBe(false);
 });
 
 it("checks for OTA while open and resumes checking on return from background", async () => {

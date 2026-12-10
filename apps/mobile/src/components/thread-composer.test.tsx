@@ -141,8 +141,7 @@ function renderComposer(
       <ThreadComposer
         userId="user-1"
         matchId="match-1"
-        replyTo={null}
-        replyToMessageId={null}
+        reply={null}
         sending={false}
         photoError={null}
         voiceFailed={false}

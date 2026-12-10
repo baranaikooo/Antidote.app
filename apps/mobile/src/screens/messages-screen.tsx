@@ -2,7 +2,7 @@ import { FlashList, type ViewToken } from "@shopify/flash-list";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { ChevronRight, MessageCircle } from "lucide-react-native";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { memo, useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -50,12 +50,24 @@ export function MessagesScreen() {
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
   const client = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
   const [visibleIds, setVisibleIds] = useState<Set<string>>(() => new Set());
   const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ViewToken<InboxConversation>[] }) => {
-      setVisibleIds(new Set(viewableItems.map(({ item }) => item.id)));
+      const next = new Set(viewableItems.map(({ item }) => item.id));
+      setVisibleIds((previous) =>
+        previous.size === next.size && [...next].every((id) => previous.has(id)) ? previous : next,
+      );
     },
     [],
+  );
+
+  const openThread = useCallback(
+    (id: string) => {
+      haptic("tap");
+      router.push(`/thread/${id}`);
+    },
+    [haptic, router],
   );
 
   const inboxQuery = useQuery({
@@ -90,10 +102,17 @@ export function MessagesScreen() {
     }, [client, user?.id]),
   );
 
-  const refresh = () => {
-    void inboxQuery.refetch();
-    if (partnerIds.length) void partnersQuery.refetch();
-    if (matchIds.length) void unlockedVideosQuery.refetch();
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        inboxQuery.refetch(),
+        partnerIds.length ? partnersQuery.refetch() : undefined,
+        matchIds.length ? unlockedVideosQuery.refetch() : undefined,
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const partnersById = useMemo(
@@ -211,7 +230,7 @@ export function MessagesScreen() {
           keyExtractor={(item) => item.id}
           refreshControl={
             <RefreshControl
-              refreshing={inboxQuery.isRefetching || partnersQuery.isRefetching}
+              refreshing={refreshing}
               onRefresh={refresh}
               tintColor={palette.accent}
             />
@@ -220,106 +239,17 @@ export function MessagesScreen() {
           renderItem={({ item, target }) => {
             const partner = partnersById.get(item.matchId);
             if (!partner) return null;
-            const last = item.preview;
-            const timeLabel = formatRelativeTime(last?.ts ?? item.createdAt);
-            const stageLabel = item.questionStage
-              ? {
-                  your_turn: "Čaká na tvoju odpoveď",
-                  waiting: "Tvoja odpoveď je uložená · čakáš na odpoveď",
-                  ready: "Obaja ste odpovedali · chat je otvorený",
-                }[item.questionStage]
-              : "Spoločná otázka";
-
             return (
-              <MotionPressable
-                accessibilityRole="button"
-                accessibilityLabel={item.unread ? partner.name + ", neprečítané" : undefined}
-                onPress={() => {
-                  haptic("tap");
-                  router.push(`/thread/${item.id}`);
-                }}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                  padding: 14,
-                  marginBottom: 10,
-                  borderRadius: 20,
-                  borderCurve: "continuous",
-                  backgroundColor: palette.surface,
-                  borderWidth: 1,
-                  borderColor: item.unread ? palette.accent : palette.border,
-                }}
-              >
-                <VideoAvatar
-                  videoUrl={
-                    isFocused && target === "Cell" && visibleIds.has(item.id)
-                      ? unlockedVideosQuery.data?.[partner.id]
-                      : undefined
-                  }
-                  name={partner.name}
-                  seed={partner.id}
-                  unread={Boolean(item.unread)}
-                />
-                <View style={{ flex: 1, gap: 4 }}>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 8,
-                    }}
-                  >
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        flex: 1,
-                        color: palette.foreground,
-                        fontSize: 16,
-                        fontWeight: item.unread ? "800" : "600",
-                      }}
-                    >
-                      {partner.name}
-                    </Text>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                      {timeLabel && (
-                        <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
-                          {timeLabel}
-                        </Text>
-                      )}
-                      {item.unread && (
-                        <View
-                          style={{
-                            width: 9,
-                            height: 9,
-                            borderRadius: 999,
-                            backgroundColor: palette.accent,
-                          }}
-                        />
-                      )}
-                    </View>
-                  </View>
-
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color:
-                        item.hasVoiceDraft || item.questionStage === "your_turn"
-                          ? palette.accentInk
-                          : palette.mutedForeground,
-                      fontSize: 13,
-                      fontWeight: item.hasVoiceDraft ? "600" : "400",
-                    }}
-                  >
-                    {item.hasVoiceDraft
-                      ? "Pokračovať v nahrávke"
-                      : last
-                        ? inboxMessageLabel(last)
-                        : stageLabel}
-                  </Text>
-                </View>
-                <ChevronRight size={18} color={palette.mutedForeground} />
-              </MotionPressable>
+              <InboxRow
+                item={item}
+                partner={partner}
+                openThread={openThread}
+                videoUrl={
+                  isFocused && target === "Cell" && visibleIds.has(item.id)
+                    ? unlockedVideosQuery.data?.[partner.id]
+                    : undefined
+                }
+              />
             );
           }}
         />
@@ -327,3 +257,111 @@ export function MessagesScreen() {
     </View>
   );
 }
+
+const InboxRow = memo(function InboxRow({
+  item,
+  partner,
+  openThread,
+  videoUrl,
+}: {
+  item: InboxConversation;
+  partner: ConversationPartner;
+  openThread: (id: string) => void;
+  videoUrl: string | undefined;
+}) {
+  const { palette } = useAppTheme();
+  const last = item.preview;
+  const timeLabel = formatRelativeTime(last?.ts ?? item.createdAt);
+  const stageLabel = item.questionStage
+    ? {
+        your_turn: "Čaká na tvoju odpoveď",
+        waiting: "Tvoja odpoveď je uložená · čakáš na odpoveď",
+        ready: "Obaja ste odpovedali · chat je otvorený",
+      }[item.questionStage]
+    : "Spoločná otázka";
+
+  return (
+    <MotionPressable
+      accessibilityRole="button"
+      accessibilityLabel={item.unread ? partner.name + ", neprečítané" : undefined}
+      onPress={() => openThread(item.id)}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        padding: 14,
+        marginBottom: 10,
+        borderRadius: 20,
+        borderCurve: "continuous",
+        backgroundColor: palette.surface,
+        borderWidth: 1,
+        borderColor: item.unread ? palette.accent : palette.border,
+      }}
+    >
+      <VideoAvatar
+        videoUrl={videoUrl}
+        name={partner.name}
+        seed={partner.id}
+        unread={Boolean(item.unread)}
+      />
+      <View style={{ flex: 1, gap: 4 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+          }}
+        >
+          <Text
+            numberOfLines={1}
+            style={{
+              flex: 1,
+              color: palette.foreground,
+              fontSize: 16,
+              fontWeight: item.unread ? "800" : "600",
+            }}
+          >
+            {partner.name}
+          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            {timeLabel && (
+              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                {timeLabel}
+              </Text>
+            )}
+            {item.unread && (
+              <View
+                style={{
+                  width: 9,
+                  height: 9,
+                  borderRadius: 999,
+                  backgroundColor: palette.accent,
+                }}
+              />
+            )}
+          </View>
+        </View>
+
+        <Text
+          numberOfLines={1}
+          style={{
+            color:
+              item.hasVoiceDraft || item.questionStage === "your_turn"
+                ? palette.accentInk
+                : palette.mutedForeground,
+            fontSize: 13,
+            fontWeight: item.hasVoiceDraft ? "600" : "400",
+          }}
+        >
+          {item.hasVoiceDraft
+            ? "Pokračovať v nahrávke"
+            : last
+              ? inboxMessageLabel(last)
+              : stageLabel}
+        </Text>
+      </View>
+      <ChevronRight size={18} color={palette.mutedForeground} />
+    </MotionPressable>
+  );
+});

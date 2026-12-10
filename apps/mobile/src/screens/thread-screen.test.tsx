@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   messages: [] as ChatMessage[],
   voiceDraft: null as LocalVoiceDraft | null,
   keyboardVisible: true,
+  onKeyboardWillShow: undefined as (() => void) | undefined,
   restoreKeyboardFocus: vi.fn(),
   saveChatMessage: vi.fn(),
   createUuid: vi.fn(),
@@ -99,6 +100,7 @@ vi.mock("lucide-react-native", () => {
   };
 });
 vi.mock("react-native", () => ({
+  Platform: { OS: "android" },
   ActivityIndicator: () => <div data-testid="loading" />,
   AppState: { currentState: "active", addEventListener: () => ({ remove: vi.fn() }) },
   BackHandler: { addEventListener: () => ({ remove: vi.fn() }) },
@@ -171,6 +173,16 @@ vi.mock("react-native-keyboard-controller", () => ({
   KeyboardController: {
     isVisible: () => mocks.keyboardVisible,
     setFocusTo: mocks.restoreKeyboardFocus,
+  },
+  KeyboardEvents: {
+    addListener: (_event: string, listener: () => void) => {
+      mocks.onKeyboardWillShow = listener;
+      return {
+        remove: () => {
+          mocks.onKeyboardWillShow = undefined;
+        },
+      };
+    },
   },
   KeyboardAvoidingView: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   KeyboardChatScrollView: React.forwardRef(function MockChatScroll(
@@ -671,6 +683,9 @@ describe("ThreadScreen", () => {
 
     await waitFor(() => expect(mocks.restoreKeyboardFocus).toHaveBeenCalledWith("current"));
     expect(document.activeElement).toBe(input);
+    expect(screen.queryByText("Odpovedáš na správu")).toBeNull();
+    act(() => mocks.onKeyboardWillShow?.());
+    expect(screen.getByText("Odpovedáš na správu")).toBeTruthy();
   });
 
   it("focuses the text reply while keeping an open voice draft", async () => {
@@ -693,5 +708,19 @@ describe("ThreadScreen", () => {
     const input = await screen.findByLabelText("Správa");
     await waitFor(() => expect(document.activeElement).toBe(input));
     expect(screen.getByTestId("voice-recorder")).toBeTruthy();
+  });
+
+  it("shows a reply even when focusing does not open a software keyboard", async () => {
+    mocks.messages = [{ id: "incoming-1", from: "them", text: "Ahoj", ts: 1 }];
+    mocks.keyboardVisible = false;
+    renderThread();
+
+    const input = await screen.findByLabelText("Správa");
+    Object.assign(input, { isFocused: () => document.activeElement === input });
+    fireEvent.contextMenu(screen.getByText("Ahoj").closest("button")!);
+    fireEvent.click(screen.getByLabelText("Odpovedať na správu"));
+
+    expect(document.activeElement).toBe(input);
+    expect(await screen.findByText("Odpovedáš na správu")).toBeTruthy();
   });
 });
