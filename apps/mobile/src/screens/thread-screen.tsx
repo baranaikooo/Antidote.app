@@ -98,7 +98,7 @@ import { useAppTheme } from "@/lib/theme-context";
 import { mergeThreadMessages, useThreadMessages, useThreadPresence } from "@/lib/thread-messages";
 import { createUuid } from "@/lib/uuid";
 
-const visibleContent = { autoscrollToTopThreshold: 20 };
+const keepLatestOffset = { disabled: true };
 type OptionPanel = "menu" | "confirm" | "report";
 
 const chatEaseOut = Easing.bezier(0.22, 1, 0.36, 1);
@@ -583,35 +583,24 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const feedbackKey = "reson:pilot-feedback-skipped:" + userId + ":" + matchId;
   const [feedbackSkipped, setFeedbackSkipped] = useState(() => Boolean(kv.get(feedbackKey)));
   const initialComposerHeight = 64 + Math.max(10, insets.bottom);
-  const composerHeightSV = useSharedValue(initialComposerHeight);
   const [composerHeight, setComposerHeight] = useState(initialComposerHeight);
-  const measuredComposerHeight = useRef(initialComposerHeight);
   const ChatScrollComponent = useMemo(() => {
-    const contentOffset = Platform.OS === "ios" ? { x: 0, y: -initialComposerHeight } : undefined;
     const Component = React.forwardRef<KeyboardChatScrollViewRef, ScrollViewProps>((props, ref) => (
       <KeyboardChatScrollView
         {...props}
         ref={ref}
         inverted
-        contentOffset={contentOffset}
         keyboardLiftBehavior="whenAtEnd"
         offset={insets.bottom}
-        extraContentPadding={composerHeightSV}
         onEndVisible={setAtLatest}
       />
     ));
     Component.displayName = "ThreadChatScrollView";
     return Component;
-  }, [composerHeightSV, initialComposerHeight, insets.bottom]);
-  const handleComposerHeight = useCallback(
-    (height: number) => {
-      if (Math.abs(measuredComposerHeight.current - height) <= 1) return;
-      measuredComposerHeight.current = height;
-      composerHeightSV.set(height);
-      setComposerHeight(height);
-    },
-    [composerHeightSV],
-  );
+  }, [insets.bottom]);
+  const handleComposerHeight = useCallback((height: number) => {
+    setComposerHeight((previous) => Math.abs(previous - height) > 1 ? height : previous);
+  }, []);
 
   const matchRowQuery = useQuery({
     queryKey: ["match-row", matchId, userId],
@@ -741,8 +730,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const jumpToLatest = useCallback(() => {
     const offset =
       Platform.OS === "ios"
-        ? -(measuredComposerHeight.current +
-          Math.max(0, KeyboardController.state().height - insets.bottom))
+        ? -Math.max(0, KeyboardController.state().height - insets.bottom)
         : 0;
     listRef.current?.scrollToOffset({ offset, animated: true });
   }, [insets.bottom]);
@@ -981,10 +969,12 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     statusQuery.isLoading ||
     (active && (questionQuery.isLoading || history.loading));
   const handleScrollBeginDrag = () => {
-    historyDragStarted.current = true;
+    historyDragStarted.current = !history.loadingOlder;
   };
   const handleThreadStart = () => {
     if (historyDragStarted.current && history.olderCursor && !history.olderFailed) {
+      // FlashList rechecks its edge after each page. Wait for another gesture.
+      historyDragStarted.current = false;
       void history.loadOlder();
     }
   };
@@ -1237,6 +1227,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           >
             <FlashList
               ref={listRef}
+              style={{ marginBottom: composerHeight }}
               renderScrollComponent={ChatScrollComponent}
               inverted
               data={messagesNewestFirst}
@@ -1245,7 +1236,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               getItemType={(item) => item.media?.kind ?? "text"}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="interactive"
-              maintainVisibleContentPosition={visibleContent}
+              maintainVisibleContentPosition={atLatest ? keepLatestOffset : undefined}
               onScrollBeginDrag={handleScrollBeginDrag}
               onEndReachedThreshold={0.35}
               onEndReached={history.olderCursor && !history.olderFailed ? handleThreadStart : undefined}

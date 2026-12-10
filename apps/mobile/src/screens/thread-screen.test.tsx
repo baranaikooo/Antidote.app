@@ -51,20 +51,24 @@ vi.mock("@shopify/flash-list", () => ({
       ListEmptyComponent,
       ListFooterComponent,
       inverted,
+      maintainVisibleContentPosition,
       onEndReached,
       onScrollBeginDrag,
       onStartReached,
       renderItem,
+      style,
     }: {
       data: unknown[];
       ListHeaderComponent?: React.ReactNode;
       ListEmptyComponent?: React.ReactNode;
       ListFooterComponent?: React.ReactNode;
       inverted?: boolean;
+      maintainVisibleContentPosition?: { disabled?: boolean; autoscrollToTopThreshold?: number };
       onEndReached?: () => void;
       onScrollBeginDrag?: () => void;
       onStartReached?: () => void;
       renderItem: (info: { item: unknown; target: string }) => React.ReactNode;
+      style?: React.CSSProperties;
     },
     ref,
   ) {
@@ -76,6 +80,9 @@ vi.mock("@shopify/flash-list", () => ({
       <div
         data-testid="flash-list"
         data-inverted={Boolean(inverted)}
+        data-anchor-disabled={maintainVisibleContentPosition?.disabled}
+        data-native-autoscroll={maintainVisibleContentPosition?.autoscrollToTopThreshold}
+        style={style}
         onPointerDown={onScrollBeginDrag}
         onScroll={inverted ? onEndReached : onStartReached}
       >
@@ -512,7 +519,7 @@ describe("ThreadScreen", () => {
     fireEvent.scroll(list);
     expect(mocks.loadOlder).toHaveBeenCalledTimes(1);
 
-    mocks.olderFailed = true;
+    mocks.olderCursor = { id: "older-2", createdAt: "2026-12-09T00:00:00Z" };
     view.rerender(
       <QueryClientProvider client={view.client}>
         <ThreadScreen />
@@ -520,8 +527,21 @@ describe("ThreadScreen", () => {
     );
     fireEvent.scroll(list);
     expect(mocks.loadOlder).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByText("Skúsiť znova"));
+    fireEvent.pointerDown(list);
+    fireEvent.scroll(list);
     expect(mocks.loadOlder).toHaveBeenCalledTimes(2);
+
+    mocks.olderFailed = true;
+    view.rerender(
+      <QueryClientProvider client={view.client}>
+        <ThreadScreen />
+      </QueryClientProvider>,
+    );
+    fireEvent.scroll(list);
+    expect(mocks.loadOlder).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByText("Skúsiť znova"));
+    expect(mocks.loadOlder).toHaveBeenCalledTimes(3);
+    expect(mocks.scrollToOffset).not.toHaveBeenCalled();
   });
 
   it("keeps the chat height stable while scrolling past the inline video control", async () => {
@@ -557,6 +577,9 @@ describe("ThreadScreen", () => {
     await act(async () => resolveQuestion({ ...mocks.question, partner_voice_path: "user-2/match-1_b" }));
     const list = await screen.findByTestId("flash-list");
     expect(list.getAttribute("data-inverted")).toBe("true");
+    expect(list.getAttribute("data-anchor-disabled")).toBe("true");
+    expect(list.hasAttribute("data-native-autoscroll")).toBe(false);
+    expect(list.style.marginBottom).toBe("74px");
     expect(list.textContent!.indexOf("Novšia správa")).toBeLessThan(
       list.textContent!.indexOf("Staršia správa"),
     );
