@@ -2,7 +2,7 @@ import { FlashList, type ViewToken } from "@shopify/flash-list";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { ChevronRight, MessageCircle } from "lucide-react-native";
-import React, { memo, useCallback, useMemo, useState } from "react";
+import React, { memo, useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -26,6 +26,8 @@ import { useAppTheme } from "@/lib/theme-context";
 
 const AnimatedInboxList = Animated.createAnimatedComponent(FlashList<InboxConversation>);
 const avatarViewability = { itemVisiblePercentThreshold: 65, minimumViewTime: 150 };
+// Inbox ranking may move the previously visible conversation all the way to the top.
+const keepInboxOffset = { disabled: true };
 const noConversations: InboxConversation[] = [];
 
 function formatRelativeTime(ts?: number): string | null {
@@ -52,14 +54,41 @@ export function MessagesScreen() {
   const client = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
   const [visibleIds, setVisibleIds] = useState<Set<string>>(() => new Set());
+  const pendingVisibleIds = useRef(visibleIds);
+  const scrolling = useRef(false);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const updateVisibleAvatars = useCallback(() => {
+    const next = pendingVisibleIds.current;
+    setVisibleIds((previous) =>
+      previous.size === next.size && [...next].every((id) => previous.has(id)) ? previous : next,
+    );
+  }, []);
   const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ViewToken<InboxConversation>[] }) => {
-      const next = new Set(viewableItems.map(({ item }) => item.id));
-      setVisibleIds((previous) =>
-        previous.size === next.size && [...next].every((id) => previous.has(id)) ? previous : next,
-      );
+      pendingVisibleIds.current = new Set(viewableItems.map(({ item }) => item.id));
+      if (!scrolling.current) updateVisibleAvatars();
     },
-    [],
+    [updateVisibleAvatars],
+  );
+  const beginScroll = useCallback(() => {
+    clearTimeout(settleTimer.current);
+    scrolling.current = true;
+  }, []);
+  const settleScroll = useCallback(() => {
+    clearTimeout(settleTimer.current);
+    scrolling.current = false;
+    updateVisibleAvatars();
+  }, [updateVisibleAvatars]);
+  const endDrag = useCallback(() => {
+    // Let a fling start before mounting video players for newly visible rows.
+    clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(settleScroll, 160);
+  }, [settleScroll]);
+  useFocusEffect(
+    useCallback(() => {
+      settleScroll();
+      return () => clearTimeout(settleTimer.current);
+    }, [settleScroll]),
   );
 
   const openThread = useCallback(
@@ -223,8 +252,13 @@ export function MessagesScreen() {
       ) : (
         <AnimatedInboxList
           onScroll={onDockScroll}
+          onScrollBeginDrag={beginScroll}
+          onScrollEndDrag={endDrag}
+          onMomentumScrollBegin={beginScroll}
+          onMomentumScrollEnd={settleScroll}
           scrollEventThrottle={16}
           data={visibleConversations}
+          maintainVisibleContentPosition={keepInboxOffset}
           viewabilityConfig={avatarViewability}
           onViewableItemsChanged={onViewableItemsChanged}
           keyExtractor={(item) => item.id}
