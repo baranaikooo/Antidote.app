@@ -526,7 +526,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
 
   const listRef = useRef<FlashListRef<ChatMessage>>(null);
   const composerRef = useRef<ThreadComposerHandle>(null);
-  const replyFocusFrame = useRef<number | null>(null);
+  const pendingReplyFocus = useRef(false);
   const sendLock = useRef(false);
   const choiceLock = useRef(false);
   const lastReadId = useRef<string | null>(null);
@@ -985,19 +985,17 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     setReplyTo(snippet);
     setReplyToMessageId(message.id);
     setFailedSend(null);
+    pendingReplyFocus.current = true;
     setActionState(null);
-    if (replyFocusFrame.current !== null) cancelAnimationFrame(replyFocusFrame.current);
-    replyFocusFrame.current = requestAnimationFrame(() => {
-      replyFocusFrame.current = null;
-      composerRef.current?.focusInput();
-    });
   }, []);
   useEffect(() => {
-    return () => {
-      if (replyFocusFrame.current !== null) cancelAnimationFrame(replyFocusFrame.current);
-      replyFocusFrame.current = null;
-    };
-  }, [isFocused]);
+    if (actionState || !pendingReplyFocus.current) return;
+    pendingReplyFocus.current = false;
+    if (!isFocused) return;
+
+    const frame = requestAnimationFrame(() => composerRef.current?.focusInput());
+    return () => cancelAnimationFrame(frame);
+  }, [actionState, isFocused]);
   useEffect(() => {
     if (!partnerActivity || !atLatest) return;
     const frame = requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
