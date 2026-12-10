@@ -60,6 +60,7 @@ import {
   ThreadComposer,
   type SendAttempt,
   type ThreadComposerHandle,
+  type ThreadReply,
 } from "@/components/thread-composer";
 import {
   ThreadMessageOverlay,
@@ -546,7 +547,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
 
   const listRef = useRef<FlashListRef<ChatMessage>>(null);
   const composerRef = useRef<ThreadComposerHandle>(null);
-  const pendingReplyFocus = useRef(false);
   const sendLock = useRef(false);
   const sendingTextIds = useRef(new Set<string>());
   const choiceLock = useRef(false);
@@ -559,8 +559,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [threadStartReached, setThreadStartReached] = useState(false);
   const [atLatest, setAtLatest] = useState(true);
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const [replyTo, setReplyTo] = useState<string | null>(null);
-  const [replyToMessageId, setReplyToMessageId] = useState<string | null>(null);
+  const [reply, setReply] = useState<ThreadReply | null>(null);
   const [actionState, setActionState] = useState<{
     message: ChatMessage;
     rect: MessageAnchorRect | null;
@@ -785,14 +784,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         id: createUuid(),
         text,
         gif,
-        reply: gif ? undefined : (replyTo ?? undefined),
-        replyId: gif ? undefined : (replyToMessageId ?? undefined),
+        reply: gif ? undefined : reply?.text,
+        replyId: gif ? undefined : reply?.messageId,
       };
       setPhotoError(null);
-      if (!gif) {
-        setReplyTo(null);
-        setReplyToMessageId(null);
-      }
+      if (!gif) setReply(null);
       setSentMessages((previous) => [
         ...previous,
         {
@@ -810,7 +806,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       if (!atLatest) requestAnimationFrame(jumpToLatest);
       void deliverTextOrGif(attempt);
     },
-    [atLatest, broadcastActivity, chatUnlocked, deliverTextOrGif, haptic, jumpToLatest, replyTo, replyToMessageId],
+    [atLatest, broadcastActivity, chatUnlocked, deliverTextOrGif, haptic, jumpToLatest, reply],
   );
 
   const sendPhoto = useCallback(async () => {
@@ -830,7 +826,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         userId,
         picked.assets[0].uri,
         id,
-        replyToMessageId ?? undefined,
+        reply?.messageId,
       );
       setSentMessages((previous) =>
         mergeThreadMessages(previous, [
@@ -847,8 +843,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         ]),
       );
       if (!atLatest) requestAnimationFrame(jumpToLatest);
-      setReplyTo(null);
-      setReplyToMessageId(null);
+      setReply((current) => (current === reply ? null : current));
       refreshHistory();
       void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
       haptic("success");
@@ -859,7 +854,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       sendLock.current = false;
       setSending(false);
     }
-  }, [atLatest, chatUnlocked, haptic, jumpToLatest, matchId, queryClient, refreshHistory, replyToMessageId, userId]);
+  }, [atLatest, chatUnlocked, haptic, jumpToLatest, matchId, queryClient, refreshHistory, reply, userId]);
 
   const toggleReaction = useCallback(
     async (message: ChatMessage, emoji: string) => {
@@ -983,11 +978,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       playingId={isFocused ? playingId : null}
       onPlay={setPlayingId}
       onRecordingChange={(recording) => broadcastActivity(recording ? "recording" : null)}
-      onReply={(answer) => {
-        setReplyTo(answer);
-        setReplyToMessageId(null);
-        composerRef.current?.focusInput();
-      }}
+      onReply={(answer) => setReply({ text: answer })}
     />
   );
 
@@ -1015,19 +1006,9 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         : message.media?.kind === "image"
           ? "Fotka"
           : "GIF");
-    setReplyTo(snippet);
-    setReplyToMessageId(message.id);
-    pendingReplyFocus.current = true;
+    setReply({ text: snippet, messageId: message.id });
     setActionState(null);
   }, []);
-  useEffect(() => {
-    if (actionState || !pendingReplyFocus.current) return;
-    pendingReplyFocus.current = false;
-    if (!isFocused) return;
-
-    const frame = requestAnimationFrame(() => composerRef.current?.focusInput());
-    return () => cancelAnimationFrame(frame);
-  }, [actionState, isFocused]);
   const hasPartnerActivity = Boolean(partnerActivity);
   useLayoutEffect(() => {
     if (!hasPartnerActivity || !atLatest) return;
@@ -1035,8 +1016,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     return () => cancelAnimationFrame(frame);
   }, [atLatest, hasPartnerActivity, jumpToLatest]);
   const handleClearReply = useCallback(() => {
-    setReplyTo(null);
-    setReplyToMessageId(null);
+    setReply(null);
   }, []);
   const handleDraftChange = useCallback(
     (draft: ReturnType<typeof readLocalVoiceDraft>, id: string | null) => {
@@ -1361,9 +1341,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                       icon={<Reply size={16} color={palette.foreground} />}
                       onPress={() => {
                         if (sendLock.current) return;
-                        setReplyTo(reflection);
-                        setReplyToMessageId(null);
-                        composerRef.current?.focusInput();
+                        setReply({ text: reflection });
                       }}
                     />
                   )}
@@ -1485,8 +1463,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               ref={composerRef}
               userId={userId}
               matchId={matchId}
-              replyTo={replyTo}
-              replyToMessageId={replyToMessageId}
+              reply={reply}
               sending={sending}
               photoError={photoError}
               voiceFailed={voiceFailed}

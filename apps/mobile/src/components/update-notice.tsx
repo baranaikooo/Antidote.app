@@ -10,7 +10,6 @@ import { typography } from "@/typography";
 export function UpdateNotice() {
   const {
     noticeKind,
-    readyToReload,
     busy,
     applyUpdate,
     dismissNotice,
@@ -65,9 +64,10 @@ export function UpdateNotice() {
             ? "K dispozícii je nová verzia."
             : "Aplikácia bola aktualizovaná."}
       </Text>
-      {(showAndroidNotice || (noticeKind === "available" && readyToReload)) && (
+      {(showAndroidNotice || noticeKind === "available") && (
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ busy }}
           disabled={busy}
           onPress={() => {
             haptic("medium");
@@ -75,13 +75,11 @@ export function UpdateNotice() {
           }}
           style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center" }}
         >
-          {busy ? (
-            <ActivityIndicator size="small" color={palette.accentInk} />
-          ) : (
-            <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
-              {showAndroidNotice ? "Stiahnuť" : "Obnoviť"}
-            </Text>
-          )}
+          <Text
+            style={{ color: palette.accentInk, fontFamily: typography.strong, opacity: busy ? 0.6 : 1 }}
+          >
+            {showAndroidNotice ? "Stiahnuť" : "Obnoviť"}
+          </Text>
         </Pressable>
       )}
       <Pressable

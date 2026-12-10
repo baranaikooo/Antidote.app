@@ -67,10 +67,12 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
   const installedVersion =
     Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? "1.0.0";
   const pendingUpdateId = isUpdatePending ? downloadedUpdate?.updateId || "__pending__" : null;
-  const availableUpdateId = otaEnabled
-    ? (isUpdateAvailable && availableUpdate?.updateId) || pendingUpdateId
-    : null;
-  const readyToReload = Boolean(pendingUpdateId && pendingUpdateId === availableUpdateId);
+  const availableUpdateId = isUpdateAvailable ? availableUpdate?.updateId : undefined;
+  const readyUpdateId =
+    otaEnabled && (!availableUpdateId || availableUpdateId === pendingUpdateId)
+      ? pendingUpdateId
+      : null;
+  const readyToReload = Boolean(readyUpdateId);
 
   const [manualBusy, setManualBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
@@ -246,7 +248,7 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
   }, [readyToReload]);
 
   const noticeKind = resolveUpdateNoticeKind({
-    availableUpdateId,
+    availableUpdateId: readyUpdateId,
     dismissedUpdateId: dismissedOtaId,
     installedJustNow,
   });
@@ -260,10 +262,10 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
       return;
     }
     if (noticeKind === "available") {
-      setDismissedOtaId(availableUpdateId);
+      setDismissedOtaId(readyUpdateId);
     }
     setInstalledJustNow(false);
-  }, [androidRelease, availableUpdateId, noticeKind, showAndroidNotice]);
+  }, [androidRelease, noticeKind, readyUpdateId, showAndroidNotice]);
 
   const value = useMemo<AppUpdatesContextValue>(
     () => ({

@@ -1,15 +1,24 @@
 import { Image } from "expo-image";
 import { Image as ImageIcon, Mic, Reply, Send, X } from "lucide-react-native";
-import React, { memo, useEffect, useImperativeHandle, useRef, useState } from "react";
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ActivityIndicator,
+  Platform,
   ScrollView,
   Text,
   TextInput,
   View,
   type LayoutChangeEvent,
 } from "react-native";
-import { KeyboardController } from "react-native-keyboard-controller";
+import { KeyboardController, KeyboardEvents } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
   FadeIn,
@@ -37,6 +46,11 @@ import { supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import type { ThreadActivity } from "@/lib/thread-messages";
 import { createUuid } from "@/lib/uuid";
+
+export type ThreadReply = {
+  text: string;
+  messageId?: string;
+};
 
 export type ThreadComposerHandle = {
   focusInput: () => void;
@@ -102,8 +116,7 @@ export const ThreadComposer = memo(function ThreadComposer({
   ref,
   userId,
   matchId,
-  replyTo,
-  replyToMessageId,
+  reply,
   sending,
   photoError,
   voiceFailed,
@@ -122,8 +135,7 @@ export const ThreadComposer = memo(function ThreadComposer({
   ref?: React.Ref<ThreadComposerHandle>;
   userId: string;
   matchId: string;
-  replyTo: string | null;
-  replyToMessageId: string | null;
+  reply: ThreadReply | null;
   sending: boolean;
   photoError: string | null;
   voiceFailed: boolean;
@@ -143,6 +155,7 @@ export const ThreadComposer = memo(function ThreadComposer({
   const insets = useSafeAreaInsets();
   const haptic = useHaptic();
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [visibleReply, setVisibleReply] = useState<ThreadReply | null>(null);
   const [input, setInput] = useState("");
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(initialShowVoiceRecorder);
   const [showGifs, setShowGifs] = useState(false);
@@ -158,24 +171,41 @@ export const ThreadComposer = memo(function ThreadComposer({
     return () => clearTimeout(timer);
   }, [gifQuery]);
 
-  useImperativeHandle(
-    ref,
-    () => {
-      const focusInput = () => {
-        const field = inputRef.current;
-        if (!field) return;
-        // Android can dismiss the keyboard while leaving the input focused.
-        if (!KeyboardController.isVisible() && field.isFocused()) {
-          KeyboardController.setFocusTo("current");
-          return;
-        }
-        field.focus();
-      };
+  const focusInput = useCallback(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    // Android can dismiss the keyboard while leaving its input focused.
+    if (!KeyboardController.isVisible() && field.isFocused()) {
+      KeyboardController.setFocusTo("current");
+    } else {
+      field.focus();
+    }
+  }, []);
+  useImperativeHandle(ref, () => ({ focusInput }), [focusInput]);
 
-      return { focusInput };
-    },
-    [],
-  );
+  useLayoutEffect(() => {
+    if (!reply) {
+      setVisibleReply(null);
+      return;
+    }
+
+    if (Platform.OS === "web" || KeyboardController.isVisible()) {
+      focusInput();
+      setVisibleReply(reply);
+      return;
+    }
+
+    const showReply = () => setVisibleReply(reply);
+    const subscription = KeyboardEvents.addListener("keyboardWillShow", showReply);
+    // A hardware keyboard may focus the field without opening a software keyboard.
+    const fallback = setTimeout(showReply, 400);
+    focusInput();
+
+    return () => {
+      clearTimeout(fallback);
+      subscription.remove();
+    };
+  }, [focusInput, reply]);
 
   const gifQueryResult = useQuery({
     queryKey: ["chat-gifs", gifSearch],
@@ -210,6 +240,7 @@ export const ThreadComposer = memo(function ThreadComposer({
 
   const hasText = input.trim().length > 0;
   const typingMode = input.length > 0;
+  const replyPreview = visibleReply === reply ? reply : null;
 
   const submitText = () => {
     const trimmed = input.trim();
@@ -236,7 +267,7 @@ export const ThreadComposer = memo(function ThreadComposer({
         gap: 8,
       }}
     >
-      {replyTo && (
+      {replyPreview && (
         <Animated.View
           entering={drawerEnter}
           exiting={drawerExit}
@@ -254,10 +285,10 @@ export const ThreadComposer = memo(function ThreadComposer({
             <Reply size={14} color={palette.accent} />
             <View style={{ flex: 1 }}>
               <Text style={{ color: palette.foreground, fontWeight: "700" }}>
-                {replyToMessageId ? "Odpovedáš na správu" : "Reaguješ na zdieľanú odpoveď"}
+                {replyPreview.messageId ? "Odpovedáš na správu" : "Reaguješ na zdieľanú odpoveď"}
               </Text>
               <Text numberOfLines={1} style={{ color: palette.mutedForeground, fontSize: 12 }}>
-                {replyTo}
+                {replyPreview.text}
               </Text>
             </View>
           </View>
@@ -321,7 +352,7 @@ export const ThreadComposer = memo(function ThreadComposer({
         </Animated.View>
       )}
 
-      {(!showVoiceRecorder || replyTo) && (
+      {(!showVoiceRecorder || reply) && (
         <Animated.View
           layout={pillLayout}
           style={{
@@ -372,7 +403,7 @@ export const ThreadComposer = memo(function ThreadComposer({
             multiline
             blurOnSubmit={false}
             maxLength={2000}
-            placeholder={replyTo ? "Napíš, čo ťa zaujalo…" : "Napíš správu…"}
+            placeholder={replyPreview ? "Napíš, čo ťa zaujalo…" : "Napíš správu…"}
             placeholderTextColor={palette.mutedForeground}
             style={{
               flex: 1,
