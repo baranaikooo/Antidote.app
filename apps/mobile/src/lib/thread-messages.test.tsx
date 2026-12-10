@@ -33,6 +33,20 @@ afterEach(() => {
   mocks.fetch.mockReset();
 });
 
+it("checks for new messages on reopen even while the cached page is fresh", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
+  const page = { messages: [], olderCursor: null };
+  client.setQueryData(["thread-messages", "match", "me"], page);
+  mocks.fetch.mockResolvedValue(page);
+  const wrapper = ({ children }: PropsWithChildren) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { unmount } = renderHook(() => useThreadMessages("match", "me", true), { wrapper });
+  expect(mocks.fetch).toHaveBeenCalledWith("match", "me");
+  unmount();
+  client.clear();
+});
+
 it("keeps the in-flight response and coalesces realtime events into one follow-up", async () => {
   vi.useFakeTimers();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -31,6 +31,7 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
   const recent = useQuery({
     queryKey,
     enabled,
+    refetchOnMount: "always",
     queryFn: async ({ signal }) => {
       const previous = queryClient.getQueryData<{
         messages: ChatMessage[];
