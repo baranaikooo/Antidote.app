@@ -526,6 +526,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
 
   const listRef = useRef<FlashListRef<ChatMessage>>(null);
   const composerRef = useRef<ThreadComposerHandle>(null);
+  const replyFocusFrame = useRef<number | null>(null);
   const sendLock = useRef(false);
   const choiceLock = useRef(false);
   const lastReadId = useRef<string | null>(null);
@@ -567,6 +568,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         keyboardLiftBehavior="whenAtEnd"
         offset={insets.bottom}
         extraContentPadding={composerHeightSV}
+        onEndVisible={setAtLatest}
       />
     ));
     Component.displayName = "ThreadChatScrollView";
@@ -982,12 +984,24 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           : "GIF");
     setReplyTo(snippet);
     setReplyToMessageId(message.id);
+    setFailedSend(null);
     setActionState(null);
-    composerRef.current?.focusInput();
+    if (replyFocusFrame.current !== null) cancelAnimationFrame(replyFocusFrame.current);
+    replyFocusFrame.current = requestAnimationFrame(() => {
+      replyFocusFrame.current = null;
+      composerRef.current?.focusInput();
+    });
   }, []);
   useEffect(() => {
+    return () => {
+      if (replyFocusFrame.current !== null) cancelAnimationFrame(replyFocusFrame.current);
+      replyFocusFrame.current = null;
+    };
+  }, [isFocused]);
+  useEffect(() => {
     if (!partnerActivity || !atLatest) return;
-    requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+    const frame = requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+    return () => cancelAnimationFrame(frame);
   }, [atLatest, partnerActivity]);
   const handleClearReply = useCallback(() => {
     setReplyTo(null);
@@ -1190,11 +1204,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="interactive"
               maintainVisibleContentPosition={visibleContent}
-              scrollEventThrottle={32}
-              onScroll={({ nativeEvent }) => {
-                const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
-                setAtLatest(contentSize.height - contentOffset.y - layoutMeasurement.height <= 72);
-              }}
               contentContainerStyle={{ padding: 14 }}
             ListHeaderComponent={
               (question && !question.skipped) || status.is_unlocked || history.olderCursor ? (

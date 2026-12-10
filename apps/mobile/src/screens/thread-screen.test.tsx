@@ -1,3 +1,4 @@
+import type { ChatMessage } from "@antidote/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
@@ -21,6 +22,7 @@ const mocks = vi.hoisted(() => ({
     partner_voice_path: null as string | null,
   },
   videos: ["https://cdn.example/video-1.mp4"],
+  messages: [] as ChatMessage[],
   saveChatMessage: vi.fn(),
   setConversationChoice: vi.fn(),
   fetchSharedProfileVideos: vi.fn(),
@@ -364,7 +366,7 @@ vi.mock("@/lib/theme-context", () => ({
 vi.mock("@/lib/thread-messages", () => ({
   mergeThreadMessages: (a: unknown[], b: unknown[]) => [...a, ...b],
   useThreadMessages: () => ({
-    messages: [],
+    messages: mocks.messages,
     loading: false,
     failed: false,
     olderCursor: null,
@@ -399,6 +401,7 @@ function renderThread() {
 describe("ThreadScreen", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.messages = [];
     mocks.status = { status: "active", is_unlocked: false, consent_pending: false };
     mocks.question = {
       question: "Čo ťa dnes potešilo?",
@@ -545,6 +548,24 @@ describe("ThreadScreen", () => {
 
     expect(screen.queryByLabelText("Reagovať ❤️")).toBeNull();
     expect(screen.getByText("Odpovedáš na správu")).toBeTruthy();
-    expect(document.activeElement).toBe(input);
+    await waitFor(() => expect(document.activeElement).toBe(input));
+  });
+
+  it("keeps the draft and discards the old retry when replying to another message", async () => {
+    mocks.messages = [{ id: "incoming-1", from: "them", text: "Ahoj", ts: 1 }];
+    mocks.saveChatMessage.mockRejectedValueOnce(new Error("network"));
+    renderThread();
+
+    const input = await screen.findByLabelText("Správa");
+    fireEvent.change(input, { target: { value: "Rozpísaná správa" } });
+    fireEvent.click(screen.getByLabelText("Odoslať správu"));
+    await screen.findByText("Správu sa nepodarilo odoslať. Skús to znova.");
+
+    fireEvent.contextMenu(screen.getByText("Ahoj").closest("button")!);
+    fireEvent.click(screen.getByLabelText("Odpovedať na správu"));
+
+    expect(screen.getByText("Odpovedáš na správu")).toBeTruthy();
+    expect(screen.queryByText("Správu sa nepodarilo odoslať. Skús to znova.")).toBeNull();
+    expect((input as HTMLInputElement).value).toBe("Rozpísaná správa");
   });
 });
