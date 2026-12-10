@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ThreadComposer } from "./thread-composer";
 
 vi.mock("expo-image", () => ({ Image: () => null }));
+vi.mock("react-native-keyboard-controller", () => ({ KeyboardController: {} }));
 vi.mock("lucide-react-native", () => {
   const Icon = () => null;
   return {

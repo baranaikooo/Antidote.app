@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { LocalVoiceDraft } from "@/lib/storage";
 import { ThreadScreen } from "./thread-screen";
 
 const mocks = vi.hoisted(() => ({
@@ -23,6 +24,9 @@ const mocks = vi.hoisted(() => ({
   },
   videos: ["https://cdn.example/video-1.mp4"],
   messages: [] as ChatMessage[],
+  voiceDraft: null as LocalVoiceDraft | null,
+  keyboardVisible: true,
+  restoreKeyboardFocus: vi.fn(),
   saveChatMessage: vi.fn(),
   setConversationChoice: vi.fn(),
   fetchSharedProfileVideos: vi.fn(),
@@ -156,6 +160,10 @@ vi.mock("react-native", () => ({
   useWindowDimensions: () => ({ width: 390, height: 844 }),
 }));
 vi.mock("react-native-keyboard-controller", () => ({
+  KeyboardController: {
+    isVisible: () => mocks.keyboardVisible,
+    setFocusTo: mocks.restoreKeyboardFocus,
+  },
   KeyboardAvoidingView: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   KeyboardChatScrollView: React.forwardRef(function MockChatScroll(
     { children }: { children?: React.ReactNode },
@@ -323,7 +331,7 @@ vi.mock("@/lib/shared-question", () => ({
 vi.mock("@/lib/storage", () => ({
   deleteLocalVoiceDraft: vi.fn(),
   kv: { get: () => null, set: vi.fn() },
-  readLocalVoiceDraft: () => null,
+  readLocalVoiceDraft: () => mocks.voiceDraft,
   saveLocalVoiceDraft: vi.fn(),
 }));
 vi.mock("@/lib/supabase", () => ({
@@ -402,6 +410,8 @@ describe("ThreadScreen", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.messages = [];
+    mocks.voiceDraft = null;
+    mocks.keyboardVisible = true;
     mocks.status = { status: "active", is_unlocked: false, consent_pending: false };
     mocks.question = {
       question: "Čo ťa dnes potešilo?",
@@ -567,5 +577,43 @@ describe("ThreadScreen", () => {
     expect(screen.getByText("Odpovedáš na správu")).toBeTruthy();
     expect(screen.queryByText("Správu sa nepodarilo odoslať. Skús to znova.")).toBeNull();
     expect((input as HTMLInputElement).value).toBe("Rozpísaná správa");
+  });
+
+  it("reopens a dismissed keyboard when replying with the composer still focused", async () => {
+    mocks.messages = [{ id: "incoming-1", from: "them", text: "Ahoj", ts: 1 }];
+    renderThread();
+
+    const input = await screen.findByLabelText("Správa");
+    input.focus();
+    Object.assign(input, { isFocused: () => document.activeElement === input });
+    mocks.keyboardVisible = false;
+
+    fireEvent.contextMenu(screen.getByText("Ahoj").closest("button")!);
+    fireEvent.click(screen.getByLabelText("Odpovedať na správu"));
+
+    await waitFor(() => expect(mocks.restoreKeyboardFocus).toHaveBeenCalledWith("current"));
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("focuses the text reply while keeping an open voice draft", async () => {
+    mocks.messages = [{ id: "incoming-1", from: "them", text: "Ahoj", ts: 1 }];
+    mocks.voiceDraft = {
+      userId: "user-1",
+      matchId: "match-1",
+      kind: "message",
+      id: "voice-draft",
+      uri: "file:///voice.m4a",
+      duration: 3,
+      updatedAt: 1,
+    };
+    renderThread();
+
+    await screen.findByTestId("voice-recorder");
+    fireEvent.contextMenu(screen.getByText("Ahoj").closest("button")!);
+    fireEvent.click(screen.getByLabelText("Odpovedať na správu"));
+
+    const input = await screen.findByLabelText("Správa");
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(screen.getByTestId("voice-recorder")).toBeTruthy();
   });
 });

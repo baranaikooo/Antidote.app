@@ -9,6 +9,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from "react-native";
+import { KeyboardController } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
   FadeIn,
@@ -163,15 +164,26 @@ export const ThreadComposer = memo(function ThreadComposer({
 
   useImperativeHandle(
     ref,
-    () => ({
-      focusInput: () => {
-        inputRef.current?.focus();
-      },
-      setDraftText: (text: string) => {
-        setInput(text);
-        inputRef.current?.focus();
-      },
-    }),
+    () => {
+      const focusInput = () => {
+        const field = inputRef.current;
+        if (!field) return;
+        // Android can dismiss the keyboard while leaving the input focused.
+        if (!KeyboardController.isVisible() && field.isFocused()) {
+          KeyboardController.setFocusTo("current");
+          return;
+        }
+        field.focus();
+      };
+
+      return {
+        focusInput,
+        setDraftText: (text: string) => {
+          setInput(text);
+          focusInput();
+        },
+      };
+    },
     [],
   );
 
@@ -293,7 +305,7 @@ export const ThreadComposer = memo(function ThreadComposer({
         </Text>
       )}
 
-      {showVoiceRecorder ? (
+      {showVoiceRecorder && (
         <Animated.View entering={iconEnter} exiting={iconExit} layout={pillLayout}>
           <VoiceRecorderBox
             maxSeconds={60}
@@ -329,7 +341,9 @@ export const ThreadComposer = memo(function ThreadComposer({
             onSubmit={onSendVoice}
           />
         </Animated.View>
-      ) : (
+      )}
+
+      {(!showVoiceRecorder || replyTo) && (
         <Animated.View
           layout={pillLayout}
           style={{
@@ -345,7 +359,7 @@ export const ThreadComposer = memo(function ThreadComposer({
             gap: 4,
           }}
         >
-          {!typingMode && (
+          {!typingMode && !showVoiceRecorder && (
             <Animated.View entering={iconEnter} exiting={iconExit} layout={pillLayout}>
               <MotionPressable
                 accessibilityRole="button"
@@ -395,7 +409,7 @@ export const ThreadComposer = memo(function ThreadComposer({
             }}
           />
 
-          {!typingMode && (
+          {!typingMode && !showVoiceRecorder && (
             <Animated.View
               entering={iconEnter}
               exiting={iconExit}
