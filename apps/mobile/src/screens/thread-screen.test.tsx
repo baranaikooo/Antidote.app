@@ -56,6 +56,7 @@ vi.mock("@shopify/flash-list", () => ({
       onScrollBeginDrag,
       onStartReached,
       renderItem,
+      style,
     }: {
       data: unknown[];
       ListHeaderComponent?: React.ReactNode;
@@ -67,6 +68,7 @@ vi.mock("@shopify/flash-list", () => ({
       onScrollBeginDrag?: () => void;
       onStartReached?: () => void;
       renderItem: (info: { item: unknown; target: string }) => React.ReactNode;
+      style?: React.CSSProperties;
     },
     ref,
   ) {
@@ -80,6 +82,7 @@ vi.mock("@shopify/flash-list", () => ({
         data-inverted={Boolean(inverted)}
         data-anchor-disabled={maintainVisibleContentPosition?.disabled}
         data-native-autoscroll={maintainVisibleContentPosition?.autoscrollToTopThreshold}
+        style={style}
         onPointerDown={onScrollBeginDrag}
         onScroll={inverted ? onEndReached : onStartReached}
       >
@@ -214,10 +217,7 @@ vi.mock("react-native-keyboard-controller", () => ({
   ) {
     return <div>{children}</div>;
   }),
-  KeyboardGestureArea: ({ children, style }: {
-    children?: React.ReactNode;
-    style?: React.CSSProperties;
-  }) => <div data-testid="chat-viewport" style={style}>{children}</div>,
+  KeyboardGestureArea: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   KeyboardStickyView: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("react-native-reanimated", () => {
@@ -579,7 +579,7 @@ describe("ThreadScreen", () => {
     expect(list.getAttribute("data-inverted")).toBe("true");
     expect(list.getAttribute("data-anchor-disabled")).toBe("true");
     expect(list.hasAttribute("data-native-autoscroll")).toBe(false);
-    expect(screen.getByTestId("chat-viewport").style.marginBottom).toBe("74px");
+    expect(list.style.marginBottom).toBe("74px");
     expect(list.textContent!.indexOf("Novšia správa")).toBeLessThan(
       list.textContent!.indexOf("Staršia správa"),
     );

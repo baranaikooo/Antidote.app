@@ -1223,10 +1223,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             interpolator="ios"
             textInputNativeID="thread-composer-input"
             offset={composerHeight}
-            style={{ flex: 1, marginBottom: composerHeight }}
+            style={{ flex: 1 }}
           >
             <FlashList
               ref={listRef}
+              style={{ marginBottom: composerHeight }}
               renderScrollComponent={ChatScrollComponent}
               inverted
               data={messagesNewestFirst}
