@@ -1,8 +1,8 @@
-import { FlashList } from "@shopify/flash-list";
+import { FlashList, type ViewToken } from "@shopify/flash-list";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { ChevronRight, MessageCircle } from "lucide-react-native";
-import React, { useCallback } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,6 +25,8 @@ import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 
 const AnimatedInboxList = Animated.createAnimatedComponent(FlashList<InboxConversation>);
+const avatarViewability = { itemVisiblePercentThreshold: 65, minimumViewTime: 150 };
+const noConversations: InboxConversation[] = [];
 
 function formatRelativeTime(ts?: number): string | null {
   if (!ts || !Number.isFinite(ts)) return null;
@@ -44,9 +46,17 @@ export function MessagesScreen() {
   const { palette } = useAppTheme();
   const { user } = useAuth();
   const router = useRouter();
+  const isFocused = useIsFocused();
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
   const client = useQueryClient();
+  const [visibleIds, setVisibleIds] = useState<Set<string>>(() => new Set());
+  const onViewableItemsChanged = useCallback(
+    ({ viewableItems }: { viewableItems: ViewToken<InboxConversation>[] }) => {
+      setVisibleIds(new Set(viewableItems.map(({ item }) => item.id)));
+    },
+    [],
+  );
 
   const inboxQuery = useQuery({
     queryKey: ["inbox", user?.id],
@@ -54,9 +64,9 @@ export function MessagesScreen() {
     queryFn: () => fetchConversationInbox(user!.id),
   });
 
-  const conversations = inboxQuery.data?.conversations ?? [];
-  const partnerIds = conversations.map((c) => c.matchId).sort();
-  const matchIds = conversations.map((c) => c.id).sort();
+  const conversations = inboxQuery.data?.conversations ?? noConversations;
+  const partnerIds = useMemo(() => conversations.map((c) => c.matchId).sort(), [conversations]);
+  const matchIds = useMemo(() => conversations.map((c) => c.id).sort(), [conversations]);
 
   const partnersQuery = useQuery({
     queryKey: ["inbox-partners", user?.id, partnerIds],
@@ -86,21 +96,22 @@ export function MessagesScreen() {
     if (matchIds.length) void unlockedVideosQuery.refetch();
   };
 
-  const partnersById = new Map<string, ConversationPartner>(
-    (partnersQuery.data ?? []).map((p) => [p.id, p]),
+  const partnersById = useMemo(
+    () => new Map<string, ConversationPartner>((partnersQuery.data ?? []).map((p) => [p.id, p])),
+    [partnersQuery.data],
   );
 
-  const ordered: InboxConversation[] = [
-    ...conversations.filter((c) => c.hasVoiceDraft),
-    ...conversations.filter((c) => !c.hasVoiceDraft && c.questionStage === "your_turn"),
-    ...conversations.filter((c) => !c.hasVoiceDraft && c.questionStage !== "your_turn"),
-  ];
+  const visibleConversations = useMemo(() => {
+    const available = conversations.filter((c) => partnersById.has(c.matchId));
+    return [
+      ...available.filter((c) => c.hasVoiceDraft),
+      ...available.filter((c) => !c.hasVoiceDraft && c.questionStage === "your_turn"),
+      ...available.filter((c) => !c.hasVoiceDraft && c.questionStage !== "your_turn"),
+    ];
+  }, [conversations, partnersById]);
 
   const loading = inboxQuery.isLoading || (partnerIds.length > 0 && partnersQuery.isLoading);
   const failed = inboxQuery.isError || partnersQuery.isError;
-  const visibleConversations = ordered.filter((conversation) =>
-    partnersById.has(conversation.matchId),
-  );
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
@@ -164,7 +175,7 @@ export function MessagesScreen() {
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator size="large" color={palette.accent} />
         </View>
-      ) : failed && visibleConversations.length === 0 ? null : ordered.length === 0 ? (
+      ) : failed && visibleConversations.length === 0 ? null : visibleConversations.length === 0 ? (
         <View
           style={{
             flex: 1,
@@ -195,6 +206,8 @@ export function MessagesScreen() {
           onScroll={onDockScroll}
           scrollEventThrottle={16}
           data={visibleConversations}
+          viewabilityConfig={avatarViewability}
+          onViewableItemsChanged={onViewableItemsChanged}
           keyExtractor={(item) => item.id}
           refreshControl={
             <RefreshControl
@@ -204,7 +217,7 @@ export function MessagesScreen() {
             />
           }
           contentContainerStyle={{ padding: 14, paddingBottom: 120 + insets.bottom }}
-          renderItem={({ item }) => {
+          renderItem={({ item, target }) => {
             const partner = partnersById.get(item.matchId);
             if (!partner) return null;
             const last = item.preview;
@@ -239,7 +252,11 @@ export function MessagesScreen() {
                 }}
               >
                 <VideoAvatar
-                  videoUrl={unlockedVideosQuery.data?.[partner.id]}
+                  videoUrl={
+                    isFocused && target === "Cell" && visibleIds.has(item.id)
+                      ? unlockedVideosQuery.data?.[partner.id]
+                      : undefined
+                  }
                   name={partner.name}
                   seed={partner.id}
                   unread={Boolean(item.unread)}
