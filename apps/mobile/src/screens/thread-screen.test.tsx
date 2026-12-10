@@ -33,6 +33,10 @@ const mocks = vi.hoisted(() => ({
   setConversationChoice: vi.fn(),
   fetchSharedProfileVideos: vi.fn(),
   readConversationStatus: vi.fn(),
+  readSharedQuestion: vi.fn(),
+  partnerActivity: null as "typing" | "recording" | null,
+  scrollToEnd: vi.fn(),
+  scrollToOffset: vi.fn(),
   messagesEnabled: vi.fn(),
   loadOlder: vi.fn(),
   olderCursor: null as { id: string; createdAt: string } | null,
@@ -46,6 +50,9 @@ vi.mock("@shopify/flash-list", () => ({
       ListHeaderComponent,
       ListEmptyComponent,
       ListFooterComponent,
+      inverted,
+      onEndReached,
+      onScrollBeginDrag,
       onStartReached,
       renderItem,
     }: {
@@ -53,13 +60,25 @@ vi.mock("@shopify/flash-list", () => ({
       ListHeaderComponent?: React.ReactNode;
       ListEmptyComponent?: React.ReactNode;
       ListFooterComponent?: React.ReactNode;
+      inverted?: boolean;
+      onEndReached?: () => void;
+      onScrollBeginDrag?: () => void;
       onStartReached?: () => void;
       renderItem: (info: { item: unknown; target: string }) => React.ReactNode;
     },
-    _ref,
+    ref,
   ) {
+    React.useImperativeHandle(ref, () => ({
+      scrollToEnd: mocks.scrollToEnd,
+      scrollToOffset: mocks.scrollToOffset,
+    }));
     return (
-      <div data-testid="flash-list" onScroll={onStartReached}>
+      <div
+        data-testid="flash-list"
+        data-inverted={Boolean(inverted)}
+        onPointerDown={onScrollBeginDrag}
+        onScroll={inverted ? onEndReached : onStartReached}
+      >
         {ListHeaderComponent}
         {data.length === 0
           ? ListEmptyComponent
@@ -346,7 +365,7 @@ vi.mock("@/lib/conversations", () => ({
 }));
 vi.mock("@/lib/haptics", () => ({ useHaptic: () => vi.fn() }));
 vi.mock("@/lib/shared-question", () => ({
-  readSharedQuestion: () => Promise.resolve({ ...mocks.question }),
+  readSharedQuestion: () => mocks.readSharedQuestion(),
 }));
 vi.mock("@/lib/storage", () => ({
   deleteLocalVoiceDraft: vi.fn(),
@@ -407,7 +426,7 @@ vi.mock("@/lib/thread-messages", () => ({
       refresh: vi.fn(),
     };
   },
-  useThreadPresence: () => ({ partnerActivity: null, broadcastActivity: vi.fn() }),
+  useThreadPresence: () => ({ partnerActivity: mocks.partnerActivity, broadcastActivity: vi.fn() }),
 }));
 vi.mock("@/lib/uuid", () => ({ createUuid: () => mocks.createUuid() }));
 vi.mock("@/typography", () => ({
@@ -434,6 +453,7 @@ describe("ThreadScreen", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.messages = [];
+    mocks.partnerActivity = null;
     mocks.olderCursor = null;
     mocks.olderFailed = false;
     mocks.voiceDraft = null;
@@ -451,6 +471,7 @@ describe("ThreadScreen", () => {
       partner_voice_path: null,
     };
     mocks.fetchSharedProfileVideos.mockResolvedValue(mocks.videos);
+    mocks.readSharedQuestion.mockImplementation(async () => ({ ...mocks.question }));
     mocks.createUuid.mockReset();
     mocks.createUuid.mockReturnValue("uuid-1");
     mocks.saveChatMessage.mockImplementation(async (_match, _sender, _text, _gif, id) => ({
@@ -486,6 +507,9 @@ describe("ThreadScreen", () => {
     const view = renderThread();
     const list = await screen.findByTestId("flash-list");
     fireEvent.scroll(list);
+    expect(mocks.loadOlder).not.toHaveBeenCalled();
+    fireEvent.pointerDown(list);
+    fireEvent.scroll(list);
     expect(mocks.loadOlder).toHaveBeenCalledTimes(1);
 
     mocks.olderFailed = true;
@@ -500,15 +524,55 @@ describe("ThreadScreen", () => {
     expect(mocks.loadOlder).toHaveBeenCalledTimes(2);
   });
 
-  it("waits until approaching the top to mount inline video players in an existing chat", async () => {
+  it("keeps the chat height stable while scrolling past the inline video control", async () => {
     mocks.status = { ...mocks.status, is_unlocked: true };
     mocks.messages = [{ id: "incoming-1", from: "them", text: "Staršia správa", ts: 1 }];
     renderThread();
 
     await screen.findByText("Zobraziť videá");
     expect(screen.queryByTestId("story-moments")).toBeNull();
-    fireEvent.scroll(screen.getByTestId("flash-list"));
+    const list = screen.getByTestId("flash-list");
+    fireEvent.pointerDown(list);
+    fireEvent.scroll(list);
+    expect(screen.queryByTestId("story-moments")).toBeNull();
+    fireEvent.click(screen.getByText("Zobraziť videá"));
     expect(screen.getByTestId("story-moments").textContent).toBe("Jana:1");
+  });
+
+  it("waits for the initial question before laying out history with the newest message first", async () => {
+    mocks.messages = [
+      { id: "older", from: "them", text: "Staršia správa", ts: 1 },
+      { id: "newer", from: "them", text: "Novšia správa", ts: 2 },
+    ];
+    let resolveQuestion!: (question: typeof mocks.question) => void;
+    mocks.readSharedQuestion.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveQuestion = resolve; }),
+    );
+    const { client } = renderThread();
+    await waitFor(() => {
+      expect(client.getQueryState(["thread-status", "match-1", "user-1"])?.status).toBe("success");
+    });
+    expect(screen.queryByTestId("flash-list")).toBeNull();
+
+    await act(async () => resolveQuestion({ ...mocks.question, partner_voice_path: "user-2/match-1_b" }));
+    const list = await screen.findByTestId("flash-list");
+    expect(list.getAttribute("data-inverted")).toBe("true");
+    expect(list.textContent!.indexOf("Novšia správa")).toBeLessThan(
+      list.textContent!.indexOf("Staršia správa"),
+    );
+  });
+
+  it("does not scroll the chat when the partner starts typing", async () => {
+    mocks.messages = [{ id: "incoming-1", from: "them", text: "Ahoj", ts: 1 }];
+    const { client, rerender } = renderThread();
+    await screen.findByTestId("flash-list");
+
+    mocks.partnerActivity = "typing";
+    rerender(<QueryClientProvider client={client}><ThreadScreen /></QueryClientProvider>);
+    await screen.findByText("Píše…");
+    await act(async () => new Promise(requestAnimationFrame));
+    expect(mocks.scrollToEnd).not.toHaveBeenCalled();
+    expect(mocks.scrollToOffset).not.toHaveBeenCalled();
   });
 
   it("immediately shows the partner answer and video consent inline in the conversation", async () => {
@@ -539,6 +603,7 @@ describe("ThreadScreen", () => {
     mocks.status = { status: "active", is_unlocked: true, consent_pending: false };
     await client.invalidateQueries({ queryKey: ["thread-status", "match-1", "user-1"] });
 
+    fireEvent.click(await screen.findByText("Zobraziť videá"));
     await waitFor(() => {
       expect(screen.getByTestId("story-moments").textContent).toBe("Jana:1");
       expect(screen.getByTestId("video-avatar").textContent).toBe(

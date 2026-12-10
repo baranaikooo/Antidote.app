@@ -17,6 +17,7 @@ import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, 
 import {
   ActivityIndicator,
   AppState,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -26,6 +27,7 @@ import {
 import {
   KeyboardAvoidingView,
   KeyboardChatScrollView,
+  KeyboardController,
   KeyboardGestureArea,
   KeyboardStickyView,
   type KeyboardChatScrollViewRef,
@@ -96,7 +98,7 @@ import { useAppTheme } from "@/lib/theme-context";
 import { mergeThreadMessages, useThreadMessages, useThreadPresence } from "@/lib/thread-messages";
 import { createUuid } from "@/lib/uuid";
 
-const visibleContent = { startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.1 };
+const visibleContent = { autoscrollToTopThreshold: 20 };
 type OptionPanel = "menu" | "confirm" | "report";
 
 const chatEaseOut = Easing.bezier(0.22, 1, 0.36, 1);
@@ -546,6 +548,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const queryClient = useQueryClient();
 
   const listRef = useRef<FlashListRef<ChatMessage>>(null);
+  const historyDragStarted = useRef(false);
   const composerRef = useRef<ThreadComposerHandle>(null);
   const sendLock = useRef(false);
   const sendingTextIds = useRef(new Set<string>());
@@ -556,7 +559,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   );
   const voiceId = useRef<string | null>(savedMsgDraft?.id ?? null);
   const [sentMessages, setSentMessages] = useState<ChatMessage[]>([]);
-  const [threadStartReached, setThreadStartReached] = useState(false);
+  const [showInlineVideos, setShowInlineVideos] = useState(false);
   const [atLatest, setAtLatest] = useState(true);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [reply, setReply] = useState<ThreadReply | null>(null);
@@ -579,13 +582,18 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [feedbackFailed, setFeedbackFailed] = useState(false);
   const feedbackKey = "reson:pilot-feedback-skipped:" + userId + ":" + matchId;
   const [feedbackSkipped, setFeedbackSkipped] = useState(() => Boolean(kv.get(feedbackKey)));
-  const composerHeightSV = useSharedValue(64 + Math.max(10, insets.bottom));
-  const [composerHeight, setComposerHeight] = useState(64 + Math.max(10, insets.bottom));
+  const initialComposerHeight = 64 + Math.max(10, insets.bottom);
+  const composerHeightSV = useSharedValue(initialComposerHeight);
+  const [composerHeight, setComposerHeight] = useState(initialComposerHeight);
+  const measuredComposerHeight = useRef(initialComposerHeight);
   const ChatScrollComponent = useMemo(() => {
+    const contentOffset = Platform.OS === "ios" ? { x: 0, y: -initialComposerHeight } : undefined;
     const Component = React.forwardRef<KeyboardChatScrollViewRef, ScrollViewProps>((props, ref) => (
       <KeyboardChatScrollView
         {...props}
         ref={ref}
+        inverted
+        contentOffset={contentOffset}
         keyboardLiftBehavior="whenAtEnd"
         offset={insets.bottom}
         extraContentPadding={composerHeightSV}
@@ -594,11 +602,13 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     ));
     Component.displayName = "ThreadChatScrollView";
     return Component;
-  }, [composerHeightSV, insets.bottom]);
+  }, [composerHeightSV, initialComposerHeight, insets.bottom]);
   const handleComposerHeight = useCallback(
     (height: number) => {
+      if (Math.abs(measuredComposerHeight.current - height) <= 1) return;
+      measuredComposerHeight.current = height;
       composerHeightSV.set(height);
-      setComposerHeight((prev) => (Math.abs(prev - height) > 1 ? height : prev));
+      setComposerHeight(height);
     },
     [composerHeightSV],
   );
@@ -647,9 +657,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   );
   const { partnerActivity, broadcastActivity } = useThreadPresence(matchId, userId, Boolean(active));
   const messages = useMemo(
-    () => mergeThreadMessages(sentMessages, history.messages),
+    () => (sentMessages.length ? mergeThreadMessages(sentMessages, history.messages) : history.messages),
     [sentMessages, history.messages],
   );
+  // The list opens at its native start. Older pages extend the opposite end.
+  const messagesNewestFirst = useMemo(() => [...messages].reverse(), [messages]);
   useEffect(() => {
     if (!savedMsgDraft || !history.messages.some((message) => message.id === savedMsgDraft.id))
       return;
@@ -727,8 +739,13 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   }, [active, atLatest, isFocused, latestIncomingId, matchId, optionPanel, queryClient, userId]);
 
   const jumpToLatest = useCallback(() => {
-    void listRef.current?.scrollToEnd({ animated: true });
-  }, []);
+    const offset =
+      Platform.OS === "ios"
+        ? -(measuredComposerHeight.current +
+          Math.max(0, KeyboardController.state().height - insets.bottom))
+        : 0;
+    listRef.current?.scrollToOffset({ offset, animated: true });
+  }, [insets.bottom]);
 
   const deliverTextOrGif = useCallback(
     async (attempt: SendAttempt) => {
@@ -820,6 +837,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       });
       if (picked.canceled || !picked.assets[0]?.uri) return;
       setSending(true);
+      if (!atLatest) jumpToLatest();
       const id = createUuid();
       const { row, signedUrl } = await sendChatImageFile(
         matchId,
@@ -842,7 +860,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           },
         ]),
       );
-      if (!atLatest) requestAnimationFrame(jumpToLatest);
       setReply((current) => (current === reply ? null : current));
       refreshHistory();
       void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
@@ -877,6 +894,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       sendLock.current = true;
       setSending(true);
       setVoiceFailed(false);
+      if (!atLatest) jumpToLatest();
       const id = (voiceId.current ??= createUuid());
       try {
         await uploadVoiceMessageFile(
@@ -894,7 +912,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         } catch {
           // The server already saved the draft under its original ID.
         }
-        jumpToLatest();
         refreshHistory();
         void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
         haptic("success");
@@ -906,7 +923,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         setSending(false);
       }
     },
-    [broadcastActivity, chatUnlocked, haptic, jumpToLatest, matchId, queryClient, refreshHistory, savedMsgDraft, userId],
+    [atLatest, broadcastActivity, chatUnlocked, haptic, jumpToLatest, matchId, queryClient, refreshHistory, savedMsgDraft, userId],
   );
 
   const backToInbox = () => {
@@ -932,7 +949,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         haptic("success");
         if (next.is_unlocked && !status?.is_unlocked) {
           void queryClient.invalidateQueries({ queryKey: ["inbox-unlocked-videos", userId] });
-          requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }));
         }
       }
     } catch {
@@ -963,11 +979,14 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     (active && ((history.failed && messages.length === 0) || (!chatUnlocked && questionQuery.isError)));
   const loading =
     statusQuery.isLoading ||
-    (active && !messages.length && (questionQuery.isLoading || history.loading));
-  const showInlineVideos = threadStartReached || messages.length === 0;
+    (active && (questionQuery.isLoading || history.loading));
+  const handleScrollBeginDrag = () => {
+    historyDragStarted.current = true;
+  };
   const handleThreadStart = () => {
-    if (status?.is_unlocked) setThreadStartReached(true);
-    if (history.olderCursor && !history.olderFailed) void history.loadOlder();
+    if (historyDragStarted.current && history.olderCursor && !history.olderFailed) {
+      void history.loadOlder();
+    }
   };
   const sharedQuestion = question && (
     <ThreadSharedQuestion
@@ -1009,12 +1028,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     setReply({ text: snippet, messageId: message.id });
     setActionState(null);
   }, []);
-  const hasPartnerActivity = Boolean(partnerActivity);
-  useLayoutEffect(() => {
-    if (!hasPartnerActivity || !atLatest) return;
-    const frame = requestAnimationFrame(jumpToLatest);
-    return () => cancelAnimationFrame(frame);
-  }, [atLatest, hasPartnerActivity, jumpToLatest]);
   const handleClearReply = useCallback(() => {
     setReply(null);
   }, []);
@@ -1225,22 +1238,19 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             <FlashList
               ref={listRef}
               renderScrollComponent={ChatScrollComponent}
-              data={messages}
+              inverted
+              data={messagesNewestFirst}
               extraData={isFocused ? playingId : null}
               keyExtractor={(m) => m.id}
               getItemType={(item) => item.media?.kind ?? "text"}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="interactive"
               maintainVisibleContentPosition={visibleContent}
-              onStartReachedThreshold={0.35}
-              onStartReached={
-                (status.is_unlocked && !showInlineVideos) ||
-                (history.olderCursor && !history.olderFailed)
-                  ? handleThreadStart
-                  : undefined
-              }
+              onScrollBeginDrag={handleScrollBeginDrag}
+              onEndReachedThreshold={0.35}
+              onEndReached={history.olderCursor && !history.olderFailed ? handleThreadStart : undefined}
               contentContainerStyle={{ padding: 14 }}
-            ListHeaderComponent={
+            ListFooterComponent={
               (question && !question.skipped) || status.is_unlocked || history.olderCursor ? (
                 <View style={{ gap: 12, marginBottom: messages.length > 0 ? 12 : 4 }}>
                   {question && !question.skipped ? sharedQuestion : null}
@@ -1287,7 +1297,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                         ) : (
                           <ThreadAction
                             label="Zobraziť videá"
-                            onPress={() => setThreadStartReached(true)}
+                            onPress={() => setShowInlineVideos(true)}
                           />
                         )
                       ) : (
@@ -1348,7 +1358,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                 </View>
               ) : null
             }
-            ListFooterComponent={
+            ListHeaderComponent={
               partnerActivity ||
               !status.is_unlocked ||
               (pilotFeedbackQuery.data === false && !feedbackSkipped) ? (
