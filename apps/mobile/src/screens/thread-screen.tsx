@@ -1,4 +1,4 @@
-import { FlashList, type FlashListRef } from "@shopify/flash-list";
+import { FlashList, type FlashListRef, type ListRenderItem } from "@shopify/flash-list";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react-native";
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -206,6 +206,8 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
   target,
   isAudioActive,
   shouldAnimateEntry,
+  failedAttempt,
+  onRetry,
   onAnimatedEntry,
   onLongPress,
   onPreviewImage,
@@ -216,6 +218,8 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
   target: string;
   isAudioActive: boolean;
   shouldAnimateEntry: boolean;
+  failedAttempt?: SendAttempt;
+  onRetry: (attempt: SendAttempt) => void;
   onAnimatedEntry: (id: string) => void;
   onLongPress: (message: ChatMessage, rect: MessageAnchorRect | null) => void;
   onPreviewImage: (url: string) => void;
@@ -233,16 +237,19 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
     !item.replyContext;
   const accentBubble = mine && !audio && !visualOnly;
 
-  const entryProgress = useSharedValue(shouldAnimateEntry && !reduceMotion ? 0 : 1);
+  const entryProgress = useSharedValue(1);
   const pressScale = useSharedValue(1);
+  const renderedId = useRef<string | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (target !== "Cell" || renderedId.current === item.id) return;
+    renderedId.current = item.id;
+    entryProgress.set(1);
+    pressScale.set(1);
     if (!shouldAnimateEntry) return;
     onAnimatedEntry(item.id);
-    if (reduceMotion) {
-      entryProgress.set(1);
-      return;
-    }
+    if (reduceMotion) return;
+    entryProgress.set(0);
     entryProgress.set(
       withSpring(1, {
         damping: 24,
@@ -251,7 +258,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
         reduceMotion: ReduceMotion.System,
       }),
     );
-  }, [entryProgress, item.id, onAnimatedEntry, reduceMotion, shouldAnimateEntry]);
+  }, [entryProgress, item.id, onAnimatedEntry, pressScale, reduceMotion, shouldAnimateEntry, target]);
 
   const rowAnimatedStyle = useAnimatedStyle(() => {
     const p = entryProgress.get();
@@ -306,7 +313,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
               );
             }
           }}
-          onLongPress={triggerLongPress}
+          onLongPress={failedAttempt ? undefined : triggerLongPress}
           delayLongPress={240}
           style={{
             width: audio ? "100%" : undefined,
@@ -400,6 +407,19 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
         ) : null}
       </Pressable>
       </View>
+      {failedAttempt && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Správu sa nepodarilo odoslať. Odoslať znova"
+          hitSlop={8}
+          onPress={() => onRetry(failedAttempt)}
+          style={{ alignSelf: "flex-end", paddingVertical: 6 }}
+        >
+          <Text style={{ color: palette.destructive, fontSize: 12, fontWeight: "600" }}>
+            Neodoslané · Skúsiť znova
+          </Text>
+        </Pressable>
+      )}
       {!!item.reactions?.length && (
         <Animated.View
           layout={reactionLayout}
@@ -528,6 +548,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const composerRef = useRef<ThreadComposerHandle>(null);
   const pendingReplyFocus = useRef(false);
   const sendLock = useRef(false);
+  const sendingTextIds = useRef(new Set<string>());
   const choiceLock = useRef(false);
   const lastReadId = useRef<string | null>(null);
   const [savedMsgDraft, setSavedMsgDraft] = useState(() =>
@@ -549,7 +570,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const animatedIdsRef = useRef(new Set<string>());
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [failedSend, setFailedSend] = useState<SendAttempt | null>(null);
+  const [failedSends, setFailedSends] = useState<Record<string, SendAttempt | undefined>>({});
   const [voiceFailed, setVoiceFailed] = useState(false);
   const [optionPanel, setOptionPanel] = useState<OptionPanel | null>(null);
   const [choicePending, setChoicePending] = useState(false);
@@ -619,6 +640,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     },
   });
   const history = useThreadMessages(matchId, userId, active);
+  const { refresh: refreshHistory } = history;
+  const confirmedIds = useMemo(
+    () => new Set(history.messages.map((message) => message.id)),
+    [history.messages],
+  );
   const { partnerActivity, broadcastActivity } = useThreadPresence(matchId, userId, Boolean(active));
   const messages = useMemo(
     () => mergeThreadMessages(sentMessages, history.messages),
@@ -701,40 +727,19 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   }, [active, atLatest, isFocused, latestIncomingId, matchId, optionPanel, queryClient, userId]);
 
   const jumpToLatest = useCallback(() => {
-    listRef.current?.scrollToEnd({ animated: true });
-    setAtLatest(true);
+    void listRef.current?.scrollToEnd({ animated: true });
   }, []);
 
-  const sendTextOrGif = useCallback(
-    async (rawText: string, gif?: ChatGif, retry?: SendAttempt) => {
-      if (!chatUnlocked) return;
-      const text = gif ? "" : rawText.trim();
-      const context = gif ? undefined : (replyTo ?? undefined);
-      const replyId = gif ? undefined : (replyToMessageId ?? undefined);
-      if (!text && !gif && !retry) return;
-      const attempt = retry ?? { id: createUuid(), text, gif, reply: context, replyId };
-      const optimistic: ChatMessage = {
-        id: attempt.id,
-        from: "me",
-        text: attempt.text,
-        replyContext: attempt.reply,
-        replyToMessageId: attempt.replyId,
-        ts: Date.now(),
-        media: attempt.gif
-          ? { kind: "gif", url: attempt.gif.url, label: attempt.gif.label }
-          : undefined,
-      };
-      setFailedSend(null);
-      setPhotoError(null);
-      if (!attempt.gif) {
-        setReplyTo(null);
-        setReplyToMessageId(null);
-      }
-      setSentMessages((previous) => mergeThreadMessages(previous, [optimistic]));
-      broadcastActivity(null);
-      haptic("tap");
-      requestAnimationFrame(() => jumpToLatest());
-
+  const deliverTextOrGif = useCallback(
+    async (attempt: SendAttempt) => {
+      if (!chatUnlocked || sendingTextIds.current.has(attempt.id)) return;
+      sendingTextIds.current.add(attempt.id);
+      setFailedSends((previous) => {
+        if (!previous[attempt.id]) return previous;
+        const next = { ...previous };
+        delete next[attempt.id];
+        return next;
+      });
       try {
         const row = await saveChatMessage(
           matchId,
@@ -746,46 +751,70 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           attempt.replyId,
         );
         setSentMessages((previous) =>
-          mergeThreadMessages(previous, [
-            {
-              ...optimistic,
-              id: row.id,
-              replyContext: row.reply_context ?? undefined,
-              replyToMessageId: row.reply_to_message_id ?? undefined,
-              ts: Date.parse(row.created_at),
-              createdAt: row.created_at,
-            },
-          ]),
+          previous.map((message) =>
+            message.id === row.id
+              ? {
+                  ...message,
+                  replyContext: row.reply_context ?? undefined,
+                  replyToMessageId: row.reply_to_message_id ?? undefined,
+                  ts: Date.parse(row.created_at),
+                  createdAt: row.created_at,
+                }
+              : message,
+          ),
         );
-        history.refresh();
+        refreshHistory();
         void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
       } catch {
-        setSentMessages((previous) => previous.filter((m) => m.id !== attempt.id));
-        setFailedSend(attempt);
-        if (!attempt.gif) {
-          setReplyTo(attempt.reply ?? null);
-          setReplyToMessageId(attempt.replyId ?? null);
-          composerRef.current?.setDraftText(attempt.text);
-        }
+        setFailedSends((previous) => ({ ...previous, [attempt.id]: attempt }));
+        refreshHistory();
         haptic("warning");
+      } finally {
+        sendingTextIds.current.delete(attempt.id);
       }
     },
-    [
-      broadcastActivity,
-      chatUnlocked,
-      haptic,
-      history,
-      jumpToLatest,
-      matchId,
-      queryClient,
-      replyTo,
-      replyToMessageId,
-      userId,
-    ],
+    [chatUnlocked, haptic, matchId, queryClient, refreshHistory, userId],
+  );
+
+  const sendTextOrGif = useCallback(
+    (rawText: string, gif?: ChatGif) => {
+      const text = gif ? "" : rawText.trim();
+      if (!chatUnlocked || (!text && !gif)) return;
+      const attempt: SendAttempt = {
+        id: createUuid(),
+        text,
+        gif,
+        reply: gif ? undefined : (replyTo ?? undefined),
+        replyId: gif ? undefined : (replyToMessageId ?? undefined),
+      };
+      setPhotoError(null);
+      if (!gif) {
+        setReplyTo(null);
+        setReplyToMessageId(null);
+      }
+      setSentMessages((previous) => [
+        ...previous,
+        {
+          id: attempt.id,
+          from: "me",
+          text,
+          replyContext: attempt.reply,
+          replyToMessageId: attempt.replyId,
+          ts: Date.now(),
+          media: gif ? { kind: "gif", url: gif.url, label: gif.label } : undefined,
+        },
+      ]);
+      broadcastActivity(null);
+      haptic("tap");
+      if (!atLatest) requestAnimationFrame(jumpToLatest);
+      void deliverTextOrGif(attempt);
+    },
+    [atLatest, broadcastActivity, chatUnlocked, deliverTextOrGif, haptic, jumpToLatest, replyTo, replyToMessageId],
   );
 
   const sendPhoto = useCallback(async () => {
     if (!chatUnlocked || sendLock.current) return;
+    sendLock.current = true;
     setPhotoError(null);
     try {
       const picked = await ImagePicker.launchImageLibraryAsync({
@@ -793,7 +822,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         quality: 0.85,
       });
       if (picked.canceled || !picked.assets[0]?.uri) return;
-      sendLock.current = true;
       setSending(true);
       const id = createUuid();
       const { row, signedUrl } = await sendChatImageFile(
@@ -803,7 +831,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         id,
         replyToMessageId ?? undefined,
       );
-      jumpToLatest();
       setSentMessages((previous) =>
         mergeThreadMessages(previous, [
           {
@@ -818,9 +845,10 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           },
         ]),
       );
+      if (!atLatest) requestAnimationFrame(jumpToLatest);
       setReplyTo(null);
       setReplyToMessageId(null);
-      history.refresh();
+      refreshHistory();
       void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
       haptic("success");
     } catch (err) {
@@ -830,7 +858,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       sendLock.current = false;
       setSending(false);
     }
-  }, [chatUnlocked, haptic, history, jumpToLatest, matchId, queryClient, replyToMessageId, userId]);
+  }, [atLatest, chatUnlocked, haptic, jumpToLatest, matchId, queryClient, refreshHistory, replyToMessageId, userId]);
 
   const toggleReaction = useCallback(
     async (message: ChatMessage, emoji: string) => {
@@ -839,12 +867,12 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       try {
         await toggleMessageReaction(message.id, userId, emoji, mine);
         haptic("tap");
-        history.refresh();
+        refreshHistory();
       } catch {
         haptic("error");
       }
     },
-    [haptic, history, userId],
+    [haptic, refreshHistory, userId],
   );
 
   const sendVoice = useCallback(
@@ -871,7 +899,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           // The server already saved the draft under its original ID.
         }
         jumpToLatest();
-        history.refresh();
+        refreshHistory();
         void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
         haptic("success");
       } catch {
@@ -882,7 +910,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         setSending(false);
       }
     },
-    [broadcastActivity, chatUnlocked, haptic, history, jumpToLatest, matchId, queryClient, savedMsgDraft, userId],
+    [broadcastActivity, chatUnlocked, haptic, jumpToLatest, matchId, queryClient, refreshHistory, savedMsgDraft, userId],
   );
 
   const backToInbox = () => {
@@ -952,7 +980,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       onReply={(answer) => {
         setReplyTo(answer);
         setReplyToMessageId(null);
-        setFailedSend(null);
         composerRef.current?.focusInput();
       }}
     />
@@ -984,7 +1011,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           : "GIF");
     setReplyTo(snippet);
     setReplyToMessageId(message.id);
-    setFailedSend(null);
     pendingReplyFocus.current = true;
     setActionState(null);
   }, []);
@@ -996,15 +1022,15 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     const frame = requestAnimationFrame(() => composerRef.current?.focusInput());
     return () => cancelAnimationFrame(frame);
   }, [actionState, isFocused]);
-  useEffect(() => {
-    if (!partnerActivity || !atLatest) return;
-    const frame = requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+  const hasPartnerActivity = Boolean(partnerActivity);
+  useLayoutEffect(() => {
+    if (!hasPartnerActivity || !atLatest) return;
+    const frame = requestAnimationFrame(jumpToLatest);
     return () => cancelAnimationFrame(frame);
-  }, [atLatest, partnerActivity]);
+  }, [atLatest, hasPartnerActivity, jumpToLatest]);
   const handleClearReply = useCallback(() => {
     setReplyTo(null);
     setReplyToMessageId(null);
-    setFailedSend(null);
   }, []);
   const handleDraftChange = useCallback(
     (draft: ReturnType<typeof readLocalVoiceDraft>, id: string | null) => {
@@ -1030,6 +1056,24 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const handleMessageFromProfile = useCallback(() => {
     setTimeout(() => composerRef.current?.focusInput(), 80);
   }, []);
+  const renderMessage = useCallback<ListRenderItem<ChatMessage>>(
+    ({ item, target }) => (
+      <ThreadMessageRow
+        item={item}
+        target={target}
+        isAudioActive={isFocused && playingId === item.id}
+        shouldAnimateEntry={item.ts >= mountTimeRef.current && !animatedIdsRef.current.has(item.id)}
+        failedAttempt={confirmedIds.has(item.id) ? undefined : failedSends[item.id]}
+        onRetry={deliverTextOrGif}
+        onAnimatedEntry={handleAnimatedEntry}
+        onLongPress={handleLongPressMessage}
+        onPreviewImage={setPreviewImageUrl}
+        onPlayVoice={setPlayingId}
+        onToggleReaction={handleToggleReaction}
+      />
+    ),
+    [confirmedIds, deliverTextOrGif, failedSends, handleAnimatedEntry, handleLongPressMessage, handleToggleReaction, isFocused, playingId],
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
@@ -1296,7 +1340,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                         if (sendLock.current) return;
                         setReplyTo(reflection);
                         setReplyToMessageId(null);
-                        setFailedSend(null);
                         composerRef.current?.focusInput();
                       }}
                     />
@@ -1393,21 +1436,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                 </View>
               ) : null
             }
-              renderItem={({ item, target }) => (
-                <ThreadMessageRow
-                  item={item}
-                  target={target}
-                  isAudioActive={isFocused && playingId === item.id}
-                  shouldAnimateEntry={
-                    item.ts >= mountTimeRef.current && !animatedIdsRef.current.has(item.id)
-                  }
-                  onAnimatedEntry={handleAnimatedEntry}
-                  onLongPress={handleLongPressMessage}
-                  onPreviewImage={setPreviewImageUrl}
-                  onPlayVoice={setPlayingId}
-                  onToggleReaction={handleToggleReaction}
-                />
-              )}
+              renderItem={renderMessage}
             />
           </KeyboardGestureArea>
 
@@ -1436,13 +1465,12 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               replyTo={replyTo}
               replyToMessageId={replyToMessageId}
               sending={sending}
-              failedSend={failedSend}
               photoError={photoError}
               voiceFailed={voiceFailed}
               savedMsgDraft={savedMsgDraft}
               initialShowVoiceRecorder={Boolean(voiceId.current)}
               onClearReply={handleClearReply}
-              onSendTextOrGif={(text, gif, retry) => void sendTextOrGif(text, gif, retry)}
+              onSendTextOrGif={sendTextOrGif}
               onSendPhoto={sendPhoto}
               onSendVoice={sendVoice}
               onDraftChange={handleDraftChange}

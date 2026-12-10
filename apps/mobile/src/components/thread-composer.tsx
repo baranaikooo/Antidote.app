@@ -30,7 +30,6 @@ import {
   type ChatGif,
 } from "@antidote/shared";
 import { MotionPressable } from "@/components/motion-pressable";
-import { ThreadAction } from "@/components/thread-shared-question";
 import { VoiceRecorderBox } from "@/components/voice-recorder-box";
 import { useHaptic } from "@/lib/haptics";
 import { deleteLocalVoiceDraft, saveLocalVoiceDraft, type LocalVoiceDraft } from "@/lib/storage";
@@ -41,7 +40,6 @@ import { createUuid } from "@/lib/uuid";
 
 export type ThreadComposerHandle = {
   focusInput: () => void;
-  setDraftText: (text: string) => void;
 };
 
 export type SendAttempt = {
@@ -107,7 +105,6 @@ export const ThreadComposer = memo(function ThreadComposer({
   replyTo,
   replyToMessageId,
   sending,
-  failedSend,
   photoError,
   voiceFailed,
   savedMsgDraft,
@@ -128,13 +125,12 @@ export const ThreadComposer = memo(function ThreadComposer({
   replyTo: string | null;
   replyToMessageId: string | null;
   sending: boolean;
-  failedSend: SendAttempt | null;
   photoError: string | null;
   voiceFailed: boolean;
   savedMsgDraft: LocalVoiceDraft | null;
   initialShowVoiceRecorder: boolean;
   onClearReply: () => void;
-  onSendTextOrGif: (text: string, gif?: ChatGif, retry?: SendAttempt) => void;
+  onSendTextOrGif: (text: string, gif?: ChatGif) => void;
   onSendPhoto: () => Promise<void>;
   onSendVoice: (uri: string, duration: number) => Promise<void>;
   onDraftChange: (draft: LocalVoiceDraft | null, id: string | null) => void;
@@ -176,13 +172,7 @@ export const ThreadComposer = memo(function ThreadComposer({
         field.focus();
       };
 
-      return {
-        focusInput,
-        setDraftText: (text: string) => {
-          setInput(text);
-          focusInput();
-        },
-      };
+      return { focusInput };
     },
     [],
   );
@@ -281,18 +271,6 @@ export const ThreadComposer = memo(function ThreadComposer({
             <X size={14} color={palette.mutedForeground} />
           </MotionPressable>
         </Animated.View>
-      )}
-      {failedSend && (
-        <View style={{ gap: 6 }}>
-          <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-            Správu sa nepodarilo odoslať. Skús to znova.
-          </Text>
-          <ThreadAction
-            label="Skúsiť znova"
-            disabled={sending}
-            onPress={() => onSendTextOrGif(failedSend.text, failedSend.gif, failedSend)}
-          />
-        </View>
       )}
       {photoError && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 12 }}>
