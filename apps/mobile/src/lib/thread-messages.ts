@@ -20,6 +20,7 @@ export function mergeThreadMessages(previous: ChatMessage[], incoming: ChatMessa
 
 export function useThreadMessages(matchId: string, userId: string, enabled: boolean) {
   const queryClient = useQueryClient();
+  const scheduleRefresh = useRef<(() => void) | null>(null);
   const historyLock = useRef(false);
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [historyCursor, setHistoryCursor] = useState<ChatMessageCursor | null>();
@@ -64,15 +65,35 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
   );
 
   const refresh = useCallback(() => {
-    const key = ["thread-messages", matchId, userId] as const;
-    // Cancel the initial fetch too, since its snapshot may predate the realtime event.
-    void queryClient.cancelQueries({ queryKey: key }).then(() => {
-      void queryClient.invalidateQueries({ queryKey: key });
-    });
-  }, [matchId, queryClient, userId]);
+    scheduleRefresh.current?.();
+  }, []);
 
   useEffect(() => {
     if (!matchId || !userId) return;
+    const key = ["thread-messages", matchId, userId] as const;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let active = true;
+    let refreshing = false;
+    let needsRefresh = false;
+
+    function enqueueRefresh() {
+      needsRefresh = true;
+      if (!active || timer || refreshing) return;
+      timer = setTimeout(async () => {
+        timer = undefined;
+        refreshing = true;
+        // A query already in flight may have taken its snapshot before the event.
+        needsRefresh = queryClient.getQueryState(key)?.fetchStatus === "fetching";
+        try {
+          await queryClient.invalidateQueries({ queryKey: key }, { cancelRefetch: false });
+        } finally {
+          refreshing = false;
+          if (needsRefresh) enqueueRefresh();
+        }
+      }, 100);
+    }
+
+    scheduleRefresh.current = enqueueRefresh;
     const refreshStatus = () => {
       void queryClient.invalidateQueries({ queryKey: ["thread-status", matchId, userId] });
       void queryClient.invalidateQueries({ queryKey: ["shared-question", matchId, userId] });
@@ -111,6 +132,9 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
       refresh();
     });
     return () => {
+      active = false;
+      clearTimeout(timer);
+      scheduleRefresh.current = null;
       appState.remove();
       void supabase.removeChannel(channel);
     };

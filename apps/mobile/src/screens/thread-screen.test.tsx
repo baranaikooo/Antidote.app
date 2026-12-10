@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   keyboardVisible: true,
   restoreKeyboardFocus: vi.fn(),
   saveChatMessage: vi.fn(),
+  createUuid: vi.fn(),
   setConversationChoice: vi.fn(),
   fetchSharedProfileVideos: vi.fn(),
 }));
@@ -372,7 +373,8 @@ vi.mock("@/lib/theme-context", () => ({
   }),
 }));
 vi.mock("@/lib/thread-messages", () => ({
-  mergeThreadMessages: (a: unknown[], b: unknown[]) => [...a, ...b],
+  mergeThreadMessages: (a: ChatMessage[], b: ChatMessage[]) =>
+    [...new Map([...a, ...b].map((message) => [message.id, message])).values()],
   useThreadMessages: () => ({
     messages: mocks.messages,
     loading: false,
@@ -385,7 +387,7 @@ vi.mock("@/lib/thread-messages", () => ({
   }),
   useThreadPresence: () => ({ partnerActivity: null, broadcastActivity: vi.fn() }),
 }));
-vi.mock("@/lib/uuid", () => ({ createUuid: () => "uuid-1" }));
+vi.mock("@/lib/uuid", () => ({ createUuid: () => mocks.createUuid() }));
 vi.mock("@/typography", () => ({
   typography: {
     display: "Display",
@@ -424,10 +426,12 @@ describe("ThreadScreen", () => {
       partner_voice_path: null,
     };
     mocks.fetchSharedProfileVideos.mockResolvedValue(mocks.videos);
-    mocks.saveChatMessage.mockResolvedValue({
-      id: "saved-1",
+    mocks.createUuid.mockReset();
+    mocks.createUuid.mockReturnValue("uuid-1");
+    mocks.saveChatMessage.mockImplementation(async (_match, _sender, _text, _gif, id) => ({
+      id,
       created_at: new Date().toISOString(),
-    });
+    }));
     mocks.setConversationChoice.mockResolvedValue({
       status: "active",
       is_unlocked: false,
@@ -499,21 +503,30 @@ describe("ThreadScreen", () => {
     });
   });
 
-  it("rolls back optimistic message and restores draft when save fails", async () => {
+  it("retries a failed message by its original ID without overwriting the new draft", async () => {
     mocks.question = { ...mocks.question, partner_voice_path: "user-2/match-1_b" };
-    mocks.saveChatMessage.mockRejectedValue(new Error("network"));
+    let rejectSave!: (error: Error) => void;
+    mocks.saveChatMessage.mockImplementationOnce(
+      () => new Promise((_resolve, reject) => { rejectSave = reject; }),
+    );
 
     renderThread();
 
     const input = await screen.findByLabelText("Správa");
     fireEvent.change(input, { target: { value: "Skúška spojenia" } });
     fireEvent.click(screen.getByLabelText("Odoslať správu"));
+    fireEvent.change(input, { target: { value: "Nová správa" } });
+    rejectSave(new Error("network"));
 
-    await waitFor(() => {
-      expect(screen.getByText("Správu sa nepodarilo odoslať. Skús to znova.")).toBeTruthy();
-      expect((screen.getByLabelText("Správa") as HTMLInputElement).value).toBe("Skúška spojenia");
-      expect(screen.queryByText("Skúška spojenia")).toBeNull();
-    });
+    const retry = await screen.findByLabelText("Správu sa nepodarilo odoslať. Odoslať znova");
+    expect(screen.getByText("Skúška spojenia")).toBeTruthy();
+    expect((input as HTMLInputElement).value).toBe("Nová správa");
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(mocks.saveChatMessage).toHaveBeenCalledTimes(2));
+    expect(mocks.saveChatMessage.mock.calls[1]).toEqual(mocks.saveChatMessage.mock.calls[0]);
+    expect(screen.getAllByText("Skúška spojenia")).toHaveLength(1);
+    expect((input as HTMLInputElement).value).toBe("Nová správa");
   });
 
   it("opens the Badoo-style partner profile popup when tapping the partner video in chat", async () => {
@@ -561,21 +574,26 @@ describe("ThreadScreen", () => {
     await waitFor(() => expect(document.activeElement).toBe(input));
   });
 
-  it("keeps the draft and discards the old retry when replying to another message", async () => {
+  it("keeps failed sends independently retryable while composing a reply", async () => {
     mocks.messages = [{ id: "incoming-1", from: "them", text: "Ahoj", ts: 1 }];
-    mocks.saveChatMessage.mockRejectedValueOnce(new Error("network"));
+    mocks.createUuid.mockReturnValueOnce("failed-1").mockReturnValueOnce("failed-2");
+    mocks.saveChatMessage.mockRejectedValueOnce(new Error("network"))
+      .mockRejectedValueOnce(new Error("network"));
     renderThread();
 
     const input = await screen.findByLabelText("Správa");
+    for (const text of ["Prvá správa", "Druhá správa"]) {
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.click(screen.getByLabelText("Odoslať správu"));
+    }
+    await waitFor(() => expect(screen.getAllByText("Neodoslané · Skúsiť znova")).toHaveLength(2));
     fireEvent.change(input, { target: { value: "Rozpísaná správa" } });
-    fireEvent.click(screen.getByLabelText("Odoslať správu"));
-    await screen.findByText("Správu sa nepodarilo odoslať. Skús to znova.");
 
     fireEvent.contextMenu(screen.getByText("Ahoj").closest("button")!);
     fireEvent.click(screen.getByLabelText("Odpovedať na správu"));
 
     expect(screen.getByText("Odpovedáš na správu")).toBeTruthy();
-    expect(screen.queryByText("Správu sa nepodarilo odoslať. Skús to znova.")).toBeNull();
+    expect(screen.getAllByText("Neodoslané · Skúsiť znova")).toHaveLength(2);
     expect((input as HTMLInputElement).value).toBe("Rozpísaná správa");
   });
 

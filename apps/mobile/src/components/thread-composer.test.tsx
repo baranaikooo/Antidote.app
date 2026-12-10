@@ -144,7 +144,6 @@ function renderComposer(
         replyTo={null}
         replyToMessageId={null}
         sending={false}
-        failedSend={null}
         photoError={null}
         voiceFailed={false}
         savedMsgDraft={null}
