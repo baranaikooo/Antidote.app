@@ -556,6 +556,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   );
   const voiceId = useRef<string | null>(savedMsgDraft?.id ?? null);
   const [sentMessages, setSentMessages] = useState<ChatMessage[]>([]);
+  const [threadStartReached, setThreadStartReached] = useState(false);
   const [atLatest, setAtLatest] = useState(true);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<string | null>(null);
@@ -639,7 +640,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       return ready ? false : 4000;
     },
   });
-  const history = useThreadMessages(matchId, userId, active);
+  const history = useThreadMessages(matchId, userId, active || statusQuery.isPending);
   const { refresh: refreshHistory } = history;
   const confirmedIds = useMemo(
     () => new Set(history.messages.map((message) => message.id)),
@@ -964,10 +965,15 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
 
   const showLoadError =
     !status ||
-    (history.failed && messages.length === 0) ||
-    (!chatUnlocked && questionQuery.isError);
+    (active && ((history.failed && messages.length === 0) || (!chatUnlocked && questionQuery.isError)));
   const loading =
-    statusQuery.isLoading || (!messages.length && (questionQuery.isLoading || history.loading));
+    statusQuery.isLoading ||
+    (active && !messages.length && (questionQuery.isLoading || history.loading));
+  const showInlineVideos = threadStartReached || messages.length === 0;
+  const handleThreadStart = () => {
+    if (status?.is_unlocked) setThreadStartReached(true);
+    if (history.olderCursor && !history.olderFailed) void history.loadOlder();
+  };
   const sharedQuestion = question && (
     <ThreadSharedQuestion
       matchId={matchId}
@@ -1246,6 +1252,13 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="interactive"
               maintainVisibleContentPosition={visibleContent}
+              onStartReachedThreshold={0.35}
+              onStartReached={
+                (status.is_unlocked && !showInlineVideos) ||
+                (history.olderCursor && !history.olderFailed)
+                  ? handleThreadStart
+                  : undefined
+              }
               contentContainerStyle={{ padding: 14 }}
             ListHeaderComponent={
               (question && !question.skipped) || status.is_unlocked || history.olderCursor ? (
@@ -1282,14 +1295,21 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                           />
                         </>
                       ) : videosQuery.data?.length ? (
-                        <StoryMomentsCard
-                          videos={videosQuery.data}
-                          name={partner?.name}
-                          age={partner?.age}
-                          prompt={partner?.shared_reflection}
-                          paused={profileModalOpen || !isFocused}
-                          onPressCard={openPartnerProfile}
-                        />
+                        showInlineVideos ? (
+                          <StoryMomentsCard
+                            videos={videosQuery.data}
+                            name={partner?.name}
+                            age={partner?.age}
+                            prompt={partner?.shared_reflection}
+                            paused={profileModalOpen || !isFocused}
+                            onPressCard={openPartnerProfile}
+                          />
+                        ) : (
+                          <ThreadAction
+                            label="Zobraziť videá"
+                            onPress={() => setThreadStartReached(true)}
+                          />
+                        )
                       ) : (
                         <Text style={{ color: palette.mutedForeground }}>
                           Profil nemá dostupné videá.
@@ -1300,8 +1320,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   {history.olderCursor && (
                     <View style={{ alignItems: "center", gap: 6 }}>
                       <ThreadAction
-                        label={
-                          history.loadingOlder ? "Načítavam staršie správy…" : "Načítať staršie správy"
+                        label={history.olderFailed ? "Skúsiť znova" : "Načítať staršie správy"}
+                        icon={
+                          <View style={{ width: 16 }}>
+                            {history.loadingOlder && <ActivityIndicator size="small" color={palette.accent} />}
+                          </View>
                         }
                         disabled={history.loadingOlder}
                         onPress={() => void history.loadOlder()}

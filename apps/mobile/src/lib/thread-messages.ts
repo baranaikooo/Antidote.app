@@ -53,7 +53,7 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
       }
       return {
         messages: mergeThreadMessages(previous?.messages ?? [], incoming),
-        olderCursor: previous ? previous.olderCursor : newest.olderCursor,
+        olderCursor: previous?.messages.length ? previous.olderCursor : newest.olderCursor,
       };
     },
   });

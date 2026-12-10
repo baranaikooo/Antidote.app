@@ -1,6 +1,6 @@
 import type { ChatMessage } from "@antidote/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LocalVoiceDraft } from "@/lib/storage";
@@ -31,6 +31,11 @@ const mocks = vi.hoisted(() => ({
   createUuid: vi.fn(),
   setConversationChoice: vi.fn(),
   fetchSharedProfileVideos: vi.fn(),
+  readConversationStatus: vi.fn(),
+  messagesEnabled: vi.fn(),
+  loadOlder: vi.fn(),
+  olderCursor: null as { id: string; createdAt: string } | null,
+  olderFailed: false,
 }));
 
 vi.mock("@shopify/flash-list", () => ({
@@ -40,18 +45,20 @@ vi.mock("@shopify/flash-list", () => ({
       ListHeaderComponent,
       ListEmptyComponent,
       ListFooterComponent,
+      onStartReached,
       renderItem,
     }: {
       data: unknown[];
       ListHeaderComponent?: React.ReactNode;
       ListEmptyComponent?: React.ReactNode;
       ListFooterComponent?: React.ReactNode;
+      onStartReached?: () => void;
       renderItem: (info: { item: unknown; target: string }) => React.ReactNode;
     },
     _ref,
   ) {
     return (
-      <div data-testid="flash-list">
+      <div data-testid="flash-list" onScroll={onStartReached}>
         {ListHeaderComponent}
         {data.length === 0
           ? ListEmptyComponent
@@ -322,7 +329,7 @@ vi.mock("@/lib/conversation-inbox", () => ({
 vi.mock("@/lib/conversations", () => ({
   fetchConversationPartners: () => Promise.resolve([{ id: "user-2", name: "Jana", age: 25, city: "BA" }]),
   fetchSharedProfileVideos: (...args: unknown[]) => mocks.fetchSharedProfileVideos(...args),
-  readConversationStatus: () => Promise.resolve({ ...mocks.status }),
+  readConversationStatus: () => mocks.readConversationStatus(),
   setConversationChoice: (...args: unknown[]) => mocks.setConversationChoice(...args),
 }));
 vi.mock("@/lib/haptics", () => ({ useHaptic: () => vi.fn() }));
@@ -375,16 +382,19 @@ vi.mock("@/lib/theme-context", () => ({
 vi.mock("@/lib/thread-messages", () => ({
   mergeThreadMessages: (a: ChatMessage[], b: ChatMessage[]) =>
     [...new Map([...a, ...b].map((message) => [message.id, message])).values()],
-  useThreadMessages: () => ({
-    messages: mocks.messages,
-    loading: false,
-    failed: false,
-    olderCursor: null,
-    loadingOlder: false,
-    olderFailed: false,
-    loadOlder: vi.fn(),
-    refresh: vi.fn(),
-  }),
+  useThreadMessages: (_matchId: string, _userId: string, enabled: boolean) => {
+    mocks.messagesEnabled(enabled);
+    return {
+      messages: mocks.messages,
+      loading: false,
+      failed: false,
+      olderCursor: mocks.olderCursor,
+      loadingOlder: false,
+      olderFailed: mocks.olderFailed,
+      loadOlder: mocks.loadOlder,
+      refresh: vi.fn(),
+    };
+  },
   useThreadPresence: () => ({ partnerActivity: null, broadcastActivity: vi.fn() }),
 }));
 vi.mock("@/lib/uuid", () => ({ createUuid: () => mocks.createUuid() }));
@@ -412,9 +422,12 @@ describe("ThreadScreen", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.messages = [];
+    mocks.olderCursor = null;
+    mocks.olderFailed = false;
     mocks.voiceDraft = null;
     mocks.keyboardVisible = true;
     mocks.status = { status: "active", is_unlocked: false, consent_pending: false };
+    mocks.readConversationStatus.mockImplementation(async () => ({ ...mocks.status }));
     mocks.question = {
       question: "Čo ťa dnes potešilo?",
       own_answer: null,
@@ -437,6 +450,53 @@ describe("ThreadScreen", () => {
       is_unlocked: false,
       consent_pending: true,
     });
+  });
+
+  it("starts fetching history before status resolves and keeps closed threads hidden", async () => {
+    mocks.messages = [{ id: "incoming-1", from: "them", text: "Staršia správa", ts: 1 }];
+    let resolveStatus!: (status: typeof mocks.status) => void;
+    mocks.readConversationStatus.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveStatus = resolve; }),
+    );
+    renderThread();
+
+    expect(mocks.messagesEnabled).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByText("Staršia správa")).toBeNull();
+    await act(async () => resolveStatus({ ...mocks.status, status: "deleted" }));
+    await screen.findByText("Rozhovor je ukončený.");
+    expect(mocks.messagesEnabled).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByText("Staršia správa")).toBeNull();
+  });
+
+  it("loads older messages at the top and leaves failed loads to manual retry", async () => {
+    mocks.messages = [{ id: "incoming-1", from: "them", text: "Staršia správa", ts: 1 }];
+    mocks.olderCursor = { id: "incoming-1", createdAt: "2026-12-10T00:00:00Z" };
+    const view = renderThread();
+    const list = await screen.findByTestId("flash-list");
+    fireEvent.scroll(list);
+    expect(mocks.loadOlder).toHaveBeenCalledTimes(1);
+
+    mocks.olderFailed = true;
+    view.rerender(
+      <QueryClientProvider client={view.client}>
+        <ThreadScreen />
+      </QueryClientProvider>,
+    );
+    fireEvent.scroll(list);
+    expect(mocks.loadOlder).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Skúsiť znova"));
+    expect(mocks.loadOlder).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits until approaching the top to mount inline video players in an existing chat", async () => {
+    mocks.status = { ...mocks.status, is_unlocked: true };
+    mocks.messages = [{ id: "incoming-1", from: "them", text: "Staršia správa", ts: 1 }];
+    renderThread();
+
+    await screen.findByText("Zobraziť videá");
+    expect(screen.queryByTestId("story-moments")).toBeNull();
+    fireEvent.scroll(screen.getByTestId("flash-list"));
+    expect(screen.getByTestId("story-moments").textContent).toBe("Jana:1");
   });
 
   it("immediately shows the partner answer and video consent inline in the conversation", async () => {

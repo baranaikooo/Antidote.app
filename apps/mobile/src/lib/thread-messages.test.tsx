@@ -69,3 +69,36 @@ it("keeps the in-flight response and coalesces realtime events into one follow-u
   expect(mocks.fetch).toHaveBeenCalledTimes(2);
   client.clear();
 });
+
+it("keeps a pagination cursor when new history arrives after an empty snapshot", async () => {
+  vi.useFakeTimers();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const createdAt = "2026-12-10T00:00:00Z";
+  const olderCursor = { id: "recent", createdAt };
+  client.setQueryData(["thread-messages", "match", "me"], { messages: [], olderCursor: null });
+  mocks.fetch
+    .mockResolvedValueOnce({
+      messages: [{ id: "recent", from: "them", text: "Newest", ts: 2 }],
+      olderCursor,
+    })
+    .mockResolvedValueOnce({
+      messages: [{ id: "older", from: "me", text: "Older", ts: 1 }],
+      olderCursor: null,
+    });
+  const wrapper = ({ children }: PropsWithChildren) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result, unmount } = renderHook(() => useThreadMessages("match", "me", true), { wrapper });
+  await act(async () => vi.advanceTimersByTimeAsync(10));
+  expect(result.current.olderCursor).toEqual(olderCursor);
+
+  await act(async () => {
+    await Promise.all([result.current.loadOlder(), result.current.loadOlder()]);
+  });
+  expect(mocks.fetch).toHaveBeenCalledTimes(2);
+  expect(mocks.fetch).toHaveBeenLastCalledWith("match", "me", olderCursor);
+  expect(result.current.messages.map((message) => message.id)).toEqual(["older", "recent"]);
+  expect(result.current.olderCursor).toBeNull();
+  unmount();
+  client.clear();
+});
