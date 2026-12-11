@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LocalVoiceDraft } from "@/lib/storage";
+import type { ThreadMessage } from "@/lib/supabase";
 import { ThreadScreen } from "./thread-screen";
 
 const mocks = vi.hoisted(() => ({
@@ -23,12 +24,15 @@ const mocks = vi.hoisted(() => ({
     partner_voice_path: null as string | null,
   },
   videos: ["https://cdn.example/video-1.mp4"],
-  messages: [] as ChatMessage[],
+  messages: [] as ThreadMessage[],
   voiceDraft: null as LocalVoiceDraft | null,
   keyboardVisible: true,
   onKeyboardWillShow: undefined as (() => void) | undefined,
   restoreKeyboardFocus: vi.fn(),
   saveChatMessage: vi.fn(),
+  pickImage: vi.fn(),
+  sendChatImageFile: vi.fn(),
+  signChatImage: vi.fn(),
   createUuid: vi.fn(),
   setConversationChoice: vi.fn(),
   fetchSharedProfileVideos: vi.fn(),
@@ -67,7 +71,7 @@ vi.mock("@shopify/flash-list", () => ({
       onEndReached?: () => void;
       onScrollBeginDrag?: () => void;
       onStartReached?: () => void;
-      renderItem: (info: { item: unknown; target: string }) => React.ReactNode;
+      renderItem: (info: { item: unknown; index: number; target: string }) => React.ReactNode;
       style?: React.CSSProperties;
     },
     ref,
@@ -90,7 +94,7 @@ vi.mock("@shopify/flash-list", () => ({
         {data.length === 0
           ? ListEmptyComponent
           : data.map((item, idx) => (
-              <React.Fragment key={idx}>{renderItem({ item, target: "Cell" })}</React.Fragment>
+              <React.Fragment key={idx}>{renderItem({ item, index: idx, target: "Cell" })}</React.Fragment>
             ))}
         {ListFooterComponent}
       </div>
@@ -99,7 +103,7 @@ vi.mock("@shopify/flash-list", () => ({
 }));
 
 vi.mock("expo-image", () => ({ Image: () => null }));
-vi.mock("expo-image-picker", () => ({ launchImageLibraryAsync: vi.fn() }));
+vi.mock("expo-image-picker", () => ({ launchImageLibraryAsync: mocks.pickImage }));
 vi.mock("expo-router", () => ({
   useIsFocused: () => true,
   useLocalSearchParams: () => ({ id: "match-1" }),
@@ -113,11 +117,13 @@ vi.mock("lucide-react-native", () => {
     Compass: Icon,
     Eye: Icon,
     Image: Icon,
+    ImageIcon: Icon,
     MapPin: Icon,
     Maximize2: Icon,
     MessageCircle: Icon,
     Mic: Icon,
     MoreVertical: Icon,
+    RotateCw: Icon,
     Reply: Icon,
     Send: Icon,
     Share2: Icon,
@@ -279,8 +285,8 @@ vi.mock("@antidote/shared/match-intro", () => ({
   introductionFor: () => null,
 }));
 vi.mock("@/components/image-lightbox", () => ({
-  ImageLightbox: ({ uri }: { uri: string | null }) =>
-    uri ? <div data-testid="image-lightbox">{uri}</div> : null,
+  ImageLightbox: ({ source }: { source: { uri: string } | null }) =>
+    source ? <div data-testid="image-lightbox">{source.uri}</div> : null,
 }));
 vi.mock("@/components/video-avatar", () => ({
   VideoAvatar: ({
@@ -382,7 +388,8 @@ vi.mock("@/lib/storage", () => ({
 }));
 vi.mock("@/lib/supabase", () => ({
   saveChatMessage: (...args: unknown[]) => mocks.saveChatMessage(...args),
-  sendChatImageFile: vi.fn(),
+  sendChatImageFile: mocks.sendChatImageFile,
+  signChatImage: mocks.signChatImage,
   toggleMessageReaction: vi.fn(),
   uploadVoiceMessageFile: vi.fn(),
   supabase: {
@@ -732,6 +739,48 @@ describe("ThreadScreen", () => {
     expect(screen.queryByLabelText("Reagovať ❤️")).toBeNull();
     expect(screen.getByText("Odpovedáš na správu")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(input));
+  });
+
+  it("shows a picked photo while the upload is pending and removes a failed upload", async () => {
+    mocks.messages = [{ id: "incoming-1", from: "them", text: "Ahoj", ts: 1 }];
+    mocks.pickImage.mockResolvedValueOnce({ canceled: false, assets: [{ uri: "file:///photo.jpg" }] });
+    mocks.createUuid.mockReturnValueOnce("pending-photo");
+    let failUpload!: (error: Error) => void;
+    mocks.sendChatImageFile.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+      failUpload = reject;
+    }));
+    renderThread();
+
+    fireEvent.click(await screen.findByLabelText("Poslať fotku"));
+    fireEvent.click(await screen.findByLabelText("Fotka sa odosiela"));
+    expect(screen.getByTestId("image-lightbox").textContent).toBe("file:///photo.jpg");
+    expect(mocks.signChatImage).not.toHaveBeenCalled();
+
+    await act(async () => failUpload(new Error("Fotku sa nepodarilo odoslať.")));
+    expect(screen.queryByLabelText("Fotka sa odosiela")).toBeNull();
+    expect(await screen.findByText("Fotku sa nepodarilo odoslať.")).toBeTruthy();
+  });
+
+  it("renders other messages while a photo link loads and retries the failed photo", async () => {
+    const imagePath = "user-2/match-1_photo.jpg";
+    const signedUrl = "https://cdn.example/photo.jpg?token=signed";
+    mocks.messages = [
+      { id: "incoming-1", from: "them", text: "Ahoj", ts: 1 },
+      { id: "photo", from: "them", text: "", ts: 2, imagePath, media: { kind: "image", url: "" } },
+    ];
+    let failSigning!: (error: Error) => void;
+    mocks.signChatImage
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => { failSigning = reject; }))
+      .mockResolvedValueOnce(signedUrl);
+    renderThread();
+
+    expect(await screen.findByText("Ahoj")).toBeTruthy();
+    expect(screen.getByLabelText("Fotka sa načítava")).toBeTruthy();
+    expect(mocks.signChatImage).toHaveBeenCalledWith(imagePath);
+    await act(async () => failSigning(new Error("network")));
+    fireEvent.click(await screen.findByLabelText("Znova načítať fotku"));
+    fireEvent.click(await screen.findByLabelText("Zväčšiť fotku"));
+    expect(screen.getByTestId("image-lightbox").textContent).toBe(signedUrl);
   });
 
   it("keeps failed sends independently retryable while composing a reply", async () => {

@@ -1,5 +1,5 @@
 import { MESSAGE_REACTION_EMOJIS, type ChatMessage } from "@antidote/shared";
-import { Image } from "expo-image";
+import { Image, type ImageSource } from "expo-image";
 import { Maximize2, Mic, Reply, Share2 } from "lucide-react-native";
 import React, { useEffect } from "react";
 import {
@@ -43,6 +43,7 @@ function clamp(value: number, min: number, max: number): number {
 
 export function ThreadMessageOverlay({
   message,
+  photo,
   anchorRect,
   onClose,
   onToggleReaction,
@@ -50,11 +51,12 @@ export function ThreadMessageOverlay({
   onPreviewImage,
 }: {
   message: ChatMessage | null;
+  photo?: ImageSource;
   anchorRect: MessageAnchorRect | null;
   onClose: () => void;
   onToggleReaction: (message: ChatMessage, emoji: string) => void;
   onReply: (message: ChatMessage) => void;
-  onPreviewImage?: (url: string) => void;
+  onPreviewImage?: (source: ImageSource) => void;
 }) {
   const { palette, isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -255,13 +257,8 @@ export function ThreadMessageOverlay({
                     ? "transparent"
                     : accentBubble
                       ? palette.accent
-                      : palette.surface,
-                borderWidth: (isImage || isGif) && !hasText ? 0 : 1.5,
-                borderColor:
-                  (isImage || isGif) && !hasText ? "transparent" : palette.inkBorder,
-                borderRadius: 20,
-                borderBottomRightRadius: (isImage || isGif) && !hasText ? 20 : mine ? 4 : 20,
-                borderBottomLeftRadius: (isImage || isGif) && !hasText ? 20 : mine ? 20 : 4,
+                      : mine ? palette.secondary : palette.muted,
+                borderRadius: 21,
                 borderCurve: "continuous",
                 paddingHorizontal: (isImage || isGif) && !hasText ? 0 : 14,
                 paddingVertical: (isImage || isGif) && !hasText ? 0 : 10,
@@ -278,9 +275,10 @@ export function ThreadMessageOverlay({
                 contentFit="contain"
               />
             )}
-            {isImage && message.media?.url && (
+            {isImage && photo && (
               <Image
-                source={{ uri: message.media.url }}
+                source={photo}
+                cachePolicy={photo.cacheKey ? "memory-disk" : "none"}
                 style={{ width: 184, height: 184, borderRadius: 18 }}
                 contentFit="cover"
               />
@@ -377,14 +375,13 @@ export function ThreadMessageOverlay({
               </Text>
             </MotionPressable>
 
-            {isImage && message.media?.url && onPreviewImage && (
+            {isImage && photo && onPreviewImage && (
               <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Zväčšiť fotku"
                 onPress={() => {
-                  const url = message.media!.url;
                   onClose();
-                  onPreviewImage(url);
+                  onPreviewImage(photo);
                 }}
                 style={{
                   minHeight: 48,
