@@ -14,6 +14,7 @@ import {
   type UserProfile,
   featuredProfileAnswer,
 } from "@antidote/shared";
+import { chatImageFormat } from "./chat-image-format";
 import { secureAuthStorage } from "./storage";
 import { SNIPPET_MAX_BYTES, SNIPPET_SIZE_MESSAGE } from "./snippet-video-limits";
 import { createUuid } from "./uuid";
@@ -635,6 +636,24 @@ export type SavedMessageRow = {
   created_at: string;
 };
 
+async function findSavedMessage(matchId: string, senderId: string, messageId: string) {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("*")
+    .eq("id", messageId)
+    .eq("match_id", matchId)
+    .eq("sender_id", senderId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function recoverSavedMessage(matchId: string, senderId: string, messageId: string, error: Error) {
+  const saved = await findSavedMessage(matchId, senderId, messageId).catch(() => null);
+  if (saved) return saved;
+  throw error;
+}
+
 export async function saveChatMessage(
   matchId: string,
   senderId: string,
@@ -659,17 +678,7 @@ export async function saveChatMessage(
     .select()
     .single();
 
-  if (error) {
-    const { data: saved } = await supabase
-      .from("messages")
-      .select("*")
-      .eq("id", messageId)
-      .eq("match_id", matchId)
-      .eq("sender_id", senderId)
-      .maybeSingle();
-    if (saved) return saved;
-    throw error;
-  }
+  if (error) return recoverSavedMessage(matchId, senderId, messageId, error);
   return data;
 }
 
@@ -683,13 +692,19 @@ export async function deleteOwnAccount(): Promise<void> {
 
 const CHAT_PAGE_SIZE = 30;
 export type ChatMessageCursor = { createdAt: string; id: string };
-export type ThreadMessage = ChatMessage & { imagePath?: string };
+export type ThreadMessage = ChatMessage & { imagePath?: string; voicePath?: string };
 const CHAT_IMAGE_PREFIX = "chat-images/";
 
 export async function signChatImage(path: string) {
   const { data, error } = await supabase.storage.from("chat-images").createSignedUrl(path, 3600);
   if (error || !data?.signedUrl) throw new Error("Fotku sa nepodarilo načítať.");
   return data.signedUrl;
+}
+
+export async function signChatVoice(path: string) {
+  const url = await getSignedMediaUrl("voice-messages", path, 3600);
+  if (!url) throw new Error("Hlasovku sa nepodarilo načítať.");
+  return url;
 }
 
 export async function fetchChatMessages(
@@ -721,63 +736,19 @@ export async function fetchChatMessages(
       ? { createdAt: oldest.created_at, id: oldest.id }
       : null;
   const orderedRows = rows.reverse();
-  const voiceIndices: number[] = [];
-  const voicePaths: string[] = [];
-  orderedRows.forEach((m, index) => {
-    if (m.duration && m.media_url) {
-      voiceIndices.push(index);
-      voicePaths.push(m.media_url);
-    }
-  });
-  const rowIds = orderedRows.map((row) => row.id);
-  const [signedVoiceUrls, reactionsResult] = await Promise.all([
-    voicePaths.length ? getSignedMediaUrls("voice-messages", voicePaths) : Promise.resolve([]),
-    rowIds.length
-      ? supabase.from("message_reactions").select("message_id, user_id, emoji").in("message_id", rowIds)
-      : Promise.resolve({ data: [], error: null }),
-  ]);
+  const reactionsByMessage = await fetchMessageReactions(
+    orderedRows.map((row) => row.id),
+    myUserId,
+  ).catch(() => undefined);
 
-  const voiceUrlByRowIndex = new Map<number, string>();
-  voiceIndices.forEach((rowIdx, i) => {
-    voiceUrlByRowIndex.set(rowIdx, signedVoiceUrls[i] ?? "");
-  });
-
-  const reactionsByMessage = new Map<string, MessageReaction[]>();
-  if (!reactionsResult.error && reactionsResult.data) {
-    const grouped = new Map<string, Map<string, { count: number; mine: boolean }>>();
-    for (const r of reactionsResult.data as { message_id: string; user_id: string; emoji: string }[]) {
-      let byEmoji = grouped.get(r.message_id);
-      if (!byEmoji) {
-        byEmoji = new Map();
-        grouped.set(r.message_id, byEmoji);
-      }
-      const entry = byEmoji.get(r.emoji) ?? { count: 0, mine: false };
-      entry.count += 1;
-      if (r.user_id === myUserId) entry.mine = true;
-      byEmoji.set(r.emoji, entry);
-    }
-    for (const [msgId, byEmoji] of grouped) {
-      reactionsByMessage.set(
-        msgId,
-        Array.from(byEmoji.entries()).map(([emoji, info]) => ({
-          emoji,
-          count: info.count,
-          mine: info.mine,
-        })),
-      );
-    }
-  }
-
-  const messages: ThreadMessage[] = orderedRows.map((m, index) => {
-    const signedAudioUrl = voiceUrlByRowIndex.get(index);
+  const messages: ThreadMessage[] = orderedRows.map((m) => {
+    const voicePath = m.duration ? m.media_url ?? undefined : undefined;
     const imagePath = !m.duration && m.media_url?.startsWith(CHAT_IMAGE_PREFIX)
       ? m.media_url.slice(CHAT_IMAGE_PREFIX.length)
       : undefined;
     const media =
-      m.duration && m.media_url
-        ? signedAudioUrl
-          ? { kind: "audio" as const, url: signedAudioUrl, duration: m.duration }
-          : undefined
+      voicePath
+        ? { kind: "audio" as const, url: "", duration: m.duration }
         : imagePath
           ? { kind: "image" as const, url: "", label: "Fotka" }
           : readChatGif(m.media_url);
@@ -793,15 +764,38 @@ export async function fetchChatMessages(
           : ""),
       replyContext: m.reply_context || undefined,
       replyToMessageId: m.reply_to_message_id || undefined,
-      reactions: reactionsByMessage.get(m.id),
+      reactions: reactionsByMessage ? reactionsByMessage.get(m.id) ?? [] : undefined,
       ts: new Date(m.created_at).getTime(),
       createdAt: m.created_at,
       imagePath,
+      voicePath,
       media,
     };
   });
 
   return { messages, olderCursor };
+}
+
+export async function fetchMessageReactions(messageIds: string[], userId: string) {
+  const reactions = new Map<string, MessageReaction[]>();
+  if (!messageIds.length) return reactions;
+  const { data, error } = await supabase
+    .from("message_reactions")
+    .select("message_id, user_id, emoji")
+    .in("message_id", messageIds);
+  if (error) throw error;
+  for (const row of data ?? []) {
+    const group = reactions.get(row.message_id) ?? [];
+    const existing = group.find((reaction) => reaction.emoji === row.emoji);
+    if (existing) {
+      existing.count += 1;
+      existing.mine ||= row.user_id === userId;
+    } else {
+      group.push({ emoji: row.emoji, count: 1, mine: row.user_id === userId });
+    }
+    reactions.set(row.message_id, group);
+  }
+  return reactions;
 }
 
 export async function getOrCreateMatch(myUserId: string, partnerUserId: string, evScore: number) {
@@ -847,20 +841,9 @@ export async function uploadVoiceMessageFile(
   fileUri: string,
   duration: number,
   messageId: string,
+  replyToMessageId?: string,
 ): Promise<SavedMessageRow> {
-  const findSavedMessage = async () => {
-    const { data, error } = await supabase
-      .from("messages")
-      .select("*")
-      .eq("id", messageId)
-      .eq("match_id", matchId)
-      .eq("sender_id", senderId)
-      .maybeSingle();
-    if (error) throw error;
-    return data;
-  };
-
-  const saved = await findSavedMessage();
+  const saved = await findSavedMessage(matchId, senderId, messageId);
   if (saved) return saved;
 
   const bytes = await readFileBytes(fileUri);
@@ -884,23 +867,13 @@ export async function uploadVoiceMessageFile(
       media_url: data?.path || fileName,
       duration,
       message_text: null,
+      reply_to_message_id: replyToMessageId ?? null,
     })
     .select()
     .single();
 
-  if (dbError) {
-    const existing = await findSavedMessage();
-    if (existing) return existing;
-    throw dbError;
-  }
+  if (dbError) return recoverSavedMessage(matchId, senderId, messageId, dbError);
   return dbData;
-}
-
-function inferImageMimeFromUri(uri: string): { contentType: string; ext: "jpg" | "png" | "webp" } {
-  const lower = uri.toLowerCase();
-  if (lower.endsWith(".png")) return { contentType: "image/png", ext: "png" };
-  if (lower.endsWith(".webp")) return { contentType: "image/webp", ext: "webp" };
-  return { contentType: "image/jpeg", ext: "jpg" };
 }
 
 export async function sendChatImageFile(
@@ -914,7 +887,7 @@ export async function sendChatImageFile(
   if (bytes.byteLength > 8_388_608) {
     throw new Error("Obrázok môže mať najviac 8 MB.");
   }
-  const { contentType, ext } = inferImageMimeFromUri(fileUri);
+  const { contentType, ext } = chatImageFormat(bytes);
   const path = `${senderId}/${matchId}_${messageId}.${ext}`;
   const { error: uploadError } = await supabase.storage
     .from("chat-images")
@@ -936,7 +909,7 @@ export async function sendChatImageFile(
     })
     .select()
     .single();
-  if (dbError) throw dbError;
+  if (dbError) return recoverSavedMessage(matchId, senderId, messageId, dbError);
   return row;
 }
 

@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   pickImage: vi.fn(),
   sendChatImageFile: vi.fn(),
   signChatImage: vi.fn(),
+  uploadVoiceMessageFile: vi.fn(),
   createUuid: vi.fn(),
   setConversationChoice: vi.fn(),
   fetchSharedProfileVideos: vi.fn(),
@@ -103,7 +104,10 @@ vi.mock("@shopify/flash-list", () => ({
 }));
 
 vi.mock("expo-image", () => ({ Image: () => null }));
-vi.mock("expo-image-picker", () => ({ launchImageLibraryAsync: mocks.pickImage }));
+vi.mock("expo-image-picker", () => ({
+  launchImageLibraryAsync: mocks.pickImage,
+  UIImagePickerPreferredAssetRepresentationMode: { Compatible: "compatible" },
+}));
 vi.mock("expo-router", () => ({
   useIsFocused: () => true,
   useLocalSearchParams: () => ({ id: "match-1" }),
@@ -274,7 +278,7 @@ vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 vi.mock("@antidote/shared", () => ({
-  FEATURED_GIFS: [],
+  FEATURED_GIFS: [{ label: "Ukážkový GIF", url: "https://cdn.example/a.gif", previewUrl: "https://cdn.example/preview.gif" }],
   MESSAGE_REACTION_EMOJIS: ["❤️"],
   PRIORITY_CATEGORIES: [{ id: "rodina", label: "Rodina" }],
   REPORT_REASONS: { spam: "Spam" },
@@ -330,7 +334,11 @@ vi.mock("@/components/story-moments-card", () => ({
   ),
 }));
 vi.mock("@/components/voice-recorder-box", () => ({
-  VoiceRecorderBox: () => <div data-testid="voice-recorder" />,
+  VoiceRecorderBox: ({ onSubmit }: { onSubmit: (uri: string, duration: number) => void }) => (
+    <div data-testid="voice-recorder">
+      <button onClick={() => onSubmit("file:///voice.m4a", 5)}>Odoslať skúšobnú nahrávku</button>
+    </div>
+  ),
 }));
 vi.mock("@/components/thread-shared-question", () => ({
   ThreadAction: ({
@@ -360,7 +368,7 @@ vi.mock("@/components/thread-shared-question", () => ({
   ),
 }));
 vi.mock("@/components/thread-voice-player", () => ({
-  ThreadVoicePlayer: ({ label }: { label: string }) => <div>{label}</div>,
+  ThreadHistoryVoice: ({ label }: { label: string }) => <div>{label}</div>,
 }));
 vi.mock("@/lib/auth-context", () => ({
   useAuth: () => ({ user: { id: "user-1" }, profile: { topPriority: "rodina" } }),
@@ -391,7 +399,7 @@ vi.mock("@/lib/supabase", () => ({
   sendChatImageFile: mocks.sendChatImageFile,
   signChatImage: mocks.signChatImage,
   toggleMessageReaction: vi.fn(),
-  uploadVoiceMessageFile: vi.fn(),
+  uploadVoiceMessageFile: mocks.uploadVoiceMessageFile,
   supabase: {
     from: () => ({
       select: () => ({
@@ -438,6 +446,7 @@ vi.mock("@/lib/thread-messages", () => ({
       olderFailed: mocks.olderFailed,
       loadOlder: mocks.loadOlder,
       refresh: vi.fn(),
+      refreshReactions: vi.fn(),
     };
   },
   useThreadPresence: () => ({ partnerActivity: mocks.partnerActivity, broadcastActivity: vi.fn() }),
@@ -758,7 +767,34 @@ describe("ThreadScreen", () => {
 
     await act(async () => failUpload(new Error("Fotku sa nepodarilo odoslať.")));
     expect(screen.queryByLabelText("Fotka sa odosiela")).toBeNull();
+    expect(screen.queryByTestId("image-lightbox")).toBeNull();
     expect(await screen.findByText("Fotku sa nepodarilo odoslať.")).toBeTruthy();
+  });
+
+  it.each(["GIF", "voice"] as const)("sends a %s as a reply and clears the quote", async (media) => {
+    mocks.messages = [{ id: "incoming-1", from: "them", text: "Ahoj", ts: 1 }];
+    mocks.uploadVoiceMessageFile.mockResolvedValueOnce({});
+    renderThread();
+
+    fireEvent.contextMenu((await screen.findByText("Ahoj")).closest("button")!);
+    fireEvent.click(screen.getByLabelText("Odpovedať na správu"));
+    expect(await screen.findByText("Odpovedáš na správu")).toBeTruthy();
+
+    if (media === "GIF") {
+      fireEvent.click(screen.getByLabelText("GIFy"));
+      fireEvent.click(screen.getByLabelText("Odoslať GIF – Ukážkový GIF"));
+      expect(mocks.saveChatMessage).toHaveBeenCalledWith(
+        "match-1", "user-1", "", "https://cdn.example/a.gif", "uuid-1", "Ahoj", "incoming-1",
+      );
+    } else {
+      fireEvent.click(screen.getByLabelText("Nahrať hlasovú správu"));
+      fireEvent.click(await screen.findByText("Odoslať skúšobnú nahrávku"));
+      expect(mocks.uploadVoiceMessageFile).toHaveBeenCalledWith(
+        "match-1", "user-1", "file:///voice.m4a", 5, "uuid-1", "incoming-1",
+      );
+    }
+
+    await waitFor(() => expect(screen.queryByText("Odpovedáš na správu")).toBeNull());
   });
 
   it("renders other messages while a photo link loads and retries the failed photo", async () => {

@@ -2,7 +2,13 @@ import type { ChatMessage } from "@antidote/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { fetchChatMessages, supabase, type ChatMessageCursor, type ThreadMessage } from "./supabase";
+import {
+  fetchChatMessages,
+  fetchMessageReactions,
+  supabase,
+  type ChatMessageCursor,
+  type ThreadMessage,
+} from "./supabase";
 
 function compareMessages(a: ChatMessage, b: ChatMessage) {
   if (a.ts !== b.ts) return a.ts - b.ts;
@@ -14,13 +20,22 @@ function compareMessages(a: ChatMessage, b: ChatMessage) {
 
 export function mergeThreadMessages(previous: ThreadMessage[], incoming: ThreadMessage[]) {
   const byId = new Map(previous.map((message) => [message.id, message]));
-  for (const message of incoming) byId.set(message.id, message);
+  for (const message of incoming) {
+    const existing = byId.get(message.id);
+    // An unavailable reaction read must not erase known reaction chips.
+    byId.set(
+      message.id,
+      message.reactions === undefined && existing?.reactions
+        ? { ...message, reactions: existing.reactions }
+        : message,
+    );
+  }
   return [...byId.values()].sort(compareMessages);
 }
 
 export function useThreadMessages(matchId: string, userId: string, enabled: boolean) {
   const queryClient = useQueryClient();
-  const scheduleRefresh = useRef<(() => void) | null>(null);
+  const scheduleRefresh = useRef<((reactionId?: string) => void) | null>(null);
   const historyLock = useRef(false);
   const [history, setHistory] = useState<ThreadMessage[]>([]);
   const [historyCursor, setHistoryCursor] = useState<ChatMessageCursor | null>();
@@ -64,9 +79,14 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
     () => mergeThreadMessages(history, recentMessages ?? []),
     [history, recentMessages],
   );
+  const loadedMessages = useRef(messages);
+  loadedMessages.current = messages;
 
   const refresh = useCallback(() => {
     scheduleRefresh.current?.();
+  }, []);
+  const refreshReactions = useCallback((messageId: string) => {
+    scheduleRefresh.current?.(messageId);
   }, []);
 
   useEffect(() => {
@@ -76,25 +96,55 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
     let active = true;
     let refreshing = false;
     let needsRefresh = false;
+    const reactionIds = new Set<string>();
 
-    function enqueueRefresh() {
-      needsRefresh = true;
+    function schedule() {
       if (!active || timer || refreshing) return;
       timer = setTimeout(async () => {
         timer = undefined;
         refreshing = true;
-        // A query already in flight may have taken its snapshot before the event.
-        needsRefresh = queryClient.getQueryState(key)?.fetchStatus === "fetching";
         try {
-          await queryClient.invalidateQueries({ queryKey: key }, { cancelRefetch: false });
+          if (needsRefresh) {
+            // A query already in flight may have taken its snapshot before the event.
+            needsRefresh = queryClient.getQueryState(key)?.fetchStatus === "fetching";
+            await queryClient.invalidateQueries({ queryKey: key }, { cancelRefetch: false });
+          }
+          const ids = [...reactionIds].slice(0, 30);
+          ids.forEach((id) => reactionIds.delete(id));
+          if (ids.length) {
+            const reactions = await fetchMessageReactions(ids, userId).catch(() => undefined);
+            if (active && reactions && queryClient.getQueryState(key)?.fetchStatus === "fetching") {
+              await queryClient.refetchQueries({ queryKey: key, exact: true }, { cancelRefetch: false });
+            }
+            if (active && reactions) {
+              const updates = new Set(ids);
+              const apply = (rows: ThreadMessage[]) =>
+                rows.map((row) =>
+                  updates.has(row.id) ? { ...row, reactions: reactions.get(row.id) ?? [] } : row,
+                );
+              setHistory(apply);
+              queryClient.setQueryData<{
+                messages: ThreadMessage[];
+                olderCursor: ChatMessageCursor | null;
+              }>(key, (page) => page && { ...page, messages: apply(page.messages) });
+            }
+          }
         } finally {
           refreshing = false;
-          if (needsRefresh) enqueueRefresh();
+          if (needsRefresh || reactionIds.size) schedule();
         }
       }, 100);
     }
 
-    scheduleRefresh.current = enqueueRefresh;
+    scheduleRefresh.current = (reactionId) => {
+      if (reactionId) reactionIds.add(reactionId);
+      else needsRefresh = true;
+      schedule();
+    };
+    const refreshLoadedReactions = () => {
+      for (const item of loadedMessages.current) reactionIds.add(item.id);
+      if (reactionIds.size) schedule();
+    };
     const refreshStatus = () => {
       void queryClient.invalidateQueries({ queryKey: ["thread-status", matchId, userId] });
       void queryClient.invalidateQueries({ queryKey: ["shared-question", matchId, userId] });
@@ -113,8 +163,12 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "message_reactions" },
-        () => {
-          refresh();
+        (payload) => {
+          const record = payload?.eventType === "DELETE" ? payload.old : payload?.new;
+          const id = record?.message_id;
+          if (typeof id === "string" && loadedMessages.current.some((item) => item.id === id)) {
+            refreshReactions(id);
+          }
         },
       )
       .on(
@@ -126,11 +180,13 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
         if (state !== "SUBSCRIBED") return;
         refreshStatus();
         refresh();
+        refreshLoadedReactions();
       });
     const appState = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
       refreshStatus();
       refresh();
+      refreshLoadedReactions();
     });
     return () => {
       active = false;
@@ -139,7 +195,7 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
       appState.remove();
       void supabase.removeChannel(channel);
     };
-  }, [matchId, queryClient, refresh, userId]);
+  }, [matchId, queryClient, refresh, refreshReactions, userId]);
 
   async function loadOlder() {
     if (!olderCursor || historyLock.current) return;
@@ -167,6 +223,7 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
     olderFailed,
     loadOlder,
     refresh,
+    refreshReactions,
   };
 }
 

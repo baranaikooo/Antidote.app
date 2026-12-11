@@ -6,7 +6,8 @@ import { useThreadMessages } from "./thread-messages";
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
-  events: new Map<string, () => void>(),
+  fetchReactions: vi.fn(),
+  events: new Map<string, (payload?: { eventType: string; old?: object; new?: object }) => void>(),
 }));
 
 vi.mock("react-native", () => ({
@@ -15,6 +16,7 @@ vi.mock("react-native", () => ({
 
 vi.mock("./supabase", () => ({
   fetchChatMessages: mocks.fetch,
+  fetchMessageReactions: mocks.fetchReactions,
   supabase: {
     channel: () => ({
       on(_event: string, filter: { table: string }, callback: () => void) {
@@ -31,6 +33,43 @@ afterEach(() => {
   vi.useRealTimers();
   mocks.events.clear();
   mocks.fetch.mockReset();
+  mocks.fetchReactions.mockReset();
+});
+
+it("removes a reaction from paginated history after a realtime delete", async () => {
+  vi.useFakeTimers();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const olderCursor = { id: "recent", createdAt: "2026-12-10T00:00:00Z" };
+  mocks.fetch.mockResolvedValueOnce({ messages: [], olderCursor }).mockResolvedValueOnce({
+    messages: [
+      {
+        id: "older",
+        from: "them",
+        text: "Older",
+        ts: 1,
+        reactions: [{ emoji: "❤️", mine: true, count: 1 }],
+      },
+    ],
+    olderCursor: null,
+  });
+  mocks.fetchReactions.mockResolvedValue(new Map());
+  const wrapper = ({ children }: PropsWithChildren) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result, unmount } = renderHook(() => useThreadMessages("match", "me", true), { wrapper });
+  await act(async () => vi.advanceTimersByTimeAsync(10));
+  await act(async () => result.current.loadOlder());
+  expect(result.current.messages[0]?.reactions).toHaveLength(1);
+
+  await act(async () => {
+    mocks.events.get("message_reactions")!({ eventType: "DELETE", old: { message_id: "older" } });
+    await vi.advanceTimersByTimeAsync(120);
+  });
+  expect(mocks.fetchReactions).toHaveBeenCalledWith(["older"], "me");
+  expect(result.current.messages[0]?.reactions).toEqual([]);
+  expect(mocks.fetch).toHaveBeenCalledTimes(2);
+  unmount();
+  client.clear();
 });
 
 it("checks for new messages on reopen even while the cached page is fresh", async () => {
@@ -53,7 +92,12 @@ it("keeps the in-flight response and coalesces realtime events into one follow-u
   const page = { messages: [], olderCursor: null };
   let resolveFirst!: (result: typeof page) => void;
   mocks.fetch
-    .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirst = resolve;
+        }),
+    )
     .mockResolvedValue(page);
   const wrapper = ({ children }: PropsWithChildren) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>

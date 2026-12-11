@@ -72,7 +72,7 @@ import {
 import { ThreadPhoto } from "@/components/thread-photo";
 import { VideoAvatar } from "@/components/video-avatar";
 import { ThreadAction, ThreadSharedQuestion } from "@/components/thread-shared-question";
-import { ThreadVoicePlayer } from "@/components/thread-voice-player";
+import { ThreadHistoryVoice } from "@/components/thread-voice-player";
 import { useAuth } from "@/lib/auth-context";
 import {
   hasConversationPilotResponse,
@@ -255,7 +255,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
   onAnimatedEntry: (id: string) => void;
   onLongPress: (message: ChatMessage, rect: MessageAnchorRect | null, photo?: ImageSource) => void;
   onPreviewImage: (source: ImageSource) => void;
-  onPlayVoice: (id: string) => void;
+  onPlayVoice: (id: string) => void | false;
   onToggleReaction: (message: ChatMessage, emoji: string) => void;
 }) {
   const { palette } = useAppTheme();
@@ -430,9 +430,11 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
           (target === "Measurement" ? (
             <View style={{ minHeight: 66 }} />
           ) : (
-            <ThreadVoicePlayer
+            <ThreadHistoryVoice
               key={item.id}
               id={item.id}
+              userId={userId}
+              path={item.voicePath}
               url={item.media.url}
               duration={item.media.duration}
               label={mine ? "Tvoja hlasovka" : "Hlasová správa"}
@@ -611,6 +613,8 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [showInlineVideos, setShowInlineVideos] = useState(false);
   const [atLatest, setAtLatest] = useState(true);
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const voiceComposerOpen = useRef(Boolean(voiceId.current));
+  const questionRecorderOpen = useRef(false);
   const [reply, setReply] = useState<ThreadReply | null>(null);
   const [actionState, setActionState] = useState<{
     message: ChatMessage;
@@ -690,7 +694,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     },
   });
   const history = useThreadMessages(matchId, userId, active || statusQuery.isPending);
-  const { refresh: refreshHistory } = history;
+  const { refresh: refreshHistory, refreshReactions } = history;
   const confirmedIds = useMemo(
     () => new Set(history.messages.map((message) => message.id)),
     [history.messages],
@@ -845,11 +849,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         id: createUuid(),
         text,
         gif,
-        reply: gif ? undefined : reply?.text,
-        replyId: gif ? undefined : reply?.messageId,
+        reply: !gif || reply?.messageId ? reply?.text : undefined,
+        replyId: reply?.messageId,
       };
       setPhotoError(null);
-      if (!gif) setReply(null);
+      if (!gif || reply?.messageId) setReply(null);
       setSentMessages((previous) => [
         ...previous,
         {
@@ -875,13 +879,16 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     sendLock.current = true;
     setPhotoError(null);
     let id: string | undefined;
+    let localUri: string | undefined;
     try {
       const picked = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         quality: 0.7,
+        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
       });
       const uri = picked.assets?.[0]?.uri;
       if (picked.canceled || !uri) return;
+      localUri = uri;
       const pendingId = createUuid();
       id = pendingId;
       setSending(true);
@@ -915,12 +922,16 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           },
         ]),
       );
-      setReply((current) => (current === reply ? null : current));
+      if (reply?.messageId) setReply((current) => (current === reply ? null : current));
       refreshHistory();
       void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
       haptic("success");
     } catch (err) {
-      if (id) setSentMessages((previous) => previous.filter((message) => message.id !== id));
+      if (id) {
+        setSentMessages((previous) => previous.filter((message) => message.id !== id));
+        setPreviewPhoto((photo) => photo?.uri === localUri ? null : photo);
+        refreshHistory();
+      }
       setPhotoError(err instanceof Error ? err.message : "Fotku sa nepodarilo odoslať.");
       haptic("warning");
     } finally {
@@ -937,12 +948,12 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       try {
         await toggleMessageReaction(message.id, userId, emoji, mine);
         haptic("tap");
-        refreshHistory();
+        refreshReactions(message.id);
       } catch {
         haptic("error");
       }
     },
-    [haptic, refreshHistory, userId],
+    [haptic, refreshReactions, userId],
   );
 
   const sendVoice = useCallback(
@@ -960,7 +971,9 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           savedMsgDraft?.id === id ? savedMsgDraft.uri : uri,
           duration,
           id,
+          reply?.messageId,
         );
+        if (reply?.messageId) setReply((current) => (current === reply ? null : current));
         voiceId.current = null;
         setSavedMsgDraft(null);
         broadcastActivity(null);
@@ -980,7 +993,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         setSending(false);
       }
     },
-    [atLatest, broadcastActivity, chatUnlocked, haptic, jumpToLatest, matchId, queryClient, refreshHistory, savedMsgDraft, userId],
+    [atLatest, broadcastActivity, chatUnlocked, haptic, jumpToLatest, matchId, queryClient, refreshHistory, reply, savedMsgDraft, userId],
   );
 
   const backToInbox = () => {
@@ -1047,6 +1060,21 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       void history.loadOlder();
     }
   };
+  const playVoice = useCallback((id: string) => {
+    if (voiceComposerOpen.current || questionRecorderOpen.current) return false;
+    setPlayingId(id);
+  }, []);
+  const handleVoiceRecorderVisibility = useCallback((open: boolean) => {
+    voiceComposerOpen.current = open;
+    if (open) setPlayingId(null);
+  }, []);
+  const handleQuestionRecorderVisibility = useCallback((open: boolean) => {
+    questionRecorderOpen.current = open;
+    if (open) setPlayingId(null);
+  }, []);
+  const handleQuestionRecording = useCallback((recording: boolean) => {
+    broadcastActivity(recording ? "recording" : null);
+  }, [broadcastActivity]);
   const sharedQuestion = question && (
     <ThreadSharedQuestion
       matchId={matchId}
@@ -1054,8 +1082,9 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       question={question}
       name={partner?.name ?? "Druhá osoba"}
       playingId={isFocused ? playingId : null}
-      onPlay={setPlayingId}
-      onRecordingChange={(recording) => broadcastActivity(recording ? "recording" : null)}
+      onPlay={playVoice}
+      onRecordingChange={handleQuestionRecording}
+      onRecorderVisibility={handleQuestionRecorderVisibility}
       onReply={(answer) => setReply({ text: answer })}
     />
   );
@@ -1102,9 +1131,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const handleVoiceCancel = useCallback(() => {
     broadcastActivity(null);
   }, [broadcastActivity]);
-  const handleStopPlaying = useCallback(() => {
-    setPlayingId(null);
-  }, []);
   const handleToggleReaction = useCallback(
     (message: ChatMessage, emoji: string) => {
       void toggleReaction(message, emoji);
@@ -1139,11 +1165,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         onAnimatedEntry={handleAnimatedEntry}
         onLongPress={handleLongPressMessage}
         onPreviewImage={setPreviewPhoto}
-        onPlayVoice={setPlayingId}
+        onPlayVoice={playVoice}
         onToggleReaction={handleToggleReaction}
       />;
     },
-    [confirmedIds, deliverTextOrGif, failedSends, handleAnimatedEntry, handleLongPressMessage, handleToggleReaction, isFocused, localPhotoUris, messagesNewestFirst, photoSize, playingId, uploadingPhotoId, userId],
+    [confirmedIds, deliverTextOrGif, failedSends, handleAnimatedEntry, handleLongPressMessage, handleToggleReaction, isFocused, localPhotoUris, messagesNewestFirst, photoSize, playVoice, playingId, uploadingPhotoId, userId],
   );
 
   return (
@@ -1554,7 +1580,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               onSendVoice={sendVoice}
               onDraftChange={handleDraftChange}
               onVoiceCancel={handleVoiceCancel}
-              onStopPlaying={handleStopPlaying}
+              onVoiceRecorderVisibility={handleVoiceRecorderVisibility}
               onBroadcastActivity={broadcastActivity}
               onHeightChange={handleComposerHeight}
             />

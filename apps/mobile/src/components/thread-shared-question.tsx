@@ -91,7 +91,7 @@ function QuestionRecording({
     refetchInterval: 8 * 60_000,
     gcTime: 8 * 60_000,
   });
-  if (url.isError) {
+  if (url.isError && !url.data) {
     return <ThreadAction label="Načítať nahrávku znova" onPress={() => void url.refetch()} />;
   }
   if (!url.data)
@@ -117,6 +117,7 @@ export function ThreadSharedQuestion({
   onPlay,
   onReply,
   onRecordingChange,
+  onRecorderVisibility,
 }: {
   question: SharedQuestion;
   matchId: string;
@@ -126,6 +127,7 @@ export function ThreadSharedQuestion({
   onPlay: (id: string) => void;
   onReply: (answer: string) => void;
   onRecordingChange?: (recording: boolean) => void;
+  onRecorderVisibility?: (open: boolean) => void;
 }) {
   const { palette } = useAppTheme();
   const haptic = useHaptic();
@@ -143,6 +145,12 @@ export function ThreadSharedQuestion({
   const partner = question.partner_voice_path;
   const legacyPartnerAnswer = question.partner_answer;
   const showEditor = question.required || editing;
+  const recorderVisible = recording && question.voice_required === true && !question.skipped && !own;
+
+  useEffect(() => {
+    onRecorderVisibility?.(recorderVisible);
+    return () => onRecorderVisibility?.(false);
+  }, [onRecorderVisibility, recorderVisible]);
 
   useEffect(() => {
     if (!own || !draft) return;
@@ -329,7 +337,10 @@ export function ThreadSharedQuestion({
             <ThreadAction
               label="Nahrať odpoveď"
               primary
-              onPress={() => setRecording(true)}
+              onPress={() => {
+                onRecorderVisibility?.(true);
+                setRecording(true);
+              }}
               icon={<Mic size={17} color={palette.accentForeground} />}
             />
           </>
