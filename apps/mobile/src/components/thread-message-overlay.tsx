@@ -1,6 +1,6 @@
 import { MESSAGE_REACTION_EMOJIS, type ChatMessage } from "@antidote/shared";
 import { Image, type ImageSource } from "expo-image";
-import { Maximize2, Mic, Reply, Share2 } from "lucide-react-native";
+import { Maximize2, Reply, Share2 } from "lucide-react-native";
 import React, { useEffect } from "react";
 import {
   BackHandler,
@@ -20,6 +20,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MotionPressable } from "@/components/motion-pressable";
+import { ThreadVoiceWaveformPreview } from "@/components/thread-voice-player";
 import { useAppTheme } from "@/lib/theme-context";
 
 export type MessageAnchorRect = {
@@ -252,6 +253,7 @@ export function ThreadMessageOverlay({
               {
                 alignSelf: mine ? "flex-end" : "flex-start",
                 maxWidth: "84%",
+                width: isAudio && anchorRect ? anchorRect.width : isAudio ? "82%" : undefined,
                 backgroundColor:
                   (isImage || isGif) && !hasText
                     ? "transparent"
@@ -284,11 +286,8 @@ export function ThreadMessageOverlay({
               />
             )}
             {isAudio && (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Mic
-                  size={16}
-                  color={accentBubble ? palette.accentForeground : palette.accentInk}
-                />
+              <View style={{ gap: 4 }}>
+                <ThreadVoiceWaveformPreview id={message.id} color={palette.mutedForeground} />
                 <Text
                   style={{
                     color: accentBubble ? palette.accentForeground : palette.foreground,

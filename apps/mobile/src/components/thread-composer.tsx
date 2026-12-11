@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { Image as ImageIcon, Mic, Reply, Send, X } from "lucide-react-native";
+import { Image as ImageIcon, Mic, Reply, X } from "lucide-react-native";
 import React, {
   memo,
   useCallback,
@@ -27,6 +27,9 @@ import Animated, {
   FadeOutDown,
   LinearTransition,
   ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
@@ -70,7 +73,10 @@ const drawerEnter = FadeInDown.duration(180).easing(pillEaseOut).reduceMotion(Re
 const drawerExit = FadeOutDown.duration(130).easing(pillEaseIn).reduceMotion(ReduceMotion.System);
 const composerActionSize = 44;
 const composerActionGap = 2;
-const composerTrailingWidth = 2 * composerActionSize + composerActionGap;
+const mediaActionsWidth = 2 * composerActionSize + composerActionGap;
+const sendActionWidth = 72;
+const actionEnter = FadeIn.duration(150).easing(pillEaseOut).reduceMotion(ReduceMotion.System);
+const actionExit = FadeOut.duration(100).easing(pillEaseIn).reduceMotion(ReduceMotion.System);
 
 function GifIcon({ color }: { color: string }) {
   return (
@@ -147,6 +153,7 @@ export const ThreadComposer = memo(function ThreadComposer({
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [visibleReply, setVisibleReply] = useState<ThreadReply | null>(null);
   const [input, setInput] = useState("");
+  const [focused, setFocused] = useState(false);
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(initialShowVoiceRecorder);
   const [showGifs, setShowGifs] = useState(false);
   const [gifQuery, setGifQuery] = useState("");
@@ -235,6 +242,18 @@ export const ThreadComposer = memo(function ThreadComposer({
 
   const hasText = input.trim().length > 0;
   const replyPreview = visibleReply === reply ? reply : null;
+  const actionWidth = useSharedValue(mediaActionsWidth);
+
+  useEffect(() => {
+    const target = hasText ? sendActionWidth : showVoiceRecorder ? 0 : mediaActionsWidth;
+    actionWidth.set(withTiming(target, {
+      duration: 200,
+      easing: pillEaseOut,
+      reduceMotion: ReduceMotion.System,
+    }));
+  }, [actionWidth, hasText, showVoiceRecorder]);
+
+  const actionRailStyle = useAnimatedStyle(() => ({ width: actionWidth.get() }));
 
   const submitText = () => {
     const trimmed = input.trim();
@@ -353,7 +372,7 @@ export const ThreadComposer = memo(function ThreadComposer({
             borderRadius: 28,
             borderCurve: "continuous",
             borderWidth: 1,
-            borderColor: palette.border,
+            borderColor: focused ? palette.inkBorder : palette.border,
             paddingHorizontal: 4,
             paddingVertical: 3,
             gap: composerActionGap,
@@ -370,12 +389,12 @@ export const ThreadComposer = memo(function ThreadComposer({
                 width: composerActionSize,
                 height: composerActionSize,
                 borderRadius: 22,
-                backgroundColor: palette.accent,
+                backgroundColor: palette.surface,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <ImageIcon size={20} color={palette.accentForeground} />
+              <ImageIcon size={20} color={palette.accentInk} />
             </MotionPressable>
           )}
 
@@ -385,10 +404,16 @@ export const ThreadComposer = memo(function ThreadComposer({
             accessibilityLabel="Správa"
             value={input}
             onChangeText={(next) => {
+              const typing = next.trim().length > 0;
               setInput(next);
-              onBroadcastActivity(next.trim().length > 0 ? "typing" : null);
+              if (typing) setShowGifs(false);
+              onBroadcastActivity(typing ? "typing" : null);
             }}
-            onBlur={() => onBroadcastActivity(null)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => {
+              setFocused(false);
+              onBroadcastActivity(null);
+            }}
             multiline
             blurOnSubmit={false}
             maxLength={2000}
@@ -407,26 +432,22 @@ export const ThreadComposer = memo(function ThreadComposer({
             }}
           />
 
-          <View
-            style={{
-              width: composerTrailingWidth,
-              height: composerActionSize,
-              flexDirection: "row",
-              justifyContent: "flex-end",
-              gap: composerActionGap,
-            }}
-          >
+          <Animated.View style={[{ height: composerActionSize }, actionRailStyle]}>
             {!hasText && !showVoiceRecorder && (
-              <>
+              <Animated.View
+                entering={actionEnter}
+                exiting={actionExit}
+                style={{ position: "absolute", right: 0, flexDirection: "row", gap: composerActionGap }}
+              >
                 <MotionPressable
                   accessibilityRole="button"
                   accessibilityLabel="Nahrať hlasovú správu"
-                  hitSlop={4}
                   disabled={sending}
                   onPress={() => {
                     haptic("tap");
                     onVoiceRecorderVisibility?.(true);
                     setShowGifs(false);
+                    void KeyboardController.dismiss();
                     setShowVoiceRecorder(true);
                   }}
                   style={{
@@ -442,7 +463,7 @@ export const ThreadComposer = memo(function ThreadComposer({
                 <MotionPressable
                   accessibilityRole="button"
                   accessibilityLabel="GIFy"
-                  hitSlop={4}
+                  accessibilityState={{ expanded: showGifs }}
                   onPress={() => {
                     haptic("tap");
                     setShowGifs((v) => !v);
@@ -451,40 +472,42 @@ export const ThreadComposer = memo(function ThreadComposer({
                     width: composerActionSize,
                     height: composerActionSize,
                     borderRadius: 20,
-                    backgroundColor: showGifs ? palette.accent : "transparent",
+                    backgroundColor: showGifs ? palette.secondary : "transparent",
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <GifIcon color={showGifs ? palette.accentForeground : palette.foreground} />
+                  <GifIcon color={palette.foreground} />
                 </MotionPressable>
-              </>
+              </Animated.View>
             )}
 
             {hasText && (
-              <MotionPressable
-                accessibilityRole="button"
-                accessibilityLabel="Odoslať správu"
-                hitSlop={4}
-                onPress={submitText}
-                disabled={sending}
-                style={{
-                  width: composerTrailingWidth,
-                  height: composerActionSize,
-                  borderRadius: 22,
-                  backgroundColor: palette.accent,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                {sending ? (
-                  <ActivityIndicator size="small" color={palette.accentForeground} />
-                ) : (
-                  <Send size={19} color={palette.accentForeground} />
-                )}
-              </MotionPressable>
+              <Animated.View entering={actionEnter} exiting={actionExit} style={{ position: "absolute", right: 0 }}>
+                <MotionPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Odoslať správu"
+                  onPress={submitText}
+                  disabled={sending}
+                  style={{
+                    width: sendActionWidth,
+                    height: composerActionSize,
+                    borderRadius: 22,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {sending ? (
+                    <ActivityIndicator size="small" color={palette.accentInk} />
+                  ) : (
+                    <Text style={{ color: palette.accentInk, fontSize: 14, fontWeight: "700" }}>
+                      Odoslať
+                    </Text>
+                  )}
+                </MotionPressable>
+              </Animated.View>
             )}
-          </View>
+          </Animated.View>
         </View>
       )}
 

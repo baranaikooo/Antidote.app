@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ThreadVoicePlayer } from "./thread-voice-player";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { signChatVoice } from "@/lib/supabase";
+import { ThreadHistoryVoice, ThreadVoicePlayer } from "./thread-voice-player";
 
 const mocks = vi.hoisted(() => ({
   source: vi.fn(),
@@ -166,6 +168,30 @@ describe("ThreadVoicePlayer", () => {
     } finally {
       mocks.buffering = false;
     }
+  });
+
+  it("shows a waveform before a legacy message has a signed audio URL", async () => {
+    const client = new QueryClient();
+    const resolveLater = Promise.withResolvers<string>();
+    vi.mocked(signChatVoice).mockReturnValueOnce(resolveLater.promise);
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <ThreadHistoryVoice
+          id="legacy"
+          userId="user-1"
+          path="legacy.m4a"
+          url=""
+          duration={0}
+          label="Hlasová správa"
+          active={false}
+          onActivate={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Načítavam hlasovku…")).toBeTruthy();
+    expect(container.querySelectorAll("[data-opacity]")).toHaveLength(28);
+    resolveLater.resolve("https://cdn.example/voice.m4a");
+    expect(await screen.findByLabelText("Priebeh · Hlasová správa")).toBeTruthy();
   });
 
   it("plays on the same retry tap after refreshing an expired voice link", async () => {
