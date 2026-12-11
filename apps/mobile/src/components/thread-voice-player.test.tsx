@@ -1,9 +1,18 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ThreadVoicePlayer } from "./thread-voice-player";
 
-const mocks = vi.hoisted(() => ({ source: vi.fn(), setAudioMode: vi.fn(), playing: true }));
+const mocks = vi.hoisted(() => ({
+  source: vi.fn(),
+  setAudioMode: vi.fn(),
+  play: vi.fn(),
+  replace: vi.fn(),
+  withTiming: vi.fn((target: number) => target),
+  playing: true,
+  buffering: false,
+  error: null as string | null,
+}));
 
 vi.mock("expo-audio", () => ({
   getRecordingPermissionsAsync: vi.fn().mockResolvedValue({ granted: false }),
@@ -13,10 +22,10 @@ vi.mock("expo-audio", () => ({
     return {
       isAudioSamplingSupported: false,
       currentTime: 0,
-      play: vi.fn(),
+      play: mocks.play,
       pause: vi.fn(),
       seekTo: vi.fn(),
-      replace: vi.fn(),
+      replace: mocks.replace,
       setPlaybackRate: vi.fn(),
       addListener: () => ({ remove: vi.fn() }),
     };
@@ -26,8 +35,23 @@ vi.mock("expo-audio", () => ({
     duration: 10,
     currentTime: 5,
     didJustFinish: false,
-    error: null,
+    isBuffering: mocks.buffering,
+    error: mocks.error,
   }),
+}));
+
+vi.mock("react-native-reanimated", () => ({
+  default: { View: ({ children }: { children: React.ReactNode }) => <div>{children}</div> },
+  Easing: { linear: (value: number) => value },
+  withTiming: mocks.withTiming,
+  useAnimatedStyle: (read: () => unknown) => read(),
+  useSharedValue: (initial: number) => {
+    const value = React.useRef(initial);
+    return React.useMemo(() => ({
+      get: () => value.current,
+      set: (next: number) => { value.current = next; },
+    }), []);
+  },
 }));
 
 vi.mock("lucide-react-native", () => {
@@ -115,26 +139,58 @@ describe("ThreadVoicePlayer", () => {
       "50",
     );
   });
-  it("renders varied Instagram-style waveform bars and live playback progress", () => {
-    const { container } = render(
-      <ThreadVoicePlayer
-        id="voice-msg-1"
-        url="https://cdn.example/voice.m4a"
-        label="Hlasová správa"
-        duration={10}
-        active
-        onActivate={vi.fn()}
-      />,
-    );
+  it("fills matching waveform bars and stops advancing during buffering", () => {
+    const props = {
+      id: "voice-msg-1",
+      url: "https://cdn.example/voice.m4a",
+      label: "Hlasová správa",
+      active: true,
+      onActivate: vi.fn(),
+    };
+    const { container, rerender } = render(<ThreadVoicePlayer {...props} />);
+    expect(mocks.withTiming).toHaveBeenLastCalledWith(0.51, expect.objectContaining({ duration: 100 }));
+    expect(screen.getByLabelText("Priebeh · Hlasová správa").getAttribute("data-progress")).toBe("50");
+    const bars = [...container.querySelectorAll("[data-opacity]")];
+    const heights = (layer: Element[]) => layer.map((bar) => Number(bar.getAttribute("data-height")));
+    expect(bars).toHaveLength(56);
+    expect(heights(bars.slice(28))).toEqual(heights(bars.slice(0, 28)));
+    expect(new Set(heights(bars.slice(0, 28)).map(Math.round)).size).toBeGreaterThan(4);
+    expect(bars[0]?.getAttribute("data-opacity")).toBe("0.32");
+    expect(bars[28]?.getAttribute("data-opacity")).toBe("1");
 
-    const slider = screen.getByLabelText("Priebeh · Hlasová správa");
-    expect(slider.getAttribute("data-progress")).toBe("50");
+    mocks.buffering = true;
+    mocks.withTiming.mockClear();
+    try {
+      rerender(<ThreadVoicePlayer {...props} />);
+      expect(mocks.withTiming).not.toHaveBeenCalled();
+    } finally {
+      mocks.buffering = false;
+    }
+  });
 
-    const barEls = Array.from(container.querySelectorAll("[data-opacity]"));
-    const bars = barEls.map((el) => Number(el.getAttribute("data-height")));
-    expect(bars.length).toBe(28);
-    expect(new Set(bars.map((h) => Math.round(h))).size).toBeGreaterThan(4);
-    expect(barEls[0]?.getAttribute("data-opacity")).toBe("1");
-    expect(barEls[27]?.getAttribute("data-opacity")).toBe("0.32");
+  it("plays on the same retry tap after refreshing an expired voice link", async () => {
+    mocks.playing = false;
+    mocks.error = "Link expired";
+    const freshUrl = "https://cdn.example/voice.m4a?token=fresh";
+    const reload = vi.fn().mockResolvedValue(freshUrl);
+    try {
+      render(
+        <ThreadVoicePlayer
+          id="expired-voice"
+          url="https://cdn.example/voice.m4a?token=expired"
+          label="Hlasová správa"
+          active
+          onActivate={() => undefined}
+          onReload={reload}
+        />,
+      );
+      fireEvent.click(screen.getByLabelText("Prehrať · Hlasová správa"));
+      await waitFor(() => expect(mocks.play).toHaveBeenCalledOnce());
+      expect(reload).toHaveBeenCalledOnce();
+      expect(mocks.replace).toHaveBeenCalledWith(freshUrl);
+    } finally {
+      mocks.playing = true;
+      mocks.error = null;
+    }
   });
 });

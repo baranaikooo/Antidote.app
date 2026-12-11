@@ -230,6 +230,12 @@ vi.mock("react-native-keyboard-controller", () => ({
   KeyboardGestureArea: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   KeyboardStickyView: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
+vi.mock("react-native-gesture-handler", () => ({
+  GestureHandlerRootView: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("react-native-worklets", () => ({
+  scheduleOnRN: (callback: () => void) => callback(),
+}));
 vi.mock("react-native-reanimated", () => {
   const makeBuilder = () => {
     const builder: Record<string, unknown> = {};
@@ -248,6 +254,7 @@ vi.mock("react-native-reanimated", () => {
       Text: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
       View: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
     },
+    cancelAnimation: vi.fn(),
     Easing: { bezier: () => () => 0 },
     FadeIn: makeBuilder(),
     FadeInDown: makeBuilder(),
@@ -264,7 +271,7 @@ vi.mock("react-native-reanimated", () => {
     withRepeat: (v: number) => v,
     withSequence: (...args: number[]) => args[0] ?? 0,
     withSpring: (v: number) => v,
-    withTiming: (v: number) => v,
+    withTiming: (v: number, _config?: unknown, complete?: (finished: boolean) => void) => { complete?.(true); return v; },
   };
 });
 vi.mock("react-native-svg", () => ({

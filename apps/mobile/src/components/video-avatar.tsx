@@ -2,7 +2,7 @@ import { useEvent } from "expo";
 import { useFocusEffect } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import React, { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { ResonanceAvatar } from "@/components/resonance-avatar";
 import {
   SNIPPET_SECONDS,
@@ -103,7 +103,7 @@ export function VideoAvatar({
   unread?: boolean;
   paused?: boolean;
   size?: number;
-  onPress?: () => void;
+  onPress?: (event: GestureResponderEvent) => void;
   accessibilityLabel?: string;
 }) {
   const { palette } = useAppTheme();

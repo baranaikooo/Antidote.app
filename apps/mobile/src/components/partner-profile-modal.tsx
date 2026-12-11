@@ -1,6 +1,6 @@
 import { PRIORITY_CATEGORIES, type ConversationPartner } from "@antidote/shared";
 import { Compass, MapPin, MessageCircle, ShieldCheck, X } from "lucide-react-native";
-import React, { useEffect } from "react";
+import React from "react";
 import {
   Modal,
   Pressable,
@@ -10,22 +10,19 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import Animated, {
-  ReduceMotion,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { MotionPressable } from "@/components/motion-pressable";
 import { StoryMomentsCard } from "@/components/story-moments-card";
 import { useAppTheme } from "@/lib/theme-context";
+import { useChatModalMotion } from "@/lib/use-chat-modal-motion";
 import { typography } from "@/typography";
 
 export function PartnerProfileModal({
   visible,
+  origin,
   partner,
   videos,
   viewerTopPriority,
@@ -34,6 +31,7 @@ export function PartnerProfileModal({
   onMessagePress,
 }: {
   visible: boolean;
+  origin?: { x: number; y: number };
   partner: ConversationPartner | null | undefined;
   videos: string[];
   viewerTopPriority?: string | null;
@@ -43,38 +41,20 @@ export function PartnerProfileModal({
 }) {
   const { palette, isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const { height: screenHeight } = useWindowDimensions();
-  const reduceMotion = useReducedMotion();
-  const progress = useSharedValue(0);
-
-  useEffect(() => {
-    if (!visible) {
-      progress.set(0);
-      return;
-    }
-    if (reduceMotion) {
-      progress.set(1);
-      return;
-    }
-    progress.set(0);
-    progress.set(
-      withSpring(1, {
-        damping: 26,
-        stiffness: 300,
-        mass: 0.85,
-        reduceMotion: ReduceMotion.System,
-      }),
-    );
-  }, [progress, reduceMotion, visible]);
-
-  const backdropStyle = useAnimatedStyle(() => ({
-    opacity: progress.get(),
-  }));
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const { progress, onShow, dismiss } = useChatModalMotion(visible && Boolean(partner), onClose);
+  const offsetX = origin ? Math.max(-48, Math.min(48, (origin.x - screenWidth / 2) * 0.28)) : 0;
+  const offsetY = origin ? Math.max(-72, Math.min(72, (origin.y - screenHeight / 2) * 0.24)) : 28;
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
   const cardStyle = useAnimatedStyle(() => {
     const p = progress.get();
     return {
       opacity: p,
-      transform: [{ translateY: (1 - p) * 42 }, { scale: 0.94 + p * 0.06 }],
+      transform: [
+        { translateX: (1 - p) * offsetX },
+        { translateY: (1 - p) * offsetY },
+        { scale: 0.86 + p * 0.14 },
+      ],
     };
   });
 
@@ -85,9 +65,9 @@ export function PartnerProfileModal({
     viewerTopPriority && partner.top_priority && viewerTopPriority === partner.top_priority,
   );
   const reflection = partner.shared_reflection?.trim();
-  const maxCardHeight = Math.max(
-    420,
-    Math.min(screenHeight - insets.top - insets.bottom - 36, Math.round(screenHeight * 0.84)),
+  const maxCardHeight = Math.min(
+    screenHeight - insets.top - insets.bottom - 28,
+    Math.round(screenHeight * 0.84),
   );
   const identityText = `${partner.name}${partner.age > 0 ? `, ${partner.age}` : ""}`;
 
@@ -97,9 +77,10 @@ export function PartnerProfileModal({
       transparent
       statusBarTranslucent
       animationType="none"
-      onRequestClose={onClose}
+      onShow={onShow}
+      onRequestClose={() => dismiss()}
     >
-      <View
+      <GestureHandlerRootView
         accessibilityViewIsModal
         style={[
           StyleSheet.absoluteFill,
@@ -124,7 +105,7 @@ export function PartnerProfileModal({
         >
           <Pressable
             accessible={false}
-            onPress={onClose}
+            onPress={() => dismiss()}
             style={StyleSheet.absoluteFill}
           />
         </Animated.View>
@@ -247,7 +228,7 @@ export function PartnerProfileModal({
                 accessibilityRole="button"
                 accessibilityLabel="Zavrieť profil"
                 hitSlop={8}
-                onPress={onClose}
+                onPress={() => dismiss()}
                 style={{
                   position: "absolute",
                   top: 20,
@@ -434,10 +415,7 @@ export function PartnerProfileModal({
             <MotionPressable
               accessibilityRole="button"
               accessibilityLabel="Napísať správu"
-              onPress={() => {
-                onClose();
-                onMessagePress?.();
-              }}
+              onPress={() => dismiss(onMessagePress)}
               style={{
                 width: 54,
                 height: 54,
@@ -454,7 +432,7 @@ export function PartnerProfileModal({
             </MotionPressable>
           </View>
         </Animated.View>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

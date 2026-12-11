@@ -23,6 +23,7 @@ import {
   Text,
   View,
   useWindowDimensions,
+  type GestureResponderEvent,
   type ScrollViewProps,
 } from "react-native";
 import {
@@ -621,7 +622,8 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     rect: MessageAnchorRect | null;
     photo?: ImageSource;
   } | null>(null);
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileOrigin, setProfileOrigin] = useState<{ x: number; y: number } | null>();
+  const profileModalOpen = profileOrigin !== undefined;
   const [previewPhoto, setPreviewPhoto] = useState<ImageSource | null>(null);
   const [uploadingPhotoId, setUploadingPhotoId] = useState<string | null>(null);
   const mountTimeRef = useRef(Date.now());
@@ -1099,11 +1101,13 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const handleAnimatedEntry = useCallback((messageId: string) => {
     animatedIdsRef.current.add(messageId);
   }, []);
-  const openPartnerProfile = useCallback(() => {
+  const openPartnerProfile = useCallback((event?: GestureResponderEvent) => {
     if (!partner) return;
     haptic("tap");
     setPlayingId(null);
-    setProfileModalOpen(true);
+    const x = event?.nativeEvent.pageX;
+    const y = event?.nativeEvent.pageY;
+    setProfileOrigin(typeof x === "number" && typeof y === "number" ? { x, y } : null);
   }, [haptic, partner]);
   const handleReplyFromOverlay = useCallback((message: ChatMessage) => {
     const snippet =
@@ -1671,11 +1675,12 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       {active && (
         <PartnerProfileModal
           visible={profileModalOpen}
+          origin={profileOrigin ?? undefined}
           partner={partner}
           videos={status.is_unlocked ? (videosQuery.data ?? []) : []}
           viewerTopPriority={profile?.topPriority}
           sharedQuestionText={question && !question.skipped ? question.question : null}
-          onClose={() => setProfileModalOpen(false)}
+          onClose={() => setProfileOrigin(undefined)}
           onMessagePress={handleMessageFromProfile}
         />
       )}
