@@ -2,7 +2,7 @@ import type { ChatMessage } from "@antidote/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { fetchChatMessages, supabase, type ChatMessageCursor } from "./supabase";
+import { fetchChatMessages, supabase, type ChatMessageCursor, type ThreadMessage } from "./supabase";
 
 function compareMessages(a: ChatMessage, b: ChatMessage) {
   if (a.ts !== b.ts) return a.ts - b.ts;
@@ -12,7 +12,7 @@ function compareMessages(a: ChatMessage, b: ChatMessage) {
   return a.id.localeCompare(b.id);
 }
 
-export function mergeThreadMessages(previous: ChatMessage[], incoming: ChatMessage[]) {
+export function mergeThreadMessages(previous: ThreadMessage[], incoming: ThreadMessage[]) {
   const byId = new Map(previous.map((message) => [message.id, message]));
   for (const message of incoming) byId.set(message.id, message);
   return [...byId.values()].sort(compareMessages);
@@ -22,7 +22,7 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
   const queryClient = useQueryClient();
   const scheduleRefresh = useRef<(() => void) | null>(null);
   const historyLock = useRef(false);
-  const [history, setHistory] = useState<ChatMessage[]>([]);
+  const [history, setHistory] = useState<ThreadMessage[]>([]);
   const [historyCursor, setHistoryCursor] = useState<ChatMessageCursor | null>();
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderFailed, setOlderFailed] = useState(false);
@@ -34,7 +34,7 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
     refetchOnMount: "always",
     queryFn: async ({ signal }) => {
       const previous = queryClient.getQueryData<{
-        messages: ChatMessage[];
+        messages: ThreadMessage[];
         olderCursor: ChatMessageCursor | null;
       }>(queryKey);
       const marker = previous?.messages.at(-1);

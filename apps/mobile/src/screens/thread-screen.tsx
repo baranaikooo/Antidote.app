@@ -1,6 +1,6 @@
 import { FlashList, type FlashListRef, type ListRenderItem } from "@shopify/flash-list";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Image } from "expo-image";
+import { Image, type ImageSource } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import {
@@ -22,6 +22,7 @@ import {
   ScrollView,
   Text,
   View,
+  useWindowDimensions,
   type ScrollViewProps,
 } from "react-native";
 import {
@@ -68,6 +69,7 @@ import {
   ThreadMessageOverlay,
   type MessageAnchorRect,
 } from "@/components/thread-message-overlay";
+import { ThreadPhoto } from "@/components/thread-photo";
 import { VideoAvatar } from "@/components/video-avatar";
 import { ThreadAction, ThreadSharedQuestion } from "@/components/thread-shared-question";
 import { ThreadVoicePlayer } from "@/components/thread-voice-player";
@@ -93,12 +95,28 @@ import {
   supabase,
   toggleMessageReaction,
   uploadVoiceMessageFile,
+  type ThreadMessage,
 } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { mergeThreadMessages, useThreadMessages, useThreadPresence } from "@/lib/thread-messages";
 import { createUuid } from "@/lib/uuid";
 
 const keepLatestOffset = { disabled: true };
+const chatDay = new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "short", year: "numeric" });
+const chatTime = new Intl.DateTimeFormat("sk-SK", { hour: "2-digit", minute: "2-digit" });
+const groupWindowMs = 2 * 60_000;
+const timeDividerMs = 30 * 60_000;
+
+function isSameDay(a: number, b: number) {
+  return new Date(a).toDateString() === new Date(b).toDateString();
+}
+
+function joinsBubble(a: ThreadMessage, b?: ThreadMessage) {
+  return Boolean(
+    b && a.from === b.from && !a.media && !b.media && !a.replyContext && !b.replyContext &&
+    Math.abs(a.ts - b.ts) < groupWindowMs && isSameDay(a.ts, b.ts),
+  );
+}
 type OptionPanel = "menu" | "confirm" | "report";
 
 const chatEaseOut = Easing.bezier(0.22, 1, 0.36, 1);
@@ -173,11 +191,8 @@ function PartnerTypingBubble({ kind }: { kind: "typing" | "recording" }) {
       exiting={activityExit}
       style={{
         alignSelf: "flex-start",
-        backgroundColor: palette.surface,
-        borderWidth: 1.5,
-        borderColor: palette.inkBorder,
+        backgroundColor: palette.muted,
         borderRadius: 20,
-        borderBottomLeftRadius: 4,
         borderCurve: "continuous",
         paddingHorizontal: 14,
         paddingVertical: kind === "recording" ? 9 : 12,
@@ -207,6 +222,13 @@ function PartnerTypingBubble({ kind }: { kind: "typing" | "recording" }) {
 const ThreadMessageRow = memo(function ThreadMessageRow({
   item,
   target,
+  userId,
+  photoSize,
+  photoUploading,
+  localPhotoUri,
+  joinsOlder,
+  joinsNewer,
+  timeDivider,
   isAudioActive,
   shouldAnimateEntry,
   failedAttempt,
@@ -217,15 +239,22 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
   onPlayVoice,
   onToggleReaction,
 }: {
-  item: ChatMessage;
+  item: ThreadMessage;
   target: string;
+  userId: string;
+  photoSize: number;
+  photoUploading: boolean;
+  localPhotoUri?: string;
+  joinsOlder: boolean;
+  joinsNewer: boolean;
+  timeDivider?: string;
   isAudioActive: boolean;
   shouldAnimateEntry: boolean;
   failedAttempt?: SendAttempt;
   onRetry: (attempt: SendAttempt) => void;
   onAnimatedEntry: (id: string) => void;
-  onLongPress: (message: ChatMessage, rect: MessageAnchorRect | null) => void;
-  onPreviewImage: (url: string) => void;
+  onLongPress: (message: ChatMessage, rect: MessageAnchorRect | null, photo?: ImageSource) => void;
+  onPreviewImage: (source: ImageSource) => void;
   onPlayVoice: (id: string) => void;
   onToggleReaction: (message: ChatMessage, emoji: string) => void;
 }) {
@@ -274,21 +303,35 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
     };
   });
 
-  const triggerLongPress = () => {
+  const triggerLongPress = (photo?: ImageSource) => {
     const node = bubbleRef.current;
     if (node && typeof node.measureInWindow === "function") {
       node.measureInWindow((x, y, width, height) => {
-        onLongPress(item, width > 0 && height > 0 ? { x, y, width, height } : null);
+        onLongPress(item, width > 0 && height > 0 ? { x, y, width, height } : null, photo);
       });
       return;
     }
-    onLongPress(item, null);
+    onLongPress(item, null, photo);
   };
 
   return (
+    <>
+      {timeDivider && (
+        <Text
+          style={{
+            alignSelf: "center",
+            color: palette.mutedForeground,
+            fontSize: 12,
+            marginTop: 16,
+            marginBottom: 12,
+          }}
+        >
+          {timeDivider}
+        </Text>
+      )}
     <Animated.View
       style={[
-        { alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "88%", marginBottom: 10 },
+        { alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "84%", marginBottom: joinsNewer ? 3 : 10 },
         rowAnimatedStyle,
       ]}
     >
@@ -316,7 +359,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
               );
             }
           }}
-          onLongPress={failedAttempt ? undefined : triggerLongPress}
+          onLongPress={failedAttempt || item.media?.kind === "image" ? undefined : () => triggerLongPress()}
           delayLongPress={240}
           style={{
             width: audio ? "100%" : undefined,
@@ -326,15 +369,15 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
                 ? palette.accent
                 : mine
                   ? palette.secondary
-                  : palette.surface,
-            borderWidth: visualOnly ? 0 : 1.5,
-            borderColor: visualOnly ? "transparent" : palette.inkBorder,
-            borderRadius: 20,
-            borderBottomRightRadius: visualOnly ? 20 : mine ? 4 : 20,
-            borderBottomLeftRadius: visualOnly ? 20 : mine ? 20 : 4,
+                  : palette.muted,
+            borderRadius: 21,
+            borderTopRightRadius: mine && joinsOlder ? 7 : 21,
+            borderBottomRightRadius: mine && joinsNewer ? 7 : 21,
+            borderTopLeftRadius: !mine && joinsOlder ? 7 : 21,
+            borderBottomLeftRadius: !mine && joinsNewer ? 7 : 21,
             borderCurve: "continuous",
             paddingHorizontal: visualOnly ? 0 : 14,
-            paddingVertical: visualOnly ? 0 : 10,
+            paddingVertical: visualOnly ? 0 : 9,
             gap: 6,
           }}
         >
@@ -354,31 +397,34 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
           </Text>
         )}
 
-        {item.media?.kind === "gif" && (
+        {item.media?.kind === "gif" && (target === "Measurement" ? (
+          <View style={{ width: 180, height: 140 }} />
+        ) : (
           <Image
             accessibilityLabel={item.media.label ?? "GIF"}
             source={{ uri: item.media.url }}
+            recyclingKey={item.id}
+            cachePolicy="memory-disk"
             style={{ width: 180, height: 140, borderRadius: 12 }}
             contentFit="contain"
           />
-        )}
+        ))}
 
-        {item.media?.kind === "image" && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Zväčšiť fotku"
-            style={{ alignSelf: "center" }}
-            onPress={() => onPreviewImage(item.media!.url)}
+        {item.media?.kind === "image" && (target === "Measurement" ? (
+          <View style={{ width: photoSize, height: photoSize }} />
+        ) : (
+          <ThreadPhoto
+            key={item.id}
+            id={item.id}
+            userId={userId}
+            imagePath={item.imagePath}
+            localUri={localPhotoUri || item.media.url}
+            size={photoSize}
+            uploading={photoUploading}
+            onPreview={onPreviewImage}
             onLongPress={triggerLongPress}
-          >
-            <Image
-              accessibilityLabel={item.media.label ?? "Fotka"}
-              source={{ uri: item.media.url }}
-              style={{ width: 220, height: 220, borderRadius: 18 }}
-              contentFit="cover"
-            />
-          </Pressable>
-        )}
+          />
+        ))}
 
         {item.media?.kind === "audio" &&
           (target === "Measurement" ? (
@@ -401,8 +447,8 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
             selectable
             style={{
               color: accentBubble ? palette.accentForeground : palette.foreground,
-              fontSize: 15,
-              lineHeight: 21,
+              fontSize: 16,
+              lineHeight: 22,
             }}
           >
             {item.text}
@@ -463,6 +509,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
         </Animated.View>
       )}
     </Animated.View>
+    </>
   );
 });
 
@@ -546,8 +593,10 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  const { width } = useWindowDimensions();
+  const photoSize = Math.min(228, Math.floor(width * 0.62));
 
-  const listRef = useRef<FlashListRef<ChatMessage>>(null);
+  const listRef = useRef<FlashListRef<ThreadMessage>>(null);
   const historyDragStarted = useRef(false);
   const composerRef = useRef<ThreadComposerHandle>(null);
   const sendLock = useRef(false);
@@ -558,7 +607,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     readLocalVoiceDraft(userId, matchId, "message"),
   );
   const voiceId = useRef<string | null>(savedMsgDraft?.id ?? null);
-  const [sentMessages, setSentMessages] = useState<ChatMessage[]>([]);
+  const [sentMessages, setSentMessages] = useState<ThreadMessage[]>([]);
   const [showInlineVideos, setShowInlineVideos] = useState(false);
   const [atLatest, setAtLatest] = useState(true);
   const [playingId, setPlayingId] = useState<string | null>(null);
@@ -566,9 +615,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [actionState, setActionState] = useState<{
     message: ChatMessage;
     rect: MessageAnchorRect | null;
+    photo?: ImageSource;
   } | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
-  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [previewPhoto, setPreviewPhoto] = useState<ImageSource | null>(null);
+  const [uploadingPhotoId, setUploadingPhotoId] = useState<string | null>(null);
   const mountTimeRef = useRef(Date.now());
   const animatedIdsRef = useRef(new Set<string>());
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -651,6 +702,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   );
   // The list opens at its native start. Older pages extend the opposite end.
   const messagesNewestFirst = useMemo(() => [...messages].reverse(), [messages]);
+  const localPhotoUris = useMemo(() => new Map(
+    sentMessages.flatMap((message) =>
+      message.media?.kind === "image" ? [[message.id, message.media.url] as const] : [],
+    ),
+  ), [sentMessages]);
   useEffect(() => {
     if (!savedMsgDraft || !history.messages.some((message) => message.id === savedMsgDraft.id))
       return;
@@ -818,33 +874,44 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     if (!chatUnlocked || sendLock.current) return;
     sendLock.current = true;
     setPhotoError(null);
+    let id: string | undefined;
     try {
       const picked = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        quality: 0.85,
+        quality: 0.7,
       });
-      if (picked.canceled || !picked.assets[0]?.uri) return;
+      const uri = picked.assets?.[0]?.uri;
+      if (picked.canceled || !uri) return;
+      const pendingId = createUuid();
+      id = pendingId;
       setSending(true);
-      if (!atLatest) jumpToLatest();
-      const id = createUuid();
-      const { row, signedUrl } = await sendChatImageFile(
+      setUploadingPhotoId(pendingId);
+      const pendingPhoto: ThreadMessage = {
+        id: pendingId,
+        from: "me",
+        text: "",
+        replyContext: reply?.messageId ? reply.text : undefined,
+        replyToMessageId: reply?.messageId,
+        ts: Date.now(),
+        media: { kind: "image", url: uri, label: "Fotka" },
+      };
+      setSentMessages((previous) => mergeThreadMessages(previous, [pendingPhoto]));
+      if (!atLatest) requestAnimationFrame(jumpToLatest);
+      const row = await sendChatImageFile(
         matchId,
         userId,
-        picked.assets[0].uri,
-        id,
+        uri,
+        pendingId,
         reply?.messageId,
       );
       setSentMessages((previous) =>
         mergeThreadMessages(previous, [
           {
-            id: row.id,
-            from: "me",
-            text: "",
+            ...pendingPhoto,
             replyContext: row.reply_context ?? undefined,
             replyToMessageId: row.reply_to_message_id ?? undefined,
             ts: Date.parse(row.created_at),
             createdAt: row.created_at,
-            media: signedUrl ? { kind: "image", url: signedUrl, label: "Fotka" } : undefined,
           },
         ]),
       );
@@ -853,10 +920,12 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
       haptic("success");
     } catch (err) {
+      if (id) setSentMessages((previous) => previous.filter((message) => message.id !== id));
       setPhotoError(err instanceof Error ? err.message : "Fotku sa nepodarilo odoslať.");
       haptic("warning");
     } finally {
       sendLock.current = false;
+      setUploadingPhotoId(null);
       setSending(false);
     }
   }, [atLatest, chatUnlocked, haptic, jumpToLatest, matchId, queryClient, refreshHistory, reply, userId]);
@@ -992,9 +1061,9 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   );
 
   const handleLongPressMessage = useCallback(
-    (message: ChatMessage, rect: MessageAnchorRect | null) => {
+    (message: ChatMessage, rect: MessageAnchorRect | null, photo?: ImageSource) => {
       haptic("tap");
-      setActionState({ message, rect });
+      setActionState({ message, rect, photo });
     },
     [haptic],
   );
@@ -1045,23 +1114,36 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const handleMessageFromProfile = useCallback(() => {
     setTimeout(() => composerRef.current?.focusInput(), 80);
   }, []);
-  const renderMessage = useCallback<ListRenderItem<ChatMessage>>(
-    ({ item, target }) => (
-      <ThreadMessageRow
+  const renderMessage = useCallback<ListRenderItem<ThreadMessage>>(
+    ({ item, index, target }) => {
+      const older = messagesNewestFirst[index + 1];
+      const newer = messagesNewestFirst[index - 1];
+      const startsDay = !older || !isSameDay(item.ts, older.ts);
+      const showTime = Number.isFinite(item.ts) &&
+        (startsDay || (older && item.ts - older.ts >= timeDividerMs));
+      const time = showTime ? chatTime.format(item.ts) : undefined;
+      return <ThreadMessageRow
         item={item}
         target={target}
+        userId={userId}
+        photoSize={photoSize}
+        photoUploading={uploadingPhotoId === item.id && !confirmedIds.has(item.id)}
+        localPhotoUri={localPhotoUris.get(item.id)}
+        joinsOlder={joinsBubble(item, older)}
+        joinsNewer={joinsBubble(item, newer)}
+        timeDivider={time && startsDay ? `${chatDay.format(item.ts)} · ${time}` : time}
         isAudioActive={isFocused && playingId === item.id}
         shouldAnimateEntry={item.ts >= mountTimeRef.current && !animatedIdsRef.current.has(item.id)}
         failedAttempt={confirmedIds.has(item.id) ? undefined : failedSends[item.id]}
         onRetry={deliverTextOrGif}
         onAnimatedEntry={handleAnimatedEntry}
         onLongPress={handleLongPressMessage}
-        onPreviewImage={setPreviewImageUrl}
+        onPreviewImage={setPreviewPhoto}
         onPlayVoice={setPlayingId}
         onToggleReaction={handleToggleReaction}
-      />
-    ),
-    [confirmedIds, deliverTextOrGif, failedSends, handleAnimatedEntry, handleLongPressMessage, handleToggleReaction, isFocused, playingId],
+      />;
+    },
+    [confirmedIds, deliverTextOrGif, failedSends, handleAnimatedEntry, handleLongPressMessage, handleToggleReaction, isFocused, localPhotoUris, messagesNewestFirst, photoSize, playingId, uploadingPhotoId, userId],
   );
 
   return (
@@ -1069,15 +1151,15 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       {/* Header */}
       <View
         style={{
-          paddingTop: insets.top + 10,
-          paddingBottom: 12,
-          paddingHorizontal: 14,
+          paddingTop: insets.top + 4,
+          paddingBottom: 6,
+          paddingHorizontal: 10,
           flexDirection: "row",
           alignItems: "center",
-          gap: 10,
+          gap: 6,
           borderBottomWidth: 1,
           borderBottomColor: palette.border,
-          backgroundColor: palette.glassBgStrong,
+          backgroundColor: palette.surface,
         }}
       >
         <MotionPressable
@@ -1085,25 +1167,23 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           accessibilityLabel="Späť na správy"
           onPress={backToInbox}
           style={{
-            width: 44,
-            height: 44,
-            borderRadius: 999,
-            backgroundColor: palette.muted,
+            width: 48,
+            height: 48,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <ArrowLeft size={18} color={palette.foreground} />
+          <ArrowLeft size={23} color={palette.foreground} />
         </MotionPressable>
 
         <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10 }}>
-          {status?.is_unlocked && videosQuery.data?.[0] && (
+          {partner && (
             <VideoAvatar
-              videoUrl={videosQuery.data[0]}
-              name={partner?.name ?? "Rozhovor"}
-              seed={partner?.id ?? matchId}
+              videoUrl={status?.is_unlocked ? videosQuery.data?.[0] : undefined}
+              name={partner.name}
+              seed={partner.id}
               paused={profileModalOpen || !isFocused}
-              size={38}
+              size={40}
               accessibilityLabel="Zobraziť profil"
               onPress={openPartnerProfile}
             />
@@ -1119,7 +1199,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               <Text
                 accessibilityRole="header"
                 numberOfLines={1}
-                style={{ color: palette.foreground, fontSize: 18, fontWeight: "800" }}
+                style={{ color: palette.foreground, fontSize: 17, fontWeight: "700" }}
               >
                 {partner?.name ?? "Rozhovor"}
               </Text>
@@ -1161,10 +1241,8 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               setOptionPanel("menu");
             }}
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: 999,
-              backgroundColor: palette.muted,
+              width: 48,
+              height: 48,
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -1209,7 +1287,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           {sharedQuestion}
         </ScrollView>
       ) : (
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, backgroundColor: palette.surface }}>
           {history.failed && (
             <View style={{ padding: 12, gap: 5 }}>
               <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
@@ -1231,7 +1309,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               renderScrollComponent={ChatScrollComponent}
               inverted
               data={messagesNewestFirst}
-              extraData={isFocused ? playingId : null}
+              extraData={renderMessage}
               keyExtractor={(m) => m.id}
               getItemType={(item) => item.media?.kind ?? "text"}
               keyboardShouldPersistTaps="handled"
@@ -1240,7 +1318,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               onScrollBeginDrag={handleScrollBeginDrag}
               onEndReachedThreshold={0.35}
               onEndReached={history.olderCursor && !history.olderFailed ? handleThreadStart : undefined}
-              contentContainerStyle={{ padding: 14 }}
+              contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }}
             ListFooterComponent={
               (question && !question.skipped) || status.is_unlocked || history.olderCursor ? (
                 <View style={{ gap: 12, marginBottom: messages.length > 0 ? 12 : 4 }}>
@@ -1556,11 +1634,12 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       {active && (
         <ThreadMessageOverlay
           message={actionState?.message ?? null}
+          photo={actionState?.photo}
           anchorRect={actionState?.rect ?? null}
           onClose={() => setActionState(null)}
           onToggleReaction={(message, emoji) => void toggleReaction(message, emoji)}
           onReply={handleReplyFromOverlay}
-          onPreviewImage={setPreviewImageUrl}
+          onPreviewImage={setPreviewPhoto}
         />
       )}
       {active && (
@@ -1575,7 +1654,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         />
       )}
       {active && (
-        <ImageLightbox uri={previewImageUrl} onClose={() => setPreviewImageUrl(null)} />
+        <ImageLightbox source={previewPhoto} onClose={() => setPreviewPhoto(null)} />
       )}
     </View>
   );

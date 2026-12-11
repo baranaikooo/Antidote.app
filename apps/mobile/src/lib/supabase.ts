@@ -683,12 +683,20 @@ export async function deleteOwnAccount(): Promise<void> {
 
 const CHAT_PAGE_SIZE = 30;
 export type ChatMessageCursor = { createdAt: string; id: string };
+export type ThreadMessage = ChatMessage & { imagePath?: string };
+const CHAT_IMAGE_PREFIX = "chat-images/";
+
+export async function signChatImage(path: string) {
+  const { data, error } = await supabase.storage.from("chat-images").createSignedUrl(path, 3600);
+  if (error || !data?.signedUrl) throw new Error("Fotku sa nepodarilo načítať.");
+  return data.signedUrl;
+}
 
 export async function fetchChatMessages(
   matchId: string,
   myUserId: string,
   before?: ChatMessageCursor,
-): Promise<{ messages: ChatMessage[]; olderCursor: ChatMessageCursor | null }> {
+): Promise<{ messages: ThreadMessage[]; olderCursor: ChatMessageCursor | null }> {
   const query = supabase
     .from("messages")
     .select(
@@ -715,21 +723,15 @@ export async function fetchChatMessages(
   const orderedRows = rows.reverse();
   const voiceIndices: number[] = [];
   const voicePaths: string[] = [];
-  const imageIndices: number[] = [];
-  const imagePaths: string[] = [];
   orderedRows.forEach((m, index) => {
     if (m.duration && m.media_url) {
       voiceIndices.push(index);
       voicePaths.push(m.media_url);
-    } else if (!m.duration && m.media_url?.startsWith("chat-images/")) {
-      imageIndices.push(index);
-      imagePaths.push(m.media_url.slice("chat-images/".length));
     }
   });
   const rowIds = orderedRows.map((row) => row.id);
-  const [signedVoiceUrls, signedImageUrls, reactionsResult] = await Promise.all([
+  const [signedVoiceUrls, reactionsResult] = await Promise.all([
     voicePaths.length ? getSignedMediaUrls("voice-messages", voicePaths) : Promise.resolve([]),
-    imagePaths.length ? getSignedMediaUrls("chat-images", imagePaths) : Promise.resolve([]),
     rowIds.length
       ? supabase.from("message_reactions").select("message_id, user_id, emoji").in("message_id", rowIds)
       : Promise.resolve({ data: [], error: null }),
@@ -738,10 +740,6 @@ export async function fetchChatMessages(
   const voiceUrlByRowIndex = new Map<number, string>();
   voiceIndices.forEach((rowIdx, i) => {
     voiceUrlByRowIndex.set(rowIdx, signedVoiceUrls[i] ?? "");
-  });
-  const imageUrlByRowIndex = new Map<number, string>();
-  imageIndices.forEach((rowIdx, i) => {
-    imageUrlByRowIndex.set(rowIdx, signedImageUrls[i] ?? "");
   });
 
   const reactionsByMessage = new Map<string, MessageReaction[]>();
@@ -770,18 +768,18 @@ export async function fetchChatMessages(
     }
   }
 
-  const messages: ChatMessage[] = orderedRows.map((m, index) => {
+  const messages: ThreadMessage[] = orderedRows.map((m, index) => {
     const signedAudioUrl = voiceUrlByRowIndex.get(index);
-    const signedImageUrl = imageUrlByRowIndex.get(index);
+    const imagePath = !m.duration && m.media_url?.startsWith(CHAT_IMAGE_PREFIX)
+      ? m.media_url.slice(CHAT_IMAGE_PREFIX.length)
+      : undefined;
     const media =
       m.duration && m.media_url
         ? signedAudioUrl
           ? { kind: "audio" as const, url: signedAudioUrl, duration: m.duration }
           : undefined
-        : m.media_url?.startsWith("chat-images/")
-          ? signedImageUrl
-            ? { kind: "image" as const, url: signedImageUrl, label: "Fotka" }
-            : undefined
+        : imagePath
+          ? { kind: "image" as const, url: "", label: "Fotka" }
           : readChatGif(m.media_url);
     return {
       id: m.id,
@@ -798,6 +796,7 @@ export async function fetchChatMessages(
       reactions: reactionsByMessage.get(m.id),
       ts: new Date(m.created_at).getTime(),
       createdAt: m.created_at,
+      imagePath,
       media,
     };
   });
@@ -910,7 +909,7 @@ export async function sendChatImageFile(
   fileUri: string,
   messageId: string = createUuid(),
   replyToMessageId?: string,
-): Promise<{ row: SavedMessageRow; signedUrl: string }> {
+): Promise<SavedMessageRow> {
   const bytes = await readFileBytes(fileUri);
   if (bytes.byteLength > 8_388_608) {
     throw new Error("Obrázok môže mať najviac 8 MB.");
@@ -930,7 +929,7 @@ export async function sendChatImageFile(
       id: messageId,
       match_id: matchId,
       sender_id: senderId,
-      media_url: `chat-images/${path}`,
+      media_url: CHAT_IMAGE_PREFIX + path,
       duration: null,
       message_text: null,
       reply_to_message_id: replyToMessageId ?? null,
@@ -938,8 +937,7 @@ export async function sendChatImageFile(
     .select()
     .single();
   if (dbError) throw dbError;
-  const signedUrl = await getSignedMediaUrl("chat-images", path);
-  return { row, signedUrl };
+  return row;
 }
 
 export async function toggleMessageReaction(

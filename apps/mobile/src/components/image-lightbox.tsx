@@ -1,4 +1,4 @@
-import { Image } from "expo-image";
+import { Image, type ImageSource } from "expo-image";
 import { X } from "lucide-react-native";
 import React, { useEffect } from "react";
 import { Modal, Pressable, View, useWindowDimensions } from "react-native";
@@ -14,10 +14,10 @@ const MAX_SCALE = 4;
 const DOUBLE_TAP_SCALE = 2.5;
 
 export function ImageLightbox({
-  uri,
+  source,
   onClose,
 }: {
-  uri: string | null;
+  source: ImageSource | null;
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -36,7 +36,7 @@ export function ImageLightbox({
     translateY.set(0);
     savedX.set(0);
     savedY.set(0);
-  }, [savedScale, savedX, savedY, scale, translateX, translateY, uri]);
+  }, [savedScale, savedX, savedY, scale, source, translateX, translateY]);
 
   const clampOffset = (value: number, currentScale: number, axisSize: number) => {
     "worklet";
@@ -113,7 +113,7 @@ export function ImageLightbox({
     ],
   }));
 
-  if (!uri) return null;
+  if (!source) return null;
 
   return (
     <Modal
@@ -162,7 +162,8 @@ export function ImageLightbox({
             >
               <Image
                 accessibilityLabel="Fotka"
-                source={{ uri }}
+                source={source}
+                cachePolicy={source.cacheKey ? "memory-disk" : "none"}
                 style={{ width: "100%", height: "100%" }}
                 contentFit="contain"
               />

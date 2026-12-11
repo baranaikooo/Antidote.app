@@ -258,9 +258,7 @@ export const ThreadComposer = memo(function ThreadComposer({
     <View
       onLayout={handleLayout}
       style={{
-        backgroundColor: palette.glassBgStrong,
-        borderTopWidth: 1,
-        borderTopColor: palette.border,
+        backgroundColor: palette.surface,
         paddingHorizontal: 12,
         paddingTop: 8,
         paddingBottom: Math.max(10, insets.bottom),
@@ -359,13 +357,13 @@ export const ThreadComposer = memo(function ThreadComposer({
             flexDirection: "row",
             alignItems: "flex-end",
             backgroundColor: palette.muted,
-            borderRadius: 24,
+            borderRadius: 28,
             borderCurve: "continuous",
             borderWidth: 1,
-            borderColor: typingMode ? palette.inkBorder : "transparent",
-            paddingHorizontal: 6,
-            paddingVertical: 4,
-            gap: 4,
+            borderColor: typingMode ? palette.border : "transparent",
+            paddingHorizontal: 4,
+            paddingVertical: 3,
+            gap: 2,
           }}
         >
           {!typingMode && !showVoiceRecorder && (
@@ -377,15 +375,15 @@ export const ThreadComposer = memo(function ThreadComposer({
                 disabled={sending}
                 onPress={() => void onSendPhoto()}
                 style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 20,
-                  backgroundColor: palette.surface,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: palette.accent,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <ImageIcon size={18} color={palette.foreground} />
+                <ImageIcon size={20} color={palette.accentForeground} />
               </MotionPressable>
             </Animated.View>
           )}
@@ -411,7 +409,7 @@ export const ThreadComposer = memo(function ThreadComposer({
               minHeight: 40,
               paddingHorizontal: 10,
               paddingVertical: 9,
-              fontSize: 15,
+              fontSize: 16,
               lineHeight: 21,
               textAlignVertical: "center",
               color: palette.foreground,
@@ -437,8 +435,8 @@ export const ThreadComposer = memo(function ThreadComposer({
                   setShowVoiceRecorder(true);
                 }}
                 style={{
-                  width: 40,
-                  height: 40,
+                  width: 44,
+                  height: 44,
                   borderRadius: 20,
                   alignItems: "center",
                   justifyContent: "center",
@@ -455,8 +453,8 @@ export const ThreadComposer = memo(function ThreadComposer({
                   setShowGifs((v) => !v);
                 }}
                 style={{
-                  width: 40,
-                  height: 40,
+                  width: 44,
+                  height: 44,
                   borderRadius: 20,
                   backgroundColor: showGifs ? palette.accent : "transparent",
                   alignItems: "center",
@@ -477,9 +475,9 @@ export const ThreadComposer = memo(function ThreadComposer({
                 onPress={submitText}
                 disabled={sending || !hasText}
                 style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 20,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
                   backgroundColor: palette.accent,
                   opacity: hasText ? 1 : 0.5,
                   alignItems: "center",
@@ -487,9 +485,9 @@ export const ThreadComposer = memo(function ThreadComposer({
                 }}
               >
                 {sending ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
+                  <ActivityIndicator size="small" color={palette.accentForeground} />
                 ) : (
-                  <Send size={17} color="#ffffff" />
+                  <Send size={19} color={palette.accentForeground} />
                 )}
               </MotionPressable>
             </Animated.View>
