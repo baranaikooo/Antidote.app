@@ -209,6 +209,7 @@ export function VoiceRecorderBox({
       {uri ? (
         <>
           <ThreadVoicePlayer
+            key={uri}
             id={uri}
             url={uri}
             label={previewLabel}

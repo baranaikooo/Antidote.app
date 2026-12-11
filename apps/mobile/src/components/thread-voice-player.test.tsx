@@ -1,23 +1,28 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ThreadVoicePlayer } from "./thread-voice-player";
 
+const mocks = vi.hoisted(() => ({ source: vi.fn(), setAudioMode: vi.fn(), playing: true }));
+
 vi.mock("expo-audio", () => ({
   getRecordingPermissionsAsync: vi.fn().mockResolvedValue({ granted: false }),
-  setAudioModeAsync: vi.fn().mockResolvedValue(undefined),
-  useAudioPlayer: () => ({
-    isAudioSamplingSupported: false,
-    currentTime: 0,
-    play: vi.fn(),
-    pause: vi.fn(),
-    seekTo: vi.fn(),
-    replace: vi.fn(),
-    setPlaybackRate: vi.fn(),
-    addListener: () => ({ remove: vi.fn() }),
-  }),
+  setAudioModeAsync: mocks.setAudioMode,
+  useAudioPlayer: (source: string) => {
+    mocks.source(source);
+    return {
+      isAudioSamplingSupported: false,
+      currentTime: 0,
+      play: vi.fn(),
+      pause: vi.fn(),
+      seekTo: vi.fn(),
+      replace: vi.fn(),
+      setPlaybackRate: vi.fn(),
+      addListener: () => ({ remove: vi.fn() }),
+    };
+  },
   useAudioPlayerStatus: () => ({
-    playing: true,
+    playing: mocks.playing,
     duration: 10,
     currentTime: 5,
     didJustFinish: false,
@@ -37,12 +42,14 @@ vi.mock("react-native", () => ({
     children,
     accessibilityLabel,
     accessibilityValue,
+    onPress,
   }: {
     children?: React.ReactNode;
     accessibilityLabel?: string;
     accessibilityValue?: { now?: number };
+    onPress?: () => void;
   }) => (
-    <div aria-label={accessibilityLabel} data-progress={accessibilityValue?.now}>
+    <div aria-label={accessibilityLabel} data-progress={accessibilityValue?.now} onClick={onPress}>
       {children}
     </div>
   ),
@@ -63,6 +70,7 @@ vi.mock("react-native", () => ({
 vi.mock("@/lib/storage", () => ({
   kv: { get: () => null, set: vi.fn() },
 }));
+vi.mock("@/lib/supabase", () => ({ signChatVoice: vi.fn() }));
 
 vi.mock("@/lib/theme-context", () => ({
   useAppTheme: () => ({
@@ -79,6 +87,34 @@ vi.mock("@/lib/theme-context", () => ({
 }));
 
 describe("ThreadVoicePlayer", () => {
+  it("does not switch off the recording mode when playback is blocked", () => {
+    mocks.playing = false;
+    try {
+      render(
+        <ThreadVoicePlayer
+          id="voice"
+          url="https://cdn.example/voice.m4a"
+          label="Hlasová správa"
+          active={false}
+          onActivate={() => false}
+        />,
+      );
+      fireEvent.click(screen.getByLabelText("Prehrať · Hlasová správa"));
+      expect(mocks.setAudioMode).not.toHaveBeenCalled();
+    } finally {
+      mocks.playing = true;
+    }
+  });
+  it("keeps its playback source when the signature refreshes", () => {
+    const props = { id: "voice", label: "Hlasová správa", active: true, onActivate: vi.fn() };
+    const initialUrl = "https://cdn.example/voice.m4a?token=initial";
+    const { rerender } = render(<ThreadVoicePlayer {...props} url={initialUrl} />);
+    rerender(<ThreadVoicePlayer {...props} url="https://cdn.example/voice.m4a?token=renewed" />);
+    expect(mocks.source).toHaveBeenLastCalledWith(initialUrl);
+    expect(screen.getByLabelText("Priebeh · Hlasová správa").getAttribute("data-progress")).toBe(
+      "50",
+    );
+  });
   it("renders varied Instagram-style waveform bars and live playback progress", () => {
     const { container } = render(
       <ThreadVoicePlayer

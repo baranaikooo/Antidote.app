@@ -153,7 +153,6 @@ function renderComposer(
         onSendVoice={vi.fn()}
         onDraftChange={vi.fn()}
         onVoiceCancel={vi.fn()}
-        onStopPlaying={vi.fn()}
         onBroadcastActivity={onBroadcastActivity}
         {...overrides}
       />
@@ -163,7 +162,7 @@ function renderComposer(
 }
 
 describe("ThreadComposer", () => {
-  it("expands pill when typing by hiding media actions and showing send", () => {
+  it("keeps the input and action slots mounted when typing starts", () => {
     const { onSendTextOrGif, onBroadcastActivity } = renderComposer();
 
     expect(screen.getByLabelText("Poslať fotku")).toBeTruthy();
@@ -173,10 +172,17 @@ describe("ThreadComposer", () => {
     expect(screen.getByText("GIF")).toBeTruthy();
     expect(screen.queryByLabelText("Odoslať správu")).toBeNull();
 
-    const input = screen.getByLabelText("Správa") as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>("Správa");
+    const photoAction = screen.getByLabelText("Poslať fotku");
+    const trailingActions = screen.getByLabelText("GIFy").parentElement;
+    fireEvent.change(input, { target: { value: "A" } });
+
+    expect(screen.getByLabelText("Správa")).toBe(input);
+    expect(screen.getByLabelText("Poslať fotku")).toBe(photoAction);
+    expect(screen.getByLabelText("Odoslať správu").parentElement).toBe(trailingActions);
+
     fireEvent.change(input, { target: { value: "  Ahoj svet  " } });
 
-    expect(screen.queryByLabelText("Poslať fotku")).toBeNull();
     expect(screen.queryByLabelText("Nahrať hlasovú správu")).toBeNull();
     expect(screen.queryByLabelText("GIFy")).toBeNull();
     expect(onBroadcastActivity).toHaveBeenCalledWith("typing");

@@ -27,17 +27,10 @@ import Animated, {
   FadeOutDown,
   LinearTransition,
   ReduceMotion,
-  ZoomIn,
-  ZoomOut,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
-import {
-  FEATURED_GIFS,
-  isKlipyGif,
-  matchFeaturedGifs,
-  type ChatGif,
-} from "@antidote/shared";
+import { FEATURED_GIFS, isKlipyGif, matchFeaturedGifs, type ChatGif } from "@antidote/shared";
 import { MotionPressable } from "@/components/motion-pressable";
 import { VoiceRecorderBox } from "@/components/voice-recorder-box";
 import { useHaptic } from "@/lib/haptics";
@@ -73,14 +66,11 @@ const pillLayout = LinearTransition.springify()
   .reduceMotion(ReduceMotion.System);
 const iconEnter = FadeIn.duration(160).easing(pillEaseOut).reduceMotion(ReduceMotion.System);
 const iconExit = FadeOut.duration(110).easing(pillEaseIn).reduceMotion(ReduceMotion.System);
-const sendEnter = ZoomIn.springify()
-  .damping(20)
-  .stiffness(360)
-  .mass(0.65)
-  .reduceMotion(ReduceMotion.System);
-const sendExit = ZoomOut.duration(110).reduceMotion(ReduceMotion.System);
 const drawerEnter = FadeInDown.duration(180).easing(pillEaseOut).reduceMotion(ReduceMotion.System);
 const drawerExit = FadeOutDown.duration(130).easing(pillEaseIn).reduceMotion(ReduceMotion.System);
+const composerActionSize = 44;
+const composerActionGap = 2;
+const composerTrailingWidth = 2 * composerActionSize + composerActionGap;
 
 function GifIcon({ color }: { color: string }) {
   return (
@@ -128,7 +118,7 @@ export const ThreadComposer = memo(function ThreadComposer({
   onSendVoice,
   onDraftChange,
   onVoiceCancel,
-  onStopPlaying,
+  onVoiceRecorderVisibility,
   onBroadcastActivity,
   onHeightChange,
 }: {
@@ -147,7 +137,7 @@ export const ThreadComposer = memo(function ThreadComposer({
   onSendVoice: (uri: string, duration: number) => Promise<void>;
   onDraftChange: (draft: LocalVoiceDraft | null, id: string | null) => void;
   onVoiceCancel: () => void;
-  onStopPlaying: () => void;
+  onVoiceRecorderVisibility?: (open: boolean) => void;
   onBroadcastActivity: (kind: ThreadActivity) => void;
   onHeightChange?: (height: number) => void;
 }) {
@@ -165,6 +155,11 @@ export const ThreadComposer = memo(function ThreadComposer({
   useEffect(() => {
     if (!savedMsgDraft) setShowVoiceRecorder(false);
   }, [savedMsgDraft]);
+
+  useEffect(() => {
+    onVoiceRecorderVisibility?.(showVoiceRecorder);
+    return () => onVoiceRecorderVisibility?.(false);
+  }, [onVoiceRecorderVisibility, showVoiceRecorder]);
 
   useEffect(() => {
     const timer = setTimeout(() => setGifSearch(gifQuery.trim()), 250);
@@ -239,7 +234,6 @@ export const ThreadComposer = memo(function ThreadComposer({
       : (gifQueryResult.data?.gifs ?? []);
 
   const hasText = input.trim().length > 0;
-  const typingMode = input.length > 0;
   const replyPreview = visibleReply === reply ? reply : null;
 
   const submitText = () => {
@@ -351,8 +345,7 @@ export const ThreadComposer = memo(function ThreadComposer({
       )}
 
       {(!showVoiceRecorder || reply) && (
-        <Animated.View
-          layout={pillLayout}
+        <View
           style={{
             flexDirection: "row",
             alignItems: "flex-end",
@@ -360,32 +353,30 @@ export const ThreadComposer = memo(function ThreadComposer({
             borderRadius: 28,
             borderCurve: "continuous",
             borderWidth: 1,
-            borderColor: typingMode ? palette.border : "transparent",
+            borderColor: palette.border,
             paddingHorizontal: 4,
             paddingVertical: 3,
-            gap: 2,
+            gap: composerActionGap,
           }}
         >
-          {!typingMode && !showVoiceRecorder && (
-            <Animated.View entering={iconEnter} exiting={iconExit} layout={pillLayout}>
-              <MotionPressable
-                accessibilityRole="button"
-                accessibilityLabel="Poslať fotku"
-                hitSlop={4}
-                disabled={sending}
-                onPress={() => void onSendPhoto()}
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 22,
-                  backgroundColor: palette.accent,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <ImageIcon size={20} color={palette.accentForeground} />
-              </MotionPressable>
-            </Animated.View>
+          {!showVoiceRecorder && (
+            <MotionPressable
+              accessibilityRole="button"
+              accessibilityLabel="Poslať fotku"
+              hitSlop={4}
+              disabled={sending}
+              onPress={() => void onSendPhoto()}
+              style={{
+                width: composerActionSize,
+                height: composerActionSize,
+                borderRadius: 22,
+                backgroundColor: palette.accent,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ImageIcon size={20} color={palette.accentForeground} />
+            </MotionPressable>
           )}
 
           <TextInput
@@ -406,7 +397,7 @@ export const ThreadComposer = memo(function ThreadComposer({
             style={{
               flex: 1,
               maxHeight: 165,
-              minHeight: 40,
+              minHeight: composerActionSize,
               paddingHorizontal: 10,
               paddingVertical: 9,
               fontSize: 16,
@@ -416,70 +407,72 @@ export const ThreadComposer = memo(function ThreadComposer({
             }}
           />
 
-          {!typingMode && !showVoiceRecorder && (
-            <Animated.View
-              entering={iconEnter}
-              exiting={iconExit}
-              layout={pillLayout}
-              style={{ flexDirection: "row", alignItems: "center", gap: 2 }}
-            >
-              <MotionPressable
-                accessibilityRole="button"
-                accessibilityLabel="Nahrať hlasovú správu"
-                hitSlop={4}
-                disabled={sending}
-                onPress={() => {
-                  haptic("tap");
-                  onStopPlaying();
-                  setShowGifs(false);
-                  setShowVoiceRecorder(true);
-                }}
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 20,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Mic size={19} color={palette.accentInk} />
-              </MotionPressable>
-              <MotionPressable
-                accessibilityRole="button"
-                accessibilityLabel="GIFy"
-                hitSlop={4}
-                onPress={() => {
-                  haptic("tap");
-                  setShowGifs((v) => !v);
-                }}
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 20,
-                  backgroundColor: showGifs ? palette.accent : "transparent",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <GifIcon color={showGifs ? palette.accentForeground : palette.foreground} />
-              </MotionPressable>
-            </Animated.View>
-          )}
+          <View
+            style={{
+              width: composerTrailingWidth,
+              height: composerActionSize,
+              flexDirection: "row",
+              justifyContent: "flex-end",
+              gap: composerActionGap,
+            }}
+          >
+            {!hasText && !showVoiceRecorder && (
+              <>
+                <MotionPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Nahrať hlasovú správu"
+                  hitSlop={4}
+                  disabled={sending}
+                  onPress={() => {
+                    haptic("tap");
+                    onVoiceRecorderVisibility?.(true);
+                    setShowGifs(false);
+                    setShowVoiceRecorder(true);
+                  }}
+                  style={{
+                    width: composerActionSize,
+                    height: composerActionSize,
+                    borderRadius: 20,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Mic size={19} color={palette.accentInk} />
+                </MotionPressable>
+                <MotionPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="GIFy"
+                  hitSlop={4}
+                  onPress={() => {
+                    haptic("tap");
+                    setShowGifs((v) => !v);
+                  }}
+                  style={{
+                    width: composerActionSize,
+                    height: composerActionSize,
+                    borderRadius: 20,
+                    backgroundColor: showGifs ? palette.accent : "transparent",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <GifIcon color={showGifs ? palette.accentForeground : palette.foreground} />
+                </MotionPressable>
+              </>
+            )}
 
-          {typingMode && (
-            <Animated.View entering={sendEnter} exiting={sendExit} layout={pillLayout}>
+            {hasText && (
               <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Odoslať správu"
                 hitSlop={4}
                 onPress={submitText}
-                disabled={sending || !hasText}
+                disabled={sending}
                 style={{
-                  width: 44,
-                  height: 44,
+                  width: composerTrailingWidth,
+                  height: composerActionSize,
                   borderRadius: 22,
                   backgroundColor: palette.accent,
-                  opacity: hasText ? 1 : 0.5,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
@@ -490,9 +483,9 @@ export const ThreadComposer = memo(function ThreadComposer({
                   <Send size={19} color={palette.accentForeground} />
                 )}
               </MotionPressable>
-            </Animated.View>
-          )}
-        </Animated.View>
+            )}
+          </View>
+        </View>
       )}
 
       {showGifs && (

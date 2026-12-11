@@ -4,10 +4,12 @@ import {
   useAudioPlayer,
   useAudioPlayerStatus,
 } from "expo-audio";
+import { useQuery } from "@tanstack/react-query";
 import { Check, Pause, Play } from "lucide-react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Platform, Pressable, Text, View } from "react-native";
 import { kv } from "@/lib/storage";
+import { signChatVoice } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 
 const WAVEFORM_BAR_COUNT = 28;
@@ -41,9 +43,41 @@ type Props = {
   received?: boolean;
   preview?: boolean;
   active: boolean;
-  onActivate: (id: string) => void;
+  onActivate: (id: string) => void | false;
   onReload?: () => void;
 };
+
+export function ThreadHistoryVoice({
+  userId,
+  path,
+  url,
+  ...props
+}: Omit<Props, "onReload"> & { userId: string; path?: string }) {
+  const { palette } = useAppTheme();
+  const signedUrl = useQuery({
+    queryKey: ["thread-voice", userId, path],
+    queryFn: () => signChatVoice(path!),
+    enabled: Boolean(path),
+    staleTime: 50 * 60_000,
+    retry: false,
+  });
+  const source = signedUrl.data ?? url;
+  if (source) {
+    return <ThreadVoicePlayer {...props} url={source} onReload={path ? () => void signedUrl.refetch() : undefined} />;
+  }
+  return (
+    <Pressable
+      accessibilityRole={signedUrl.isError ? "button" : undefined}
+      disabled={!signedUrl.isError || signedUrl.isFetching}
+      onPress={() => void signedUrl.refetch()}
+      style={{ minHeight: 66, justifyContent: "center" }}
+    >
+      <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+        {signedUrl.isError ? "Načítať hlasovku znova" : "Načítavam hlasovku…"}
+      </Text>
+    </Pressable>
+  );
+}
 
 export function ThreadVoicePlayer({
   id,
@@ -58,7 +92,8 @@ export function ThreadVoicePlayer({
   onReload,
 }: Props) {
   const { palette } = useAppTheme();
-  const player = useAudioPlayer(url, { updateInterval: 50 });
+  const [source, setSource] = useState(url);
+  const player = useAudioPlayer(source, { updateInterval: 50 });
   const status = useAudioPlayerStatus(player);
   const [speed, setSpeed] = useState<1 | 1.25 | 1.5>(1);
   const [failed, setFailed] = useState(false);
@@ -77,6 +112,10 @@ export function ThreadVoicePlayer({
   const ratio = scrub ?? position;
   const hasSavedPeaks = Boolean(peaks?.length);
   const bars = hasSavedPeaks ? peaks! : sampledBars;
+
+  useEffect(() => {
+    if (status.error && source !== url) setSource(url);
+  }, [source, status.error, url]);
 
   useEffect(() => {
     setSampledBars(baseWaveform);
@@ -158,14 +197,15 @@ export function ThreadVoicePlayer({
   }, [id, player, received]);
 
   async function playAt(seconds?: number) {
+    if (onActivate(id) === false) return;
     setFailed(false);
-    onActivate(id);
     try {
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       if (seconds !== undefined) await player.seekTo(seconds);
       if (player.currentTime >= total - 0.05 && total > 0) {
         await player.seekTo(0);
       }
+      if (speed !== 1) player.setPlaybackRate(speed);
       player.play();
     } catch {
       setFailed(true);
