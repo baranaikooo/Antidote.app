@@ -1,7 +1,7 @@
 import { Image, type ImageSource } from "expo-image";
 import { X } from "lucide-react-native";
 import React, { useEffect } from "react";
-import { Modal, Pressable, View, useWindowDimensions } from "react-native";
+import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
   useAnimatedStyle,
@@ -9,6 +9,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { useChatModalMotion } from "@/lib/use-chat-modal-motion";
 
 const MAX_SCALE = 4;
 const DOUBLE_TAP_SCALE = 2.5;
@@ -22,6 +24,12 @@ export function ImageLightbox({
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const { progress, onShow, dismiss } = useChatModalMotion(Boolean(source), onClose);
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
+  const revealStyle = useAnimatedStyle(() => ({
+    opacity: progress.get(),
+    transform: [{ scale: 0.91 + 0.09 * progress.get() }],
+  }));
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
   const translateX = useSharedValue(0);
@@ -120,10 +128,15 @@ export function ImageLightbox({
       visible
       transparent
       statusBarTranslucent
-      animationType="fade"
-      onRequestClose={onClose}
+      animationType="none"
+      onShow={onShow}
+      onRequestClose={() => dismiss()}
     >
-      <GestureHandlerRootView style={{ flex: 1, backgroundColor: "rgba(0, 0, 0, 0.96)" }}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0, 0, 0, 0.96)" }, backdropStyle]}
+        />
         <View
           accessibilityViewIsModal
           style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
@@ -132,7 +145,7 @@ export function ImageLightbox({
             accessibilityRole="button"
             accessibilityLabel="Zavrieť fotku"
             hitSlop={10}
-            onPress={onClose}
+            onPress={() => dismiss()}
             style={{
               position: "absolute",
               top: insets.top + 12,
@@ -148,27 +161,29 @@ export function ImageLightbox({
           >
             <X size={20} color="#ffffff" />
           </Pressable>
-          <GestureDetector gesture={gesture}>
-            <Animated.View
-              style={[
-                {
-                  width: "100%",
-                  height: "100%",
-                  alignItems: "center",
-                  justifyContent: "center",
-                },
-                animatedStyle,
-              ]}
-            >
-              <Image
-                accessibilityLabel="Fotka"
-                source={source}
-                cachePolicy={source.cacheKey ? "memory-disk" : "none"}
-                style={{ width: "100%", height: "100%" }}
-                contentFit="contain"
-              />
-            </Animated.View>
-          </GestureDetector>
+          <Animated.View style={[StyleSheet.absoluteFill, revealStyle]}>
+            <GestureDetector gesture={gesture}>
+              <Animated.View
+                style={[
+                  {
+                    width: "100%",
+                    height: "100%",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  },
+                  animatedStyle,
+                ]}
+              >
+                <Image
+                  accessibilityLabel="Fotka"
+                  source={source}
+                  cachePolicy={source.cacheKey ? "memory-disk" : "none"}
+                  style={{ width: "100%", height: "100%" }}
+                  contentFit="contain"
+                />
+              </Animated.View>
+            </GestureDetector>
+          </Animated.View>
         </View>
       </GestureHandlerRootView>
     </Modal>

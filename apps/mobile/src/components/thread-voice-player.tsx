@@ -6,13 +6,16 @@ import {
 } from "expo-audio";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Pause, Play } from "lucide-react-native";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Platform, Pressable, Text, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { kv } from "@/lib/storage";
 import { signChatVoice } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 
 const WAVEFORM_BAR_COUNT = 28;
+const STATUS_INTERVAL_MS = 100;
+const clampRatio = (ratio: number) => Math.min(1, Math.max(0, ratio));
 
 function seededWaveform(seed: string, count = WAVEFORM_BAR_COUNT) {
   let hash = 2166136261;
@@ -44,7 +47,7 @@ type Props = {
   preview?: boolean;
   active: boolean;
   onActivate: (id: string) => void | false;
-  onReload?: () => void;
+  onReload?: () => Promise<string | undefined>;
 };
 
 export function ThreadHistoryVoice({
@@ -63,7 +66,13 @@ export function ThreadHistoryVoice({
   });
   const source = signedUrl.data ?? url;
   if (source) {
-    return <ThreadVoicePlayer {...props} url={source} onReload={path ? () => void signedUrl.refetch() : undefined} />;
+    return (
+      <ThreadVoicePlayer
+        {...props}
+        url={source}
+        onReload={path ? async () => (await signedUrl.refetch({ throwOnError: true })).data : undefined}
+      />
+    );
   }
   return (
     <Pressable
@@ -92,8 +101,9 @@ export function ThreadVoicePlayer({
   onReload,
 }: Props) {
   const { palette } = useAppTheme();
-  const [source, setSource] = useState(url);
-  const player = useAudioPlayer(source, { updateInterval: 50 });
+  const [initialSource] = useState(url);
+  const loadedSource = useRef(initialSource);
+  const player = useAudioPlayer(initialSource, { updateInterval: STATUS_INTERVAL_MS });
   const status = useAudioPlayerStatus(player);
   const [speed, setSpeed] = useState<1 | 1.25 | 1.5>(1);
   const [failed, setFailed] = useState(false);
@@ -103,40 +113,35 @@ export function ThreadVoicePlayer({
   const [scrub, setScrub] = useState<number | null>(null);
   const baseWaveform = useMemo(() => seededWaveform(id), [id]);
   const [sampledBars, setSampledBars] = useState<number[]>(baseWaveform);
-  const [smoothTime, setSmoothTime] = useState(0);
-  const syncRef = useRef({ time: 0, at: Date.now() });
-  const width = useRef(0);
+  const [width, setWidth] = useState(0);
+  const waveformOrigin = useRef(0);
+  const pendingPlay = useRef<object | null>(null);
   const total = status.duration || duration;
-  const currentTime = status.playing ? smoothTime : status.currentTime;
-  const position = total > 0 ? Math.min(1, Math.max(0, currentTime / total)) : 0;
+  const currentTime = status.currentTime;
+  const position = total > 0 ? clampRatio(currentTime / total) : 0;
   const ratio = scrub ?? position;
+  const playing = status.playing;
+  const advancing = playing && !status.isBuffering && active && total > 0 && scrub === null;
+  const fill = useSharedValue(ratio);
+  const lastTime = useRef(currentTime);
   const hasSavedPeaks = Boolean(peaks?.length);
   const bars = hasSavedPeaks ? peaks! : sampledBars;
-
-  useEffect(() => {
-    if (status.error && source !== url) setSource(url);
-  }, [source, status.error, url]);
 
   useEffect(() => {
     setSampledBars(baseWaveform);
   }, [baseWaveform]);
 
   useEffect(() => {
-    syncRef.current = { time: status.currentTime, at: Date.now() };
-    setSmoothTime(status.currentTime);
-  }, [status.currentTime]);
+    const elapsed = currentTime - lastTime.current;
+    lastTime.current = currentTime;
+    if (!advancing || elapsed < 0 || elapsed > 0.35) fill.set(ratio);
+    if (advancing) {
+      const next = clampRatio((currentTime + (STATUS_INTERVAL_MS / 1000) * speed) / total);
+      fill.set(withTiming(next, { duration: STATUS_INTERVAL_MS, easing: Easing.linear }));
+    }
+  }, [advancing, currentTime, fill, ratio, speed, total]);
 
-  useEffect(() => {
-    if (!status.playing || total <= 0) return;
-    let frame = 0;
-    const tick = () => {
-      const elapsedSec = ((Date.now() - syncRef.current.at) / 1000) * speed;
-      setSmoothTime(Math.min(total, syncRef.current.time + elapsedSec));
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [speed, status.playing, total]);
+  const fillStyle = useAnimatedStyle(() => ({ width: fill.get() * width }));
 
   useEffect(() => {
     if (
@@ -196,19 +201,41 @@ export function ThreadVoicePlayer({
     return () => subscription.remove();
   }, [id, player, received]);
 
+  useEffect(() => {
+    if (!active) pendingPlay.current = null;
+  }, [active]);
+
+  useEffect(() => () => {
+    pendingPlay.current = null;
+  }, []);
+
   async function playAt(seconds?: number) {
-    if (onActivate(id) === false) return;
+    if (pendingPlay.current || onActivate(id) === false) return;
+    const request = {};
+    pendingPlay.current = request;
     setFailed(false);
     try {
+      if (status.error) {
+        const freshSource = loadedSource.current === url && onReload ? await onReload() : url;
+        if (pendingPlay.current !== request) return;
+        if (!freshSource) throw new Error("Missing voice URL");
+        player.replace(freshSource);
+        loadedSource.current = freshSource;
+      }
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
-      if (seconds !== undefined) await player.seekTo(seconds);
-      if (player.currentTime >= total - 0.05 && total > 0) {
+      if (pendingPlay.current !== request) return;
+      if (seconds !== undefined) {
+        await player.seekTo(seconds);
+      } else if (!status.error && total > 0 && player.currentTime >= total - 0.05) {
         await player.seekTo(0);
       }
+      if (pendingPlay.current !== request) return;
       if (speed !== 1) player.setPlaybackRate(speed);
       player.play();
     } catch {
-      setFailed(true);
+      if (pendingPlay.current === request) setFailed(true);
+    } finally {
+      if (pendingPlay.current === request) pendingPlay.current = null;
     }
   }
 
@@ -219,20 +246,29 @@ export function ThreadVoicePlayer({
     else void playAt(seconds);
   }
 
-  const ratioAt = (x: number) => Math.min(1, Math.max(0, x / Math.max(1, width.current)));
-  const pan = PanResponder.create({
+  const ratioAt = (x: number) => clampRatio(x / Math.max(1, width));
+  const gestureValues = useRef({ ratioAt, seek, total });
+  useLayoutEffect(() => {
+    gestureValues.current = { ratioAt, seek, total };
+  });
+  const pan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_event, gesture) =>
-      total > 0 && Math.abs(gesture.dx) > 6 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
-    onPanResponderGrant: (event) => setScrub(ratioAt(event.nativeEvent.locationX)),
-    onPanResponderMove: (event) => setScrub(ratioAt(event.nativeEvent.locationX)),
-    onPanResponderRelease: (event) => {
+      gestureValues.current.total > 0 && Math.abs(gesture.dx) > 6 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+    onPanResponderGrant: ({ nativeEvent }) => {
+      waveformOrigin.current = nativeEvent.pageX - nativeEvent.locationX;
+      setScrub(gestureValues.current.ratioAt(nativeEvent.locationX));
+    },
+    onPanResponderMove: (_event, gesture) => {
+      setScrub(gestureValues.current.ratioAt(gesture.moveX - waveformOrigin.current));
+    },
+    onPanResponderRelease: ({ nativeEvent }) => {
       setScrub(null);
-      seek(ratioAt(event.nativeEvent.locationX));
+      const { ratioAt, seek } = gestureValues.current;
+      seek(ratioAt(nativeEvent.pageX - waveformOrigin.current));
     },
     onPanResponderTerminate: () => setScrub(null),
-  });
+  }), []);
 
-  const playing = status.playing;
   const progressColor = playing ? palette.accentInk : palette.accent;
   return (
     <View style={{ width: "100%", gap: 5 }}>
@@ -242,16 +278,7 @@ export function ThreadVoicePlayer({
           accessibilityLabel={playing ? `Pozastaviť · ${label}` : `Prehrať · ${label}`}
           onPress={() => {
             if (playing) player.pause();
-            else {
-              if (status.error) {
-                if (onReload) {
-                  onReload();
-                  return;
-                }
-                player.replace(url);
-              }
-              void playAt();
-            }
+            else void playAt();
           }}
           style={{
             width: 44,
@@ -285,43 +312,17 @@ export function ThreadVoicePlayer({
                 ),
               )
             }
-            onLayout={(event) => {
-              width.current = event.nativeEvent.layout.width;
-            }}
+            onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
             onPress={(event) => seek(ratioAt(event.nativeEvent.locationX))}
-            style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 2 }}
+            style={{ minHeight: 44, justifyContent: "center" }}
           >
-            {bars.map((bar, index) => {
-              const barPos = (index + 0.5) / bars.length;
-              const filled = barPos <= ratio;
-              const activeBar = playing && Math.abs(barPos - ratio) <= 0.5 / bars.length;
-              return (
-                <View
-                  key={index}
-                  pointerEvents="none"
-                  style={{
-                    flex: 1,
-                    height: 6 + bar * 22 + (activeBar ? 3 : 0),
-                    borderRadius: 6,
-                    backgroundColor: filled ? progressColor : palette.mutedForeground,
-                    opacity: filled ? 1 : 0.32,
-                  }}
-                />
-              );
-            })}
-            {ratio > 0 && (
-              <View
-                pointerEvents="none"
-                style={{
-                  position: "absolute",
-                  left: `${Math.min(99, ratio * 100)}%`,
-                  height: 31,
-                  width: 2,
-                  borderRadius: 1,
-                  backgroundColor: progressColor,
-                }}
-              />
-            )}
+            <WaveformBars bars={bars} color={palette.mutedForeground} dimmed />
+            <Animated.View
+              pointerEvents="none"
+              style={[{ position: "absolute", overflow: "hidden" }, fillStyle]}
+            >
+              <WaveformBars bars={bars} color={progressColor} width={width} />
+            </Animated.View>
           </Pressable>
         </View>
         {!preview && (
@@ -378,3 +379,35 @@ export function ThreadVoicePlayer({
     </View>
   );
 }
+
+const WaveformBars = React.memo(function WaveformBars({
+  bars,
+  color,
+  dimmed = false,
+  width,
+}: {
+  bars: number[];
+  color: string;
+  dimmed?: boolean;
+  width?: number;
+}) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{ width, height: 32, flexDirection: "row", alignItems: "center", gap: 2 }}
+    >
+      {bars.map((bar, index) => (
+        <View
+          key={index}
+          style={{
+            flex: 1,
+            height: 4 + bar * 24,
+            borderRadius: 4,
+            backgroundColor: color,
+            opacity: dimmed ? 0.32 : 1,
+          }}
+        />
+      ))}
+    </View>
+  );
+});

@@ -103,7 +103,7 @@ function QuestionRecording({
       label={label}
       active={playingId === path}
       onActivate={onPlay}
-      onReload={() => void url.refetch()}
+      onReload={async () => (await url.refetch({ throwOnError: true })).data}
     />
   );
 }
