@@ -49,7 +49,6 @@ import Animated, {
   withDelay,
   withRepeat,
   withSequence,
-  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -284,21 +283,21 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
     if (reduceMotion) return;
     entryProgress.set(0);
     entryProgress.set(
-      withSpring(1, {
-        damping: 24,
-        stiffness: 310,
-        mass: 0.72,
+      withTiming(1, {
+        duration: mine ? 250 : 180,
+        easing: chatEaseOut,
         reduceMotion: ReduceMotion.System,
       }),
     );
-  }, [entryProgress, item.id, onAnimatedEntry, pressScale, reduceMotion, shouldAnimateEntry, target]);
+  }, [entryProgress, item.id, mine, onAnimatedEntry, pressScale, reduceMotion, shouldAnimateEntry, target]);
 
   const rowAnimatedStyle = useAnimatedStyle(() => {
     const p = entryProgress.get();
     return {
       opacity: p,
       transform: [
-        { translateY: (1 - p) * 14 },
+        { translateX: mine ? (1 - p) * 12 : 0 },
+        { translateY: (1 - p) * (mine ? 24 : 10) },
         { scale: (0.94 + p * 0.06) * pressScale.get() },
       ],
     };
@@ -332,7 +331,12 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
       )}
     <Animated.View
       style={[
-        { alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "84%", marginBottom: joinsNewer ? 3 : 10 },
+        {
+          alignSelf: mine ? "flex-end" : "flex-start",
+          width: audio ? "82%" : undefined,
+          maxWidth: audio ? 328 : "84%",
+          marginBottom: joinsNewer ? 3 : 10,
+        },
         rowAnimatedStyle,
       ]}
     >
@@ -363,7 +367,6 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
           onLongPress={failedAttempt || item.media?.kind === "image" ? undefined : () => triggerLongPress()}
           delayLongPress={240}
           style={{
-            width: audio ? "100%" : undefined,
             backgroundColor: visualOnly
               ? "transparent"
               : accentBubble

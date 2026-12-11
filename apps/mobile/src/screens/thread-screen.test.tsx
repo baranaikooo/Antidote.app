@@ -207,6 +207,7 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("react-native-keyboard-controller", () => ({
   KeyboardController: {
+    dismiss: vi.fn(),
     isVisible: () => mocks.keyboardVisible,
     setFocusTo: mocks.restoreKeyboardFocus,
   },
@@ -252,7 +253,10 @@ vi.mock("react-native-reanimated", () => {
   return {
     default: {
       Text: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
-      View: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+      View: ({ children, style }: {
+        children?: React.ReactNode;
+        style?: [{ width?: string }, object];
+      }) => <div data-row-width={Array.isArray(style) ? style[0]?.width : undefined}>{children}</div>,
     },
     cancelAnimation: vi.fn(),
     Easing: { bezier: () => () => 0 },
@@ -375,7 +379,9 @@ vi.mock("@/components/thread-shared-question", () => ({
   ),
 }));
 vi.mock("@/components/thread-voice-player", () => ({
-  ThreadHistoryVoice: ({ label }: { label: string }) => <div>{label}</div>,
+  ThreadVoiceWaveformPreview: () => null,
+  ThreadHistoryVoice: ({ label, path }: { label: string; path?: string }) =>
+    <div data-voice-path={path}>{label}</div>,
 }));
 vi.mock("@/lib/auth-context", () => ({
   useAuth: () => ({ user: { id: "user-1" }, profile: { topPriority: "rodina" } }),
@@ -513,6 +519,21 @@ describe("ThreadScreen", () => {
       is_unlocked: false,
       consent_pending: true,
     });
+  });
+
+  it("reserves the waveform width for both directions, including old audio with unknown duration", async () => {
+    mocks.messages = [
+      { id: "received", from: "them", text: "", ts: 1, voicePath: "legacy.m4a",
+        media: { kind: "audio", url: "", duration: 0 } },
+      { id: "sent", from: "me", text: "", ts: 2, voicePath: "sent.m4a",
+        media: { kind: "audio", url: "", duration: 18 } },
+    ];
+    renderThread();
+    const received = await screen.findByText("Hlasová správa");
+    const sent = await screen.findByText("Tvoja hlasovka");
+    expect(received.getAttribute("data-voice-path")).toBe("legacy.m4a");
+    expect(received.closest("[data-row-width]")?.getAttribute("data-row-width")).toBe("82%");
+    expect(sent.closest("[data-row-width]")?.getAttribute("data-row-width")).toBe("82%");
   });
 
   it("starts fetching history before status resolves and keeps closed threads hidden", async () => {

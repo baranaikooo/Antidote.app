@@ -4,8 +4,13 @@ import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ThreadComposer } from "./thread-composer";
 
+const mocks = vi.hoisted(() => ({
+  dismissKeyboard: vi.fn(),
+  animateWidth: vi.fn((width: number) => width),
+}));
+
 vi.mock("expo-image", () => ({ Image: () => null }));
-vi.mock("react-native-keyboard-controller", () => ({ KeyboardController: {} }));
+vi.mock("react-native-keyboard-controller", () => ({ KeyboardController: { dismiss: mocks.dismissKeyboard } }));
 vi.mock("lucide-react-native", () => {
   const Icon = () => null;
   return {
@@ -69,8 +74,9 @@ vi.mock("react-native-reanimated", () => {
     FadeOutDown: makeBuilder(),
     LinearTransition: makeBuilder(),
     ReduceMotion: { System: "system" },
-    ZoomIn: makeBuilder(),
-    ZoomOut: makeBuilder(),
+    useAnimatedStyle: () => ({}),
+    useSharedValue: () => React.useMemo(() => ({ set: vi.fn() }), []),
+    withTiming: mocks.animateWidth,
   };
 });
 vi.mock("react-native-safe-area-context", () => ({
@@ -174,12 +180,16 @@ describe("ThreadComposer", () => {
 
     const input = screen.getByLabelText<HTMLInputElement>("Správa");
     const photoAction = screen.getByLabelText("Poslať fotku");
-    const trailingActions = screen.getByLabelText("GIFy").parentElement;
+    const trailingActions = screen.getByLabelText("GIFy").parentElement?.parentElement;
+    fireEvent.click(screen.getByLabelText("GIFy"));
+    expect(screen.getByLabelText("Hľadať GIFy")).toBeTruthy();
     fireEvent.change(input, { target: { value: "A" } });
 
+    expect(screen.queryByLabelText("Hľadať GIFy")).toBeNull();
     expect(screen.getByLabelText("Správa")).toBe(input);
     expect(screen.getByLabelText("Poslať fotku")).toBe(photoAction);
-    expect(screen.getByLabelText("Odoslať správu").parentElement).toBe(trailingActions);
+    expect(screen.getByLabelText("Odoslať správu").parentElement?.parentElement).toBe(trailingActions);
+    expect(mocks.animateWidth).toHaveBeenLastCalledWith(72, expect.objectContaining({ duration: 200 }));
 
     fireEvent.change(input, { target: { value: "  Ahoj svet  " } });
 
@@ -191,6 +201,14 @@ describe("ThreadComposer", () => {
 
     expect(onSendTextOrGif).toHaveBeenCalledWith("Ahoj svet");
     expect(input.value).toBe("");
+    expect(mocks.animateWidth).toHaveBeenLastCalledWith(90, expect.objectContaining({ duration: 200 }));
     expect(screen.getByLabelText("Poslať fotku")).toBeTruthy();
+  });
+
+  it("dismisses the keyboard and keeps recording reachable from an empty draft", () => {
+    renderComposer();
+    fireEvent.click(screen.getByLabelText("Nahrať hlasovú správu"));
+    expect(mocks.dismissKeyboard).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("voice-recorder")).toBeTruthy();
   });
 });

@@ -742,10 +742,10 @@ export async function fetchChatMessages(
   ).catch(() => undefined);
 
   const messages: ThreadMessage[] = orderedRows.map((m) => {
-    const voicePath = m.duration ? m.media_url ?? undefined : undefined;
-    const imagePath = !m.duration && m.media_url?.startsWith(CHAT_IMAGE_PREFIX)
+    const imagePath = m.media_url?.startsWith(CHAT_IMAGE_PREFIX)
       ? m.media_url.slice(CHAT_IMAGE_PREFIX.length)
       : undefined;
+    const voicePath = m.duration != null && !imagePath ? m.media_url ?? undefined : undefined;
     const media =
       voicePath
         ? { kind: "audio" as const, url: "", duration: m.duration }
@@ -757,11 +757,11 @@ export async function fetchChatMessages(
       from: m.sender_id === myUserId ? "me" : "them",
       text:
         m.message_text ||
-        (m.media_url && !media
-          ? m.duration
-            ? "Hlasová správa už nie je dostupná."
-            : "Staršia obrazová príloha už nie je dostupná."
-          : ""),
+        (!media && m.duration != null
+          ? "Hlasová správa už nie je dostupná."
+          : m.media_url && !media
+            ? "Staršia obrazová príloha už nie je dostupná."
+            : ""),
       replyContext: m.reply_context || undefined,
       replyToMessageId: m.reply_to_message_id || undefined,
       reactions: reactionsByMessage ? reactionsByMessage.get(m.id) ?? [] : undefined,

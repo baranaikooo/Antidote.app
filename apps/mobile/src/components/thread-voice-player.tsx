@@ -51,6 +51,7 @@ type Props = {
 };
 
 export function ThreadHistoryVoice({
+  id,
   userId,
   path,
   url,
@@ -69,6 +70,7 @@ export function ThreadHistoryVoice({
     return (
       <ThreadVoicePlayer
         {...props}
+        id={id}
         url={source}
         onReload={path ? async () => (await signedUrl.refetch({ throwOnError: true })).data : undefined}
       />
@@ -77,12 +79,18 @@ export function ThreadHistoryVoice({
   return (
     <Pressable
       accessibilityRole={signedUrl.isError ? "button" : undefined}
+      accessibilityState={{ busy: signedUrl.isFetching }}
       disabled={!signedUrl.isError || signedUrl.isFetching}
       onPress={() => void signedUrl.refetch()}
-      style={{ minHeight: 66, justifyContent: "center" }}
+      style={{ minHeight: 66, justifyContent: "center", gap: 5 }}
     >
-      <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
-        {signedUrl.isError ? "Načítať hlasovku znova" : "Načítavam hlasovku…"}
+      <ThreadVoiceWaveformPreview id={id} color={palette.mutedForeground} />
+      <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+        {signedUrl.isError
+          ? "Načítať hlasovku znova"
+          : path
+            ? "Načítavam hlasovku…"
+            : "Hlasovka nie je dostupná"}
       </Text>
     </Pressable>
   );
@@ -378,6 +386,11 @@ export function ThreadVoicePlayer({
       )}
     </View>
   );
+}
+
+export function ThreadVoiceWaveformPreview({ id, color }: { id: string; color: string }) {
+  const bars = useMemo(() => seededWaveform(id), [id]);
+  return <WaveformBars bars={bars} color={color} dimmed />;
 }
 
 const WaveformBars = React.memo(function WaveformBars({
