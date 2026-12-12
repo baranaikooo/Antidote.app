@@ -88,6 +88,8 @@ import {
   type ConversationChoice,
 } from "@/lib/conversations";
 import { useHaptic } from "@/lib/haptics";
+import { conversationTopics } from "@/lib/conversation-topics";
+import { pauseNotice, useDiscoveryPause } from "@/lib/discovery-pause";
 import { readSharedQuestion } from "@/lib/shared-question";
 import { deleteLocalVoiceDraft, kv, readLocalVoiceDraft } from "@/lib/storage";
 import {
@@ -118,7 +120,7 @@ function joinsBubble(a: ThreadMessage, b?: ThreadMessage) {
     Math.abs(a.ts - b.ts) < groupWindowMs && isSameDay(a.ts, b.ts),
   );
 }
-type OptionPanel = "menu" | "confirm" | "report";
+type OptionPanel = "menu" | "confirm" | "report" | "topics" | "questions" | "pause";
 
 const chatEaseOut = Easing.bezier(0.22, 1, 0.36, 1);
 const reactionEnter = ZoomIn.springify()
@@ -574,6 +576,7 @@ function ThreadModal({
           </MotionPressable>
         </View>
         <ScrollView
+          key={title}
           contentContainerStyle={{ padding: 16, paddingBottom: 16 + insets.bottom, gap: 12 }}
           keyboardShouldPersistTaps="handled"
         >
@@ -636,6 +639,10 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [failedSends, setFailedSends] = useState<Record<string, SendAttempt | undefined>>({});
   const [voiceFailed, setVoiceFailed] = useState(false);
   const [optionPanel, setOptionPanel] = useState<OptionPanel | null>(null);
+  const [topic, setTopic] = useState(conversationTopics[0]);
+  const [questionTooLong, setQuestionTooLong] = useState(false);
+  const [canSuggest, setCanSuggest] = useState(true);
+  const pause = useDiscoveryPause(userId, optionPanel === "menu" || optionPanel === "pause");
   const [choicePending, setChoicePending] = useState(false);
   const [choiceFailed, setChoiceFailed] = useState(false);
   const [feedbackPending, setFeedbackPending] = useState(false);
@@ -1269,6 +1276,8 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             onPress={() => {
               setPlayingId(null);
               setChoiceFailed(false);
+              setCanSuggest(!voiceComposerOpen.current);
+              setQuestionTooLong(false);
               setOptionPanel("menu");
             }}
             style={{
@@ -1594,6 +1603,9 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           title={
             {
               menu: "Možnosti rozhovoru",
+              topics: "Konverzačný pomocník",
+              questions: topic.title,
+              pause: "Pozastaviť objavovanie?",
               confirm: "Ukončiť tento rozhovor?",
               report: "Nahlásiť a ukončiť",
             }[optionPanel]
@@ -1603,7 +1615,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               ? undefined
               : () => {
                   setChoiceFailed(false);
-                  setOptionPanel("menu");
+                  setOptionPanel(optionPanel === "questions" ? "topics" : "menu");
                 }
           }
           onClose={() => {
@@ -1613,6 +1625,28 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         >
           {optionPanel === "menu" && (
             <>
+              {chatUnlocked && canSuggest && (
+                <ThreadAction
+                  primary
+                  label="Konverzačný pomocník"
+                  onPress={() => setOptionPanel("topics")}
+                />
+              )}
+              {chatUnlocked &&
+                (pause.status.data ? (
+                  <Text style={{ color: palette.mutedForeground }}>
+                    Objavovanie je pozastavené. Obnovíš ho v Spojeniach.
+                  </Text>
+                ) : (
+                  <ThreadAction
+                    label="Pozastaviť objavovanie"
+                    onPress={() => {
+                      pause.change.reset();
+                      setOptionPanel("pause");
+                    }}
+                    disabled={pause.change.isPending || pause.status.isLoading}
+                  />
+                ))}
               <Text style={{ color: palette.mutedForeground }}>
                 Rozhovor môžeš ukončiť kedykoľvek.
               </Text>
@@ -1622,6 +1656,116 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                 destructive
                 onPress={() => setOptionPanel("report")}
               />
+            </>
+          )}
+          {optionPanel === "topics" && chatUnlocked && (
+            <>
+              <Text style={{ color: palette.mutedForeground }}>
+                Vyber tému podľa toho, ako dobre sa už poznáte.
+              </Text>
+              {conversationTopics.map((item) => (
+                <ThreadAction
+                  key={item.title}
+                  label={item.title}
+                  onPress={() => {
+                    setTopic(item);
+                    setOptionPanel("questions");
+                  }}
+                />
+              ))}
+            </>
+          )}
+          {optionPanel === "questions" && chatUnlocked && (
+            <>
+              <Text style={{ color: palette.mutedForeground }}>
+                Ťuknutím pridáš otázku do rozpísanej správy. Pred odoslaním ju môžeš upraviť.
+              </Text>
+              {questionTooLong && (
+                <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+                  S otázkou by správa presiahla 2 000 znakov. Najprv skráť rozpísanú správu.
+                </Text>
+              )}
+              {topic.questions.map((question) => {
+                const used = messages.some((message) => message.text.includes(question));
+                return (
+                  <MotionPressable
+                    key={question}
+                    accessibilityRole="button"
+                    style={{
+                      backgroundColor: palette.surface,
+                      padding: 16,
+                      borderRadius: 18,
+                      gap: 6,
+                    }}
+                    onPress={() => {
+                      if (!composerRef.current?.addQuestion(question)) {
+                        setQuestionTooLong(true);
+                        return;
+                      }
+                      setOptionPanel(null);
+                      setTimeout(() => composerRef.current?.focusInput(), 80);
+                    }}
+                  >
+                    <Text style={{ color: palette.foreground, fontSize: 16, lineHeight: 23 }}>
+                      {question}
+                    </Text>
+                    {used && (
+                      <Text style={{ color: palette.mutedForeground }}>Už zaznela v rozhovore</Text>
+                    )}
+                  </MotionPressable>
+                );
+              })}
+            </>
+          )}
+          {optionPanel === "pause" && chatUnlocked && (
+            <>
+              <Text style={{ color: palette.foreground, fontSize: 16, lineHeight: 23 }}>
+                Tvoj profil sa prestane zobrazovať v odporúčaniach a neuvidíš nové profily.
+                Existujúce rozhovory zostanú. Objavovanie obnovíš v Spojeniach.
+              </Text>
+              <Text style={{ color: palette.mutedForeground }}>
+                {partner?.name ?? "Druhá osoba"} dostane túto správu a pri zapnutých upozorneniach
+                aj notifikáciu.
+              </Text>
+              <Text
+                style={{
+                  color: palette.foreground,
+                  backgroundColor: palette.muted,
+                  padding: 16,
+                  borderRadius: 18,
+                  fontSize: 17,
+                  lineHeight: 24,
+                }}
+              >
+                „{pauseNotice}“
+              </Text>
+              <ThreadAction
+                primary
+                label={pause.change.isPending ? "Odosielam…" : "Pozastaviť a oznámiť"}
+                disabled={pause.change.isPending || pause.status.data}
+                onPress={() =>
+                  pause.change.mutate(matchId, {
+                    onSuccess: () => {
+                      setOptionPanel(null);
+                      history.refresh();
+                    },
+                  })
+                }
+              />
+              <ThreadAction
+                label="Zrušiť"
+                disabled={pause.change.isPending}
+                onPress={() => setOptionPanel(null)}
+              />
+              {pause.change.isError && (
+                <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+                  {(pause.change.error as { code?: string }).code === "PT429"
+                    ? "Ďalšiu pauzu môžeš oznámiť po minúte."
+                    : pause.status.data
+                      ? "Objavovanie je už pozastavené."
+                      : "Pauzu sa nepodarilo potvrdiť. Skontroluj Spojenia."}
+                </Text>
+              )}
             </>
           )}
           {optionPanel === "confirm" && (

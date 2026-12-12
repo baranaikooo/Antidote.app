@@ -190,6 +190,18 @@ describe("DiscoverScreen", () => {
     });
   });
 
+  it("offers resume instead of profiles while paused", async () => {
+    let paused = true;
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name === "set_discovery_pause") paused = false;
+      return { data: name === "get_recommended_profiles" ? [] : paused, error: null };
+    });
+    renderDiscover();
+    fireEvent.click(await screen.findByText("Obnoviť objavovanie"));
+    await screen.findByText("Chýba tvoja poloha");
+    expect(mocks.rpc).toHaveBeenCalledWith("set_discovery_pause", { p_match_id: null });
+  });
+
   it("offers radius filters when there are no nearby profiles", async () => {
     mocks.profile.coords = { lat: 48.15, lon: 17.11 };
     renderDiscover();

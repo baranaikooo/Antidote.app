@@ -8,6 +8,7 @@ import type { ThreadMessage } from "@/lib/supabase";
 import { ThreadScreen } from "./thread-screen";
 
 const mocks = vi.hoisted(() => ({
+  rpc: vi.fn(),
   status: {
     status: "active" as "active" | "deleted",
     is_unlocked: false,
@@ -414,6 +415,7 @@ vi.mock("@/lib/supabase", () => ({
   toggleMessageReaction: vi.fn(),
   uploadVoiceMessageFile: mocks.uploadVoiceMessageFile,
   supabase: {
+    rpc: mocks.rpc,
     from: () => ({
       select: () => ({
         eq: () => ({
@@ -488,6 +490,7 @@ function renderThread() {
 describe("ThreadScreen", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.rpc.mockResolvedValue({ data: false, error: null });
     mocks.messages = [];
     mocks.partnerActivity = null;
     mocks.olderCursor = null;
@@ -519,6 +522,44 @@ describe("ThreadScreen", () => {
       is_unlocked: false,
       consent_pending: true,
     });
+  });
+
+  it("keeps suggestions and announcements behind the shared question", async () => {
+    renderThread();
+    await screen.findByText("Čakáš na odpoveď");
+    fireEvent.click(screen.getByLabelText("Možnosti rozhovoru"));
+    expect(screen.getByText("Ukončiť rozhovor")).toBeTruthy();
+    expect(screen.queryByText("Konverzačný pomocník")).toBeNull();
+    expect(screen.queryByText("Pozastaviť objavovanie")).toBeNull();
+  });
+
+  it("appends an editable question without sending anything", async () => {
+    mocks.question.partner_voice_path = "user-2/match-1_b";
+    renderThread();
+    const input = await screen.findByLabelText("Správa");
+    fireEvent.change(input, { target: { value: "Ahoj!" } });
+    fireEvent.click(screen.getByLabelText("Možnosti rozhovoru"));
+    fireEvent.click(screen.getByText("Konverzačný pomocník"));
+    fireEvent.click(screen.getByText("Na rozbeh"));
+    fireEvent.click(screen.getByText("Čo ti dnes nečakane zlepšilo náladu?"));
+    expect(screen.getByDisplayValue("Ahoj! Čo ti dnes nečakane zlepšilo náladu?")).toBeTruthy();
+    expect(mocks.saveChatMessage).not.toHaveBeenCalled();
+  });
+
+  it("only requests an announced pause after confirmation in this conversation", async () => {
+    mocks.question.partner_voice_path = "user-2/match-1_b";
+    renderThread();
+    await screen.findByLabelText("Správa");
+    fireEvent.click(screen.getByLabelText("Možnosti rozhovoru"));
+    const action = screen.getByText("Pozastaviť objavovanie") as HTMLButtonElement;
+    await waitFor(() => expect(action.disabled).toBe(false));
+    fireEvent.click(action);
+    expect(mocks.rpc).not.toHaveBeenCalledWith("set_discovery_pause", expect.anything());
+    mocks.rpc.mockResolvedValue({ data: true, error: null });
+    fireEvent.click(screen.getByText("Pozastaviť a oznámiť"));
+    await waitFor(() =>
+      expect(mocks.rpc).toHaveBeenCalledWith("set_discovery_pause", { p_match_id: "match-1" }),
+    );
   });
 
   it("reserves the waveform width for both directions, including old audio with unknown duration", async () => {

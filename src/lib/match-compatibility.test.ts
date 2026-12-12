@@ -23,6 +23,13 @@ describe("computeMatchCompatibility", () => {
     });
 
     expect(result).toEqual({
+      priorities: [
+        { label: "Rodina", viewer: 4, candidate: 3 },
+        { label: "Kariéra", viewer: 1, candidate: 1 },
+        { label: "Stabilita", viewer: 3, candidate: 4 },
+        { label: "Tvorivosť", viewer: 1, candidate: 1 },
+        { label: "Sloboda", viewer: 1, candidate: 1 },
+      ],
       overlapPct: 90,
       sharedPriorities: ["Rodina", "Stabilita"],
       candidateTopHighlights: [],

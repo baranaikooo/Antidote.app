@@ -531,11 +531,9 @@ export function ProfileCardDetails({
   const excerpt = reflection && Array.from(reflection).slice(0, 112).join("");
   const canExpand = Boolean(reflection && excerpt !== reflection);
   const question = profilePromptQuestion(prompt);
+  const map = opener ? compatibility?.priorities : undefined;
   const chips = compatibility
     ? [
-        ...(compatibility.overlapPct === null
-          ? []
-          : [{ label: `Zhoda hodnôt ${compatibility.overlapPct} %`, shared: true }]),
         ...compatibility.sharedPriorities.map((label) => ({
           label: `Obaja: ${label}`,
           shared: true,
@@ -594,9 +592,9 @@ export function ProfileCardDetails({
         </View>
       )}
       {opener}
-      {Boolean(opener && (chips.length || favoriteSong)) && (
+      {Boolean(opener && (map || chips.length || favoriteSong)) && (
         <ProfileDisclosure
-          title="Viac o profile"
+          title={map ? "Mapa kompatibility" : "Viac o profile"}
           open={detailOpen}
           onPress={() => {
             haptic("tap");
@@ -610,6 +608,80 @@ export function ProfileCardDetails({
       )}
       {(!opener || detailOpen) && (
         <>
+          {map && compatibility && (
+            <View style={{ gap: 14 }}>
+              <Text
+                style={{ color: palette.foreground, fontFamily: typography.title, fontSize: 21 }}
+              >
+                Zhoda priorít · {compatibility.overlapPct} %
+              </Text>
+              <Text style={{ color: palette.mutedForeground, lineHeight: 20 }}>
+                Každý z vás rozdelil 10 bodov. Zhoda ukazuje, koľko bodov ste pridelili rovnakým
+                hodnotám.
+              </Text>
+              <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>Ty</Text>
+                <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
+                  Druhý profil
+                </Text>
+              </View>
+              {map.map(({ label, viewer, candidate }) => (
+                <View
+                  key={label}
+                  accessible
+                  accessibilityLabel={`${label}. Ty ${viewer} z 5, druhý profil ${candidate} z 5`}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+                >
+                  <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
+                    {viewer}
+                  </Text>
+                  <View
+                    style={{
+                      flex: 1,
+                      height: 9,
+                      backgroundColor: palette.muted,
+                      borderRadius: 6,
+                      alignItems: "flex-end",
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: `${viewer * 20}%`,
+                        height: 9,
+                        borderRadius: 6,
+                        backgroundColor: palette.accentInk,
+                      }}
+                    />
+                  </View>
+                  <Text
+                    style={{
+                      width: "32%",
+                      textAlign: "center",
+                      color: palette.foreground,
+                      fontFamily: typography.emphasis,
+                    }}
+                  >
+                    {label}
+                  </Text>
+                  <View
+                    style={{ flex: 1, height: 9, backgroundColor: palette.muted, borderRadius: 6 }}
+                  >
+                    <View
+                      style={{
+                        width: `${candidate * 20}%`,
+                        height: 9,
+                        borderRadius: 6,
+                        backgroundColor: palette.foreground,
+                      }}
+                    />
+                  </View>
+                  <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
+                    {candidate}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
           {!!chips.length && (
             <View style={{ gap: 10 }}>
               {chips.map(({ label, shared }) => (
