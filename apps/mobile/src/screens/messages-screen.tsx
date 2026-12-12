@@ -55,6 +55,7 @@ export function MessagesScreen() {
   const insets = useSafeAreaInsets();
   const client = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [visibleIds, setVisibleIds] = useState<Set<string>>(() => new Set());
   const pendingVisibleIds = useRef(visibleIds);
   const scrolling = useRef(false);
@@ -151,14 +152,25 @@ export function MessagesScreen() {
     [partnersQuery.data],
   );
 
+  const availableConversations = useMemo(
+    () => conversations.filter((c) => partnersById.has(c.matchId)),
+    [conversations, partnersById],
+  );
+  const unreadCount = useMemo(
+    () => availableConversations.filter((c) => c.unread).length,
+    [availableConversations],
+  );
+
   const visibleConversations = useMemo(() => {
-    const available = conversations.filter((c) => partnersById.has(c.matchId));
+    const filtered = unreadOnly
+      ? availableConversations.filter((c) => c.unread)
+      : availableConversations;
     return [
-      ...available.filter((c) => c.hasVoiceDraft),
-      ...available.filter((c) => !c.hasVoiceDraft && c.questionStage === "your_turn"),
-      ...available.filter((c) => !c.hasVoiceDraft && c.questionStage !== "your_turn"),
+      ...filtered.filter((c) => c.hasVoiceDraft),
+      ...filtered.filter((c) => !c.hasVoiceDraft && c.questionStage === "your_turn"),
+      ...filtered.filter((c) => !c.hasVoiceDraft && c.questionStage !== "your_turn"),
     ];
-  }, [conversations, partnersById]);
+  }, [availableConversations, unreadOnly]);
 
   const loading = inboxQuery.isLoading || (partnerIds.length > 0 && partnersQuery.isLoading);
   const failed = inboxQuery.isError || partnersQuery.isError;
@@ -198,12 +210,12 @@ export function MessagesScreen() {
               minHeight: 44,
               justifyContent: "center",
               borderRadius: 999,
-              backgroundColor: conversations.length > 0 ? palette.surface : palette.accent,
+              backgroundColor: palette.surface,
             }}
           >
             <Text
               style={{
-                color: conversations.length > 0 ? palette.foreground : "#ffffff",
+                color: palette.foreground,
                 fontWeight: "700",
                 fontSize: 13,
               }}
@@ -212,6 +224,60 @@ export function MessagesScreen() {
             </Text>
           </Pressable>
         </View>
+        {availableConversations.length > 0 && (
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: !unreadOnly }}
+              onPress={() => {
+                haptic("tap");
+                setUnreadOnly(false);
+              }}
+              style={{
+                minHeight: 40,
+                paddingHorizontal: 14,
+                justifyContent: "center",
+                borderRadius: 999,
+                backgroundColor: !unreadOnly ? palette.foreground : palette.surface,
+              }}
+            >
+              <Text
+                style={{
+                  color: !unreadOnly ? palette.background : palette.foreground,
+                  fontWeight: "700",
+                  fontSize: 13,
+                }}
+              >
+                Všetky
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: unreadOnly }}
+              onPress={() => {
+                haptic("tap");
+                setUnreadOnly(true);
+              }}
+              style={{
+                minHeight: 40,
+                paddingHorizontal: 14,
+                justifyContent: "center",
+                borderRadius: 999,
+                backgroundColor: unreadOnly ? palette.foreground : palette.surface,
+              }}
+            >
+              <Text
+                style={{
+                  color: unreadOnly ? palette.background : palette.foreground,
+                  fontWeight: "700",
+                  fontSize: 13,
+                }}
+              >
+                {unreadCount > 0 ? `Neprečítané (${unreadCount})` : "Neprečítané"}
+              </Text>
+            </Pressable>
+          </View>
+        )}
       </View>
 
       {failed && (
@@ -228,11 +294,11 @@ export function MessagesScreen() {
           </Pressable>
         </View>
       )}
-      {!failed && loading && visibleConversations.length === 0 ? (
+      {!failed && loading && availableConversations.length === 0 ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator size="large" color={palette.accent} />
         </View>
-      ) : failed && visibleConversations.length === 0 ? null : visibleConversations.length === 0 ? (
+      ) : failed && availableConversations.length === 0 ? null : availableConversations.length === 0 ? (
         <View
           style={{
             flex: 1,
@@ -257,6 +323,56 @@ export function MessagesScreen() {
           >
             Rozhovor tu uvidíš, keď jeden z vás nahrá odpoveď na spoločnú otázku.
           </Text>
+          <MotionPressable
+            accessibilityRole="button"
+            onPress={() => {
+              haptic("tap");
+              router.navigate("/(tabs)");
+            }}
+            style={{
+              marginTop: 6,
+              minHeight: 48,
+              paddingHorizontal: 20,
+              justifyContent: "center",
+              borderRadius: 999,
+              backgroundColor: palette.accent,
+            }}
+          >
+            <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
+              Prejsť do Spojení
+            </Text>
+          </MotionPressable>
+        </View>
+      ) : visibleConversations.length === 0 ? (
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 28,
+            paddingBottom: 120 + insets.bottom,
+            gap: 12,
+          }}
+        >
+          <Text style={{ color: palette.foreground, fontSize: 22, fontFamily: typography.title }}>
+            Žiadne neprečítané správy
+          </Text>
+          <MotionPressable
+            accessibilityRole="button"
+            onPress={() => {
+              haptic("tap");
+              setUnreadOnly(false);
+            }}
+            style={{
+              minHeight: 44,
+              paddingHorizontal: 18,
+              justifyContent: "center",
+              borderRadius: 999,
+              backgroundColor: palette.surface,
+            }}
+          >
+            <Text style={{ color: palette.foreground, fontWeight: "700" }}>Zobraziť všetky</Text>
+          </MotionPressable>
         </View>
       ) : (
         <AnimatedInboxList

@@ -1,30 +1,42 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DiscoverScreen } from "./discover-screen";
 
 const mocks = vi.hoisted(() => ({
+  navigate: vi.fn(),
+  push: vi.fn(),
   profile: {
     id: "user-1",
     name: "Patrícia",
     age: 18,
     city: "Bratislava",
     gender: "female",
-    orientation: "bi",
+    orientation: "bi" as "bi" | "homo" | "hetero",
+    verifiedOnly: false,
     radiusKm: 250,
     topPriority: "rodina",
     coords: undefined as { lat: number; lon: number } | undefined,
   },
+  inbox: { conversations: [] as { id: string; matchId: string }[], excluded: new Set<string>() },
   refreshLocation: vi.fn(),
+  getForegroundPermissionsAsync: vi.fn(),
+  openSettings: vi.fn(),
+  onAppStateChange: undefined as undefined | ((state: string) => void),
   rpc: vi.fn(),
+}));
+
+vi.mock("expo-location", () => ({
+  getForegroundPermissionsAsync: (...args: unknown[]) =>
+    mocks.getForegroundPermissionsAsync(...args),
 }));
 
 vi.mock("@expo/ui/community/slider", () => ({
   default: () => null,
 }));
 vi.mock("expo-router", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ navigate: mocks.navigate, push: mocks.push }),
 }));
 vi.mock("lucide-react-native", () => {
   const Icon = () => null;
@@ -49,6 +61,17 @@ vi.mock("react-native", () => {
   return {
     useWindowDimensions: () => ({ fontScale: 1 }),
     ActivityIndicator: () => <div data-testid="loading" />,
+    AppState: {
+      addEventListener: (_: string, handler: (state: string) => void) => {
+        mocks.onAppStateChange = handler;
+        return {
+          remove: () => {
+            mocks.onAppStateChange = undefined;
+          },
+        };
+      },
+    },
+    Linking: { openSettings: (...args: unknown[]) => mocks.openSettings(...args) },
     ScrollView,
     Text,
     View,
@@ -104,7 +127,7 @@ vi.mock("@/components/motion-pressable", () => ({
   ),
 }));
 vi.mock("@/components/profile-card-details", () => ({
-  MatchCardIdentity: () => null,
+  MatchCardIdentity: ({ name }: { name: string }) => <span>{name}</span>,
   ProfileCardDetails: () => null,
 }));
 vi.mock("@/components/sheet-modal", () => ({
@@ -121,7 +144,7 @@ vi.mock("@/lib/auth-context", () => ({
 vi.mock("@/lib/discover-swipe", () => ({ swipeDirection: () => 0 }));
 vi.mock("@/lib/dock-scroll", () => ({ useDockScroll: () => vi.fn() }));
 vi.mock("@/lib/conversation-inbox", () => ({
-  fetchConversationInbox: () => Promise.resolve({ conversations: [], excluded: new Set() }),
+  fetchConversationInbox: () => Promise.resolve(mocks.inbox),
 }));
 vi.mock("@/lib/conversations", () => ({
   fetchConversationPartners: () => Promise.resolve([]),
@@ -171,9 +194,17 @@ function renderDiscover() {
 
 describe("DiscoverScreen", () => {
   beforeEach(() => {
+    mocks.navigate.mockReset();
+    mocks.push.mockReset();
     mocks.profile.radiusKm = 250;
+    mocks.profile.orientation = "bi";
+    mocks.profile.verifiedOnly = false;
     mocks.profile.coords = undefined;
+    mocks.inbox = { conversations: [], excluded: new Set() };
     mocks.refreshLocation.mockReset().mockResolvedValue(undefined);
+    mocks.getForegroundPermissionsAsync.mockReset().mockResolvedValue({ granted: false, canAskAgain: true });
+    mocks.openSettings.mockReset().mockResolvedValue(undefined);
+    mocks.onAppStateChange = undefined;
     mocks.rpc.mockReset().mockResolvedValue({ data: [], error: null });
   });
 
@@ -219,5 +250,142 @@ describe("DiscoverScreen", () => {
         screen.getByText("Bez polohy ťa nevidia ľudia s filtrom okruhu. Ťukni pre zapnutie."),
       ).toBeTruthy();
     });
+  });
+
+  it("handles 1 and 3 eligible profiles while excluding hidden or active partners", async () => {
+    mocks.profile.coords = { lat: 48.15, lon: 17.11 };
+    mocks.inbox = {
+      conversations: [{ id: "m-1", matchId: "partner-1" }],
+      excluded: new Set(["excluded-1"]),
+    };
+    const makeRow = (id: string, name: string) => ({
+      id,
+      name,
+      age: 24,
+      city: "Bratislava",
+      top_priority: "rodina",
+      score: 90,
+      shared_reflection: "Odpoveď",
+      featured_prompt: "Otázka",
+    });
+
+    mocks.rpc.mockResolvedValue({
+      data: [makeRow("excluded-1", "Skrytý"), makeRow("partner-1", "Partner"), makeRow("p1", "Adam")],
+      error: null,
+    });
+
+    const view = renderDiscover();
+    await screen.findByText("Adam");
+    expect(screen.getByText("Zatiaľ je tu jeden vhodný profil.")).toBeTruthy();
+
+    mocks.rpc.mockResolvedValue({
+      data: [
+        makeRow("excluded-1", "Skrytý"),
+        makeRow("p1", "Adam"),
+        makeRow("p2", "Boris"),
+        makeRow("p3", "Cyril"),
+      ],
+      error: null,
+    });
+    view.unmount();
+    renderDiscover();
+
+    await screen.findByText("Adam");
+    expect(screen.getByText("1 / 3")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Ďalší profil"));
+    fireEvent.click(screen.getByLabelText("Ďalší profil"));
+    expect(screen.getByText("Cyril")).toBeTruthy();
+    expect(screen.getByText("Tu sa končí dnešný výber.")).toBeTruthy();
+  });
+
+  it("stops at three profiles per day and explains the limit when a fourth exists", async () => {
+    mocks.profile.coords = { lat: 48.15, lon: 17.11 };
+    const makeRow = (id: string, name: string) => ({
+      id,
+      name,
+      age: 24,
+      city: "Bratislava",
+      top_priority: "rodina",
+      score: 90,
+      shared_reflection: "Odpoveď",
+      featured_prompt: "Otázka",
+    });
+
+    mocks.rpc.mockResolvedValue({
+      data: [
+        makeRow("p1", "Adam"),
+        makeRow("p2", "Boris"),
+        makeRow("p3", "Cyril"),
+        makeRow("p4", "Dávid"),
+      ],
+      error: null,
+    });
+
+    renderDiscover();
+    await screen.findByText("Adam");
+    fireEvent.click(screen.getByLabelText("Ďalší profil"));
+    fireEvent.click(screen.getByLabelText("Ďalší profil"));
+    expect(screen.getByText("3 / 3")).toBeTruthy();
+    expect(screen.getByText("Dnes máš na výber najviac 3 ľudí. Ďalší sa ukážu zajtra.")).toBeTruthy();
+    expect(screen.queryByText("Dávid")).toBeNull();
+  });
+
+  it("explains when all three daily picks have already been acted on", async () => {
+    mocks.profile.coords = { lat: 48.15, lon: 17.11 };
+    mocks.inbox = {
+      conversations: [
+        { id: "m1", matchId: "p1" },
+        { id: "m2", matchId: "p2" },
+      ],
+      excluded: new Set(["p3"]),
+    };
+    const makeRow = (id: string, name: string) => ({
+      id,
+      name,
+      age: 24,
+      city: "Bratislava",
+      top_priority: "rodina",
+      score: 90,
+      shared_reflection: "Odpoveď",
+      featured_prompt: "Otázka",
+    });
+    mocks.rpc.mockResolvedValue({
+      data: [makeRow("p1", "Adam"), makeRow("p2", "Boris"), makeRow("p3", "Cyril")],
+      error: null,
+    });
+
+    renderDiscover();
+    await screen.findByText("Dnešný výber je vyčerpaný");
+    fireEvent.click(screen.getByText("Prejsť do Správ"));
+    expect(mocks.navigate).toHaveBeenCalledWith("/(tabs)/messages");
+  });
+
+  it("offers filter adjustments worldwide when narrow filters hide profiles", async () => {
+    mocks.profile.coords = { lat: 48.15, lon: 17.11 };
+    mocks.profile.radiusKm = 500;
+    mocks.profile.verifiedOnly = true;
+
+    renderDiscover();
+    fireEvent.click(await screen.findByText("Upraviť filtre"));
+    expect(screen.getByText("Filtre odporúčaní")).toBeTruthy();
+  });
+
+  it("opens settings when location permission is blocked and recovers on return", async () => {
+    const blockedError = new Error("Blocked");
+    blockedError.name = "LocationPermissionBlockedError";
+    mocks.refreshLocation.mockRejectedValueOnce(blockedError);
+    mocks.getForegroundPermissionsAsync.mockResolvedValueOnce({ granted: true, canAskAgain: true });
+
+    renderDiscover();
+    fireEvent.click(await screen.findByText("Zapnúť polohu"));
+
+    const settingsBtn = await screen.findByText("Otvoriť nastavenia");
+    fireEvent.click(settingsBtn);
+    expect(mocks.openSettings).toHaveBeenCalledOnce();
+
+    await act(async () => {
+      mocks.onAppStateChange?.("active");
+    });
+    await screen.findByText("Zapnúť polohu");
   });
 });

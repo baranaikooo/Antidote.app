@@ -151,7 +151,9 @@ vi.mock("react-native-reanimated", () => ({
 vi.mock("react-native-svg", () => ({
   default: () => null,
   Defs: () => null,
+  G: () => null,
   LinearGradient: () => null,
+  Path: () => null,
   Rect: () => null,
   Stop: () => null,
 }));
@@ -275,7 +277,7 @@ vi.mock("@/lib/supabase", () => ({
   deleteSnippetVideo: vi.fn(),
   removeProfileVoiceIntro: vi.fn(),
   saveProfileVoiceIntroFile: vi.fn(),
-  saveSnippetVideo: vi.fn(),
+  saveSnippetVideo: vi.fn().mockResolvedValue("user-1/0.mp4"),
   saveUserProfile: (...args: unknown[]) => mocks.saveUserProfile(...args),
 }));
 vi.mock("@/lib/theme-context", () => ({
@@ -360,6 +362,37 @@ describe("OnboardingScreen", () => {
     // Swiping/stepping to the second video moment slot shows slot 2 empty state.
     fireEvent.click(screen.getAllByLabelText("Nasledujúci moment")[0]!);
     expect(screen.getByText("Video 2 z 4")).toBeTruthy();
+  });
+
+  it("shows the video phase upfront and lets a user continue right after one video", async () => {
+    const firstView = render(<OnboardingScreen userId="user-1" />);
+    expect(screen.getByText("Profil")).toBeTruthy();
+    expect(screen.getByText("Video a hlas")).toBeTruthy();
+    expect(screen.getByText("Otázky")).toBeTruthy();
+    firstView.unmount();
+
+    mocks.kvStore.set(
+      "antidote:onboarding:user-1",
+      JSON.stringify({
+        stage: "snippets",
+        profileStep: 4,
+        name: "Jana",
+        birthDate: "1998-05-10",
+        gender: "female",
+        target: "male",
+        weights: [],
+        reflection: "",
+      }),
+    );
+
+    render(<OnboardingScreen userId="user-1" />);
+    fireEvent.click(screen.getByLabelText("Nahrať video 1 kamerou"));
+    act(() => {
+      mocks.triggerCapture?.(0, "file:///tmp/rec1.mp4");
+    });
+
+    fireEvent.click(screen.getByLabelText("Pokračovať"));
+    await screen.findByText("Tvoj hlas a hudba");
   });
 
   it("runs PressureTest after PriorityBankroll and saves attachment results on completion", async () => {

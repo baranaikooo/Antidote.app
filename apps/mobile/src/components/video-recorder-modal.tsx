@@ -3,7 +3,7 @@ import { File } from "expo-file-system";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Check, RotateCcw, SwitchCamera, Video, X } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Modal, Platform, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Linking, Modal, Platform, Pressable, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHaptic } from "@/lib/haptics";
@@ -73,32 +73,80 @@ export function VideoRecorderModal({
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
-  const [cameraPerm, requestCameraPerm] = useCameraPermissions();
-  const [micPerm, requestMicPerm] = useMicrophonePermissions();
+  const [cameraPerm, requestCameraPerm, getCameraPerm] = useCameraPermissions();
+  const [micPerm, requestMicPerm, getMicPerm] = useMicrophonePermissions();
   const cameraRef = useRef<CameraView>(null);
 
   const [facing, setFacing] = useState<"front" | "back">("front");
   const [phase, setPhase] = useState<"preview" | "recording" | "review" | "saving">("preview");
   const [recordedUri, setRecordedUri] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [settingsBlocked, setSettingsBlocked] = useState(false);
 
   useEffect(() => {
     if (slotIndex === null) {
       setPhase("preview");
       setRecordedUri(null);
       setErrorMsg(null);
+      setSettingsBlocked(false);
     }
   }, [slotIndex]);
 
   const hasPermissions = Boolean(cameraPerm?.granted && micPerm?.granted);
+  const permissionBlocked =
+    Boolean(cameraPerm && !cameraPerm.granted && cameraPerm.canAskAgain === false) ||
+    Boolean(micPerm && !micPerm.granted && micPerm.canAskAgain === false) ||
+    settingsBlocked;
+
+  useEffect(() => {
+    if (slotIndex === null || hasPermissions || typeof AppState?.addEventListener !== "function") return;
+    let active = true;
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState !== "active") return;
+      void Promise.all([
+        getCameraPerm ? getCameraPerm() : Promise.resolve(undefined),
+        getMicPerm ? getMicPerm() : Promise.resolve(undefined),
+      ])
+        .then(([cam, mic]) => {
+          if (!active) return;
+          const stillBlocked =
+            Boolean(cam && !cam.granted && cam.canAskAgain === false) ||
+            Boolean(mic && !mic.granted && mic.canAskAgain === false);
+          if (!stillBlocked) {
+            setSettingsBlocked(false);
+            setErrorMsg(null);
+          }
+        })
+        .catch(() => {});
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [getCameraPerm, getMicPerm, hasPermissions, slotIndex]);
 
   const askPermissions = async () => {
     haptic("tap");
-    const cam = await requestCameraPerm();
-    const mic = await requestMicPerm();
+    if (permissionBlocked) {
+      try {
+        await Linking.openSettings();
+      } catch {
+        setErrorMsg("Otvor nastavenia telefónu a povoľ aplikácii Antidote kameru a mikrofón.");
+      }
+      return;
+    }
+    const cam = cameraPerm?.granted ? cameraPerm : await requestCameraPerm();
+    const mic = micPerm?.granted ? micPerm : await requestMicPerm();
     if (!cam.granted || !mic.granted) {
-      setErrorMsg("Na nahranie 3-sekundového videa je potrebný prístup ku kamere aj mikrofónu.");
+      const permanentlyDenied = cam.canAskAgain === false || mic.canAskAgain === false;
+      setSettingsBlocked(permanentlyDenied);
+      setErrorMsg(
+        permanentlyDenied
+          ? "V nastaveniach aplikácie povoľ prístup ku kamere a mikrofónu."
+          : "Na nahranie 3-sekundového videa je potrebný prístup ku kamere aj mikrofónu.",
+      );
     } else {
+      setSettingsBlocked(false);
       setErrorMsg(null);
     }
   };
@@ -245,6 +293,7 @@ export function VideoRecorderModal({
                 </Text>
               )}
               <Pressable
+                accessibilityRole="button"
                 onPress={() => void askPermissions()}
                 style={{
                   backgroundColor: palette.accent,
@@ -254,7 +303,7 @@ export function VideoRecorderModal({
                 }}
               >
                 <Text style={{ color: "#ffffff", fontWeight: "700", fontSize: 15 }}>
-                  Povoliť prístup
+                  {permissionBlocked ? "Otvoriť nastavenia" : "Povoliť prístup"}
                 </Text>
               </Pressable>
             </View>

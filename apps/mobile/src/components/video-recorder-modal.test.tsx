@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { VideoRecorderModal } from "./video-recorder-modal";
 
@@ -8,6 +8,14 @@ const mocks = vi.hoisted(() => ({
   cameraProps: {} as Record<string, unknown>,
   cameraMounts: 0,
   videoProps: {} as Record<string, unknown>,
+  cameraPerm: { granted: true, canAskAgain: true } as { granted: boolean; canAskAgain?: boolean },
+  micPerm: { granted: true, canAskAgain: true } as { granted: boolean; canAskAgain?: boolean },
+  requestCameraPerm: vi.fn(),
+  requestMicPerm: vi.fn(),
+  getCameraPerm: vi.fn(),
+  getMicPerm: vi.fn(),
+  openSettings: vi.fn(),
+  onAppStateChange: undefined as undefined | ((state: string) => void),
 }));
 
 vi.mock("expo-camera", async () => {
@@ -19,8 +27,8 @@ vi.mock("expo-camera", async () => {
       React.useImperativeHandle(ref, () => ({ recordAsync: mocks.record, stopRecording: vi.fn() }));
       return null;
     }),
-    useCameraPermissions: () => [{ granted: true }, vi.fn()],
-    useMicrophonePermissions: () => [{ granted: true }, vi.fn()],
+    useCameraPermissions: () => [mocks.cameraPerm, mocks.requestCameraPerm, mocks.getCameraPerm],
+    useMicrophonePermissions: () => [mocks.micPerm, mocks.requestMicPerm, mocks.getMicPerm],
   };
 });
 vi.mock("expo-file-system", () => ({ File: class { size = 1; } }));
@@ -67,6 +75,17 @@ vi.mock("lucide-react-native", () => ({
 }));
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
+  AppState: {
+    addEventListener: (_: string, handler: (state: string) => void) => {
+      mocks.onAppStateChange = handler;
+      return {
+        remove: () => {
+          mocks.onAppStateChange = undefined;
+        },
+      };
+    },
+  },
+  Linking: { openSettings: (...args: unknown[]) => mocks.openSettings(...args) },
   Modal: ({ children }: { children: ReactNode; visible: boolean }) => children,
   Platform: { OS: "android" },
   Pressable: ({ children, onPress, accessibilityLabel }: { children: ReactNode; onPress?: () => void; accessibilityLabel?: string }) =>
@@ -85,6 +104,14 @@ describe("VideoRecorderModal", () => {
     mocks.cameraProps = {};
     mocks.cameraMounts = 0;
     mocks.videoProps = {};
+    mocks.cameraPerm = { granted: true, canAskAgain: true };
+    mocks.micPerm = { granted: true, canAskAgain: true };
+    mocks.requestCameraPerm.mockReset().mockResolvedValue({ granted: true, canAskAgain: true });
+    mocks.requestMicPerm.mockReset().mockResolvedValue({ granted: true, canAskAgain: true });
+    mocks.getCameraPerm.mockReset().mockResolvedValue({ granted: true, canAskAgain: true });
+    mocks.getMicPerm.mockReset().mockResolvedValue({ granted: true, canAskAgain: true });
+    mocks.openSettings.mockReset().mockResolvedValue(undefined);
+    mocks.onAppStateChange = undefined;
   });
 
   it("plays each newly recorded clip in review with textureView, including a retake", async () => {
@@ -110,5 +137,26 @@ describe("VideoRecorderModal", () => {
     expect(mocks.cameraProps.videoBitrate).toBe(8_000_000);
     expect(mocks.cameraProps.videoStabilizationMode).toBe("off");
     expect(mocks.cameraProps.mirror).toBe(true);
+  });
+
+  it("opens settings when camera or microphone permission is permanently denied and refreshes on return", async () => {
+    mocks.cameraPerm = { granted: false, canAskAgain: true };
+    mocks.micPerm = { granted: false, canAskAgain: true };
+    mocks.requestCameraPerm.mockResolvedValueOnce({ granted: false, canAskAgain: false });
+    mocks.requestMicPerm.mockResolvedValueOnce({ granted: false, canAskAgain: true });
+    mocks.getCameraPerm.mockResolvedValueOnce({ granted: true, canAskAgain: true });
+    mocks.getMicPerm.mockResolvedValueOnce({ granted: true, canAskAgain: true });
+
+    render(<VideoRecorderModal slotIndex={0} onCapture={vi.fn()} onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByText("Povoliť prístup"));
+    fireEvent.click(await screen.findByText("Otvoriť nastavenia"));
+    expect(mocks.openSettings).toHaveBeenCalledOnce();
+
+    await act(async () => {
+      mocks.onAppStateChange?.("active");
+    });
+    await screen.findByText("Povoliť prístup");
+    expect(mocks.record).not.toHaveBeenCalled();
   });
 });
