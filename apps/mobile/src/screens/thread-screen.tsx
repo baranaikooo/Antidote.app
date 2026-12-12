@@ -10,6 +10,7 @@ import {
   Eye,
   Mic,
   MoreVertical,
+  Pause,
   Reply,
   ShieldCheck,
   Sparkles,
@@ -121,7 +122,14 @@ function joinsBubble(a: ThreadMessage, b?: ThreadMessage) {
     Math.abs(a.ts - b.ts) < groupWindowMs && isSameDay(a.ts, b.ts),
   );
 }
-type OptionPanel = "menu" | "confirm" | "report" | "tools" | "topics" | "questions" | "pause";
+type OptionPanel = "menu" | "confirm" | "report" | "topics" | "questions" | "pause";
+
+const headerActionStyle = {
+  width: 48,
+  height: 48,
+  alignItems: "center",
+  justifyContent: "center",
+} as const;
 
 const chatEaseOut = Easing.bezier(0.22, 1, 0.36, 1);
 const reactionEnter = ZoomIn.springify()
@@ -524,11 +532,13 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
 
 function ThreadModal({
   title,
+  compact,
   onClose,
   onBack,
   children,
 }: {
   title: string;
+  compact?: boolean;
   onClose: () => void;
   onBack?: () => void;
   children: React.ReactNode;
@@ -541,7 +551,15 @@ function ThreadModal({
     <SheetModal visible={visible} onRequestClose={requestClose} onClosed={onClose}>
       <KeyboardAvoidingView
         behavior={process.env.EXPO_OS === "ios" ? "padding" : "height"}
-        style={{ flex: 1, backgroundColor: palette.background, paddingTop: insets.top }}
+        style={compact ? {
+          maxHeight: "55%",
+          backgroundColor: palette.background,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          borderWidth: 1,
+          borderColor: palette.border,
+          overflow: "hidden",
+        } : { flex: 1, backgroundColor: palette.background, paddingTop: insets.top }}
       >
         <View
           style={{
@@ -562,7 +580,7 @@ function ThreadModal({
           </Text>
           <MotionPressable
             accessibilityRole="button"
-            accessibilityLabel="Zavrieť"
+            accessibilityLabel={onBack ? "Späť" : "Zavrieť"}
             style={{
               width: 44,
               height: 44,
@@ -573,11 +591,12 @@ function ThreadModal({
             }}
             onPress={requestClose}
           >
-            <X size={20} color={palette.foreground} />
+            {onBack ? <ArrowLeft size={20} color={palette.foreground} /> : <X size={20} color={palette.foreground} />}
           </MotionPressable>
         </View>
         <ScrollView
           key={title}
+          style={compact ? { flexGrow: 0 } : undefined}
           contentContainerStyle={{ padding: 16, paddingBottom: 16 + insets.bottom, gap: 12 }}
           keyboardShouldPersistTaps="handled"
         >
@@ -621,7 +640,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [showInlineVideos, setShowInlineVideos] = useState(false);
   const [atLatest, setAtLatest] = useState(true);
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const voiceComposerOpen = useRef(Boolean(voiceId.current));
+  const [voiceComposerOpen, setVoiceComposerOpen] = useState(Boolean(voiceId.current));
   const questionRecorderOpen = useRef(false);
   const [reply, setReply] = useState<ThreadReply | null>(null);
   const [actionState, setActionState] = useState<{
@@ -642,9 +661,14 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [optionPanel, setOptionPanel] = useState<OptionPanel | null>(null);
   const [topic, setTopic] = useState(conversationTopics[0]);
   const [questionTooLong, setQuestionTooLong] = useState(false);
-  const [canSuggest, setCanSuggest] = useState(true);
   const [showToolIntro, setShowToolIntro] = useState(false);
-  const pause = useDiscoveryPause(userId, optionPanel === "tools" || optionPanel === "pause");
+  const pause = useDiscoveryPause(userId, optionPanel === "pause");
+  const pauseIntroKey = `reson:chat-tool-seen:${userId}:pause`;
+  useEffect(() => {
+    if (showToolIntro && optionPanel === "pause" && pause.status.isSuccess && !pause.status.data) {
+      kv.set(pauseIntroKey, "1");
+    }
+  }, [optionPanel, pause.status.data, pause.status.isSuccess, pauseIntroKey, showToolIntro]);
   const [choicePending, setChoicePending] = useState(false);
   const [choiceFailed, setChoiceFailed] = useState(false);
   const [feedbackPending, setFeedbackPending] = useState(false);
@@ -655,9 +679,13 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [composerHeight, setComposerHeight] = useState(initialComposerHeight);
 
   function openThreadTool(panel: "topics" | "pause") {
-    const key = `reson:chat-tool-seen:${userId}:${panel}`;
+    void KeyboardController.dismiss();
+    setPlayingId(null);
+    setQuestionTooLong(false);
+    if (panel === "pause") pause.change.reset();
+    const key = panel === "pause" ? pauseIntroKey : `reson:chat-tool-seen:${userId}:topics`;
     const firstUse = !kv.get(key);
-    if (firstUse) kv.set(key, "1");
+    if (firstUse && panel === "topics") kv.set(key, "1");
     setShowToolIntro(firstUse);
     setOptionPanel(panel);
   }
@@ -1084,11 +1112,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     }
   };
   const playVoice = useCallback((id: string) => {
-    if (voiceComposerOpen.current || questionRecorderOpen.current) return false;
+    if (voiceComposerOpen || questionRecorderOpen.current) return false;
     setPlayingId(id);
-  }, []);
+  }, [voiceComposerOpen]);
   const handleVoiceRecorderVisibility = useCallback((open: boolean) => {
-    voiceComposerOpen.current = open;
+    setVoiceComposerOpen(open);
     if (open) setPlayingId(null);
   }, []);
   const handleQuestionRecorderVisibility = useCallback((open: boolean) => {
@@ -1215,12 +1243,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           accessibilityRole="button"
           accessibilityLabel="Späť na správy"
           onPress={backToInbox}
-          style={{
-            width: 48,
-            height: 48,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
+          style={headerActionStyle}
         >
           <ArrowLeft size={23} color={palette.foreground} />
         </MotionPressable>
@@ -1285,44 +1308,43 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           </Pressable>
         </View>
 
-        {active && chatUnlocked && (
-          <MotionPressable
-            accessibilityRole="button"
-            accessibilityLabel="Nástroje rozhovoru"
-            onPress={() => {
-              setPlayingId(null);
-              setCanSuggest(!voiceComposerOpen.current);
-              setQuestionTooLong(false);
-              setOptionPanel("tools");
-            }}
-            style={{
-              width: 44,
-              height: 48,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Sparkles size={20} color={palette.foreground} />
-          </MotionPressable>
-        )}
         {active && (
-          <MotionPressable
-            accessibilityRole="button"
-            accessibilityLabel="Možnosti rozhovoru"
-            onPress={() => {
-              setPlayingId(null);
-              setChoiceFailed(false);
-              setOptionPanel("menu");
-            }}
-            style={{
-              width: 48,
-              height: 48,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <MoreVertical size={18} color={palette.foreground} />
-          </MotionPressable>
+          <View style={{ flexDirection: "row" }}>
+            {chatUnlocked && (
+              <>
+                <MotionPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Konverzačný pomocník"
+                  accessibilityState={{ disabled: voiceComposerOpen }}
+                  disabled={voiceComposerOpen}
+                  onPress={() => openThreadTool("topics")}
+                  style={[headerActionStyle, voiceComposerOpen && { opacity: 0.4 }]}
+                >
+                  <Sparkles size={20} color={palette.foreground} />
+                </MotionPressable>
+                <MotionPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Pozastaviť objavovanie"
+                  onPress={() => openThreadTool("pause")}
+                  style={headerActionStyle}
+                >
+                  <Pause size={20} color={palette.foreground} />
+                </MotionPressable>
+              </>
+            )}
+            <MotionPressable
+              accessibilityRole="button"
+              accessibilityLabel="Možnosti rozhovoru"
+              onPress={() => {
+                setPlayingId(null);
+                setChoiceFailed(false);
+                setOptionPanel("menu");
+              }}
+              style={headerActionStyle}
+            >
+              <MoreVertical size={18} color={palette.foreground} />
+            </MotionPressable>
+          </View>
         )}
       </View>
 
@@ -1634,33 +1656,23 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
 
       {active && optionPanel && (
         <ThreadModal
+          compact={optionPanel === "topics" || optionPanel === "questions" || optionPanel === "pause"}
           title={
             {
               menu: "Možnosti rozhovoru",
-              tools: "Nástroje rozhovoru",
               topics: "Konverzačný pomocník",
               questions: topic.title,
-              pause: "Pozastaviť objavovanie?",
+              pause: pause.status.data ? "Objavovanie je pozastavené" : "Pozastaviť objavovanie?",
               confirm: "Ukončiť tento rozhovor?",
               report: "Nahlásiť a ukončiť",
             }[optionPanel]
           }
           onBack={
-            optionPanel === "menu" || optionPanel === "tools"
+            optionPanel === "menu" || optionPanel === "topics" || optionPanel === "pause"
               ? undefined
               : () => {
                   setChoiceFailed(false);
-                  switch (optionPanel) {
-                    case "questions":
-                      setOptionPanel("topics");
-                      break;
-                    case "topics":
-                    case "pause":
-                      setOptionPanel("tools");
-                      break;
-                    default:
-                      setOptionPanel("menu");
-                  }
+                  setOptionPanel(optionPanel === "questions" ? "topics" : "menu");
                 }
           }
           onClose={() => {
@@ -1668,31 +1680,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             setOptionPanel(null);
           }}
         >
-          {optionPanel === "tools" && chatUnlocked && (
-            <>
-              {canSuggest && (
-                <ThreadAction
-                  primary
-                  label="Konverzačný pomocník"
-                  onPress={() => openThreadTool("topics")}
-                />
-              )}
-              {pause.status.data ? (
-                <Text style={{ color: palette.mutedForeground }}>
-                  Objavovanie je pozastavené. Obnovíš ho v Spojeniach.
-                </Text>
-              ) : (
-                <ThreadAction
-                  label="Pozastaviť objavovanie"
-                  onPress={() => {
-                    pause.change.reset();
-                    openThreadTool("pause");
-                  }}
-                  disabled={pause.change.isPending || pause.status.isLoading}
-                />
-              )}
-            </>
-          )}
           {optionPanel === "menu" && (
             <>
               <Text style={{ color: palette.mutedForeground }}>
@@ -1713,16 +1700,18 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   Vyber tému a pridaj otázku do rozpísanej správy. Pred odoslaním ju môžeš upraviť.
                 </Text>
               )}
-              {conversationTopics.map((item) => (
-                <ThreadAction
-                  key={item.title}
-                  label={item.title}
-                  onPress={() => {
-                    setTopic(item);
-                    setOptionPanel("questions");
-                  }}
-                />
-              ))}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {conversationTopics.map((item) => (
+                  <ThreadAction
+                    key={item.title}
+                    label={item.title}
+                    onPress={() => {
+                      setTopic(item);
+                      setOptionPanel("questions");
+                    }}
+                  />
+                ))}
+              </View>
             </>
           )}
           {optionPanel === "questions" && chatUnlocked && (
@@ -1764,7 +1753,21 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               })}
             </>
           )}
-          {optionPanel === "pause" && chatUnlocked && (
+          {optionPanel === "pause" && chatUnlocked && pause.status.isPending && (
+            <ActivityIndicator accessibilityLabel="Načítavam stav objavovania" color={palette.accent} />
+          )}
+          {optionPanel === "pause" && chatUnlocked && pause.status.isError && (
+            <>
+              <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+                Stav objavovania sa nepodarilo načítať.
+              </Text>
+              <ThreadAction label="Skúsiť znova" onPress={() => void pause.status.refetch()} />
+            </>
+          )}
+          {optionPanel === "pause" && chatUnlocked && pause.status.isSuccess && pause.status.data && (
+            <Text style={{ color: palette.mutedForeground }}>Objavovanie obnovíš v Spojeniach.</Text>
+          )}
+          {optionPanel === "pause" && chatUnlocked && pause.status.isSuccess && !pause.status.data && (
             <>
               {showToolIntro && (
                 <Text style={{ color: palette.mutedForeground }}>
@@ -1790,7 +1793,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               <ThreadAction
                 primary
                 label={pause.change.isPending ? "Odosielam…" : "Pozastaviť a oznámiť"}
-                disabled={pause.change.isPending || pause.status.data}
+                disabled={pause.change.isPending}
                 onPress={() =>
                   pause.change.mutate(matchId, {
                     onSuccess: () => {
@@ -1800,18 +1803,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   })
                 }
               />
-              <ThreadAction
-                label="Zrušiť"
-                disabled={pause.change.isPending}
-                onPress={() => setOptionPanel(null)}
-              />
               {pause.change.isError && (
                 <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
                   {(pause.change.error as { code?: string }).code === "PT429"
                     ? "Ďalšiu pauzu môžeš oznámiť po minúte."
-                    : pause.status.data
-                      ? "Objavovanie je už pozastavené."
-                      : "Pauzu sa nepodarilo potvrdiť. Skontroluj Spojenia."}
+                    : "Pauzu sa nepodarilo potvrdiť. Skontroluj Spojenia."}
                 </Text>
               )}
             </>

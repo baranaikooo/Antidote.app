@@ -129,6 +129,7 @@ vi.mock("lucide-react-native", () => {
     MessageCircle: Icon,
     Mic: Icon,
     MoreVertical: Icon,
+    Pause: Icon,
     RotateCw: Icon,
     Reply: Icon,
     Send: Icon,
@@ -543,9 +544,8 @@ describe("ThreadScreen", () => {
     await screen.findByText("Čakáš na odpoveď");
     fireEvent.click(screen.getByLabelText("Možnosti rozhovoru"));
     expect(screen.getByText("Ukončiť rozhovor")).toBeTruthy();
-    expect(screen.queryByLabelText("Nástroje rozhovoru")).toBeNull();
-    expect(screen.queryByText("Konverzačný pomocník")).toBeNull();
-    expect(screen.queryByText("Pozastaviť objavovanie")).toBeNull();
+    expect(screen.queryByLabelText("Konverzačný pomocník")).toBeNull();
+    expect(screen.queryByLabelText("Pozastaviť objavovanie")).toBeNull();
   });
 
   it("appends an editable question without sending anything", async () => {
@@ -553,15 +553,13 @@ describe("ThreadScreen", () => {
     renderThread();
     const input = await screen.findByLabelText("Správa");
     fireEvent.change(input, { target: { value: "Ahoj!" } });
-    fireEvent.click(screen.getByLabelText("Nástroje rozhovoru"));
-    fireEvent.click(screen.getByText("Konverzačný pomocník"));
+    fireEvent.click(screen.getByLabelText("Konverzačný pomocník"));
     expect(screen.getByText(/Vyber tému a pridaj otázku/)).toBeTruthy();
     fireEvent.click(screen.getByText("Na rozbeh"));
     fireEvent.click(screen.getByText("Čo ti dnes nečakane zlepšilo náladu?"));
     expect(screen.getByDisplayValue("Ahoj! Čo ti dnes nečakane zlepšilo náladu?")).toBeTruthy();
     expect(mocks.saveChatMessage).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByLabelText("Nástroje rozhovoru"));
-    fireEvent.click(screen.getByText("Konverzačný pomocník"));
+    fireEvent.click(screen.getByLabelText("Konverzačný pomocník"));
     expect(screen.queryByText(/Vyber tému a pridaj otázku/)).toBeNull();
   });
 
@@ -574,22 +572,28 @@ describe("ThreadScreen", () => {
     expect(screen.queryByText("Konverzačný pomocník")).toBeNull();
     expect(screen.queryByText("Pozastaviť objavovanie")).toBeNull();
     fireEvent.click(screen.getByLabelText("Zavrieť"));
-    fireEvent.click(screen.getByLabelText("Nástroje rozhovoru"));
-    const action = screen.getByText("Pozastaviť objavovanie") as HTMLButtonElement;
-    await waitFor(() => expect(action.disabled).toBe(false));
-    fireEvent.click(action);
-    expect(screen.getByText(/Skryješ svoj profil z odporúčaní/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Pozastaviť objavovanie"));
+    expect(await screen.findByText(/Skryješ svoj profil z odporúčaní/)).toBeTruthy();
     expect(mocks.rpc).not.toHaveBeenCalledWith("set_discovery_pause", expect.anything());
-    fireEvent.click(screen.getByText("Zrušiť"));
-    fireEvent.click(screen.getByLabelText("Nástroje rozhovoru"));
-    fireEvent.click(screen.getByText("Pozastaviť objavovanie"));
+    fireEvent.click(screen.getByLabelText("Zavrieť"));
+    fireEvent.click(screen.getByLabelText("Pozastaviť objavovanie"));
+    expect(await screen.findByText(/Pozastavujem objavovanie nových ľudí/)).toBeTruthy();
     expect(screen.queryByText(/Skryješ svoj profil z odporúčaní/)).toBeNull();
-    expect(screen.getByText(/Pozastavujem objavovanie nových ľudí/)).toBeTruthy();
     mocks.rpc.mockResolvedValue({ data: true, error: null });
     fireEvent.click(screen.getByText("Pozastaviť a oznámiť"));
     await waitFor(() =>
       expect(mocks.rpc).toHaveBeenCalledWith("set_discovery_pause", { p_match_id: "match-1" }),
     );
+  });
+
+  it("shows where to resume discovery when the pause shortcut is opened while already paused", async () => {
+    mocks.question.partner_voice_path = "user-2/match-1_b";
+    mocks.rpc.mockResolvedValue({ data: true, error: null });
+    renderThread();
+    fireEvent.click(await screen.findByLabelText("Pozastaviť objavovanie"));
+    expect(await screen.findByText("Objavovanie obnovíš v Spojeniach.")).toBeTruthy();
+    expect(screen.queryByText("Pozastaviť a oznámiť")).toBeNull();
+    expect(mocks.rpc).not.toHaveBeenCalledWith("set_discovery_pause", expect.anything());
   });
 
   it("reserves the waveform width for both directions, including old audio with unknown duration", async () => {
