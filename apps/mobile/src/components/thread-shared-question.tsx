@@ -26,6 +26,7 @@ export function ThreadAction({
   primary,
   destructive,
   icon,
+  row,
 }: {
   label: string;
   onPress: () => void;
@@ -33,6 +34,7 @@ export function ThreadAction({
   primary?: boolean;
   destructive?: boolean;
   icon?: React.ReactNode;
+  row?: boolean;
 }) {
   const { palette } = useAppTheme();
   return (
@@ -42,10 +44,10 @@ export function ThreadAction({
       disabled={disabled}
       onPress={onPress}
       style={{
-        minHeight: 44,
-        alignSelf: "flex-start",
+        minHeight: row ? 50 : 44,
+        alignSelf: row ? "stretch" : "flex-start",
         alignItems: "center",
-        justifyContent: "center",
+        justifyContent: row ? "flex-start" : "center",
         flexDirection: "row",
         gap: 7,
         paddingHorizontal: 15,
@@ -58,6 +60,7 @@ export function ThreadAction({
       {icon}
       <Text
         style={{
+          flexShrink: 1,
           color: primary
             ? palette.accentForeground
             : destructive

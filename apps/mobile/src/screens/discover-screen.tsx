@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   FadeInLeft,
@@ -47,6 +47,7 @@ import { MatchCardIdentity, ProfileCardDetails } from "@/components/profile-card
 import { SheetModal } from "@/components/sheet-modal";
 import { useAuth } from "@/lib/auth-context";
 import { swipeDirection } from "@/lib/discover-swipe";
+import { dockLayout } from "@/lib/dock-layout";
 import { useDockScroll } from "@/lib/dock-scroll";
 import { fetchConversationInbox } from "@/lib/conversation-inbox";
 import { fetchConversationPartners, reportDiscoveredProfile } from "@/lib/conversations";
@@ -86,6 +87,7 @@ export function DiscoverScreen() {
   const haptic = useHaptic();
   const refreshLocation = useRefreshLocation();
   const insets = useSafeAreaInsets();
+  const dock = dockLayout(useWindowDimensions().fontScale, insets.bottom);
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
   const dragX = useSharedValue(0);
@@ -362,7 +364,8 @@ export function DiscoverScreen() {
         scrollEventThrottle={16}
         contentContainerStyle={{
           paddingTop: insets.top + 12,
-          paddingBottom: 120 + insets.bottom,
+          flexGrow: 1,
+          paddingBottom: dock.height + dock.paddingBottom + 12,
           paddingHorizontal: 18,
           gap: 14,
         }}
@@ -476,7 +479,7 @@ export function DiscoverScreen() {
             )}
           </View>
         ) : current ? (
-          <View style={{ gap: 12 }}>
+          <View style={{ flexGrow: 1, gap: 12 }}>
             {candidates.length > 1 && (
               <View
                 style={{
@@ -515,11 +518,12 @@ export function DiscoverScreen() {
             )}
             <Animated.View
               key={current.id}
+              style={{ flexGrow: 1 }}
               entering={forward ? cardEntranceRight : cardEntranceLeft}
             >
               <GestureDetector gesture={swipe} touchAction="pan-y">
                 <Animated.View
-                  style={[{ ...panel, overflow: "hidden", position: "relative" }, dragStyle]}
+                  style={[{ ...panel, flexGrow: 1, overflow: "hidden" }, dragStyle]}
                 >
                   <View style={{ padding: 18, gap: 12 }}>
                     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
@@ -582,7 +586,7 @@ export function DiscoverScreen() {
                       </View>
                     )}
                   </View>
-                  <View style={{ padding: 16, paddingTop: 4, gap: 12 }}>
+                  <View style={{ flexGrow: 1, padding: 16, paddingTop: 4, gap: 12 }}>
                     <ProfileCardDetails
                       answer={current.shared_reflection}
                       prompt={current.featured_prompt}

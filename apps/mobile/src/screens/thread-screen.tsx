@@ -8,6 +8,8 @@ import {
   ArrowDown,
   ArrowLeft,
   Eye,
+  Flag,
+  MessageCircleOff,
   Mic,
   MoreVertical,
   Pause,
@@ -548,7 +550,7 @@ function ThreadModal({
   const [visible, setVisible] = useState(true);
   const requestClose = onBack ?? (() => setVisible(false));
   return (
-    <SheetModal visible={visible} onRequestClose={requestClose} onClosed={onClose}>
+    <SheetModal visible={visible} dimBackground={compact} onRequestClose={requestClose} onClosed={onClose}>
       <KeyboardAvoidingView
         behavior={process.env.EXPO_OS === "ios" ? "padding" : "height"}
         style={compact ? {
@@ -1656,7 +1658,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
 
       {active && optionPanel && (
         <ThreadModal
-          compact={optionPanel === "topics" || optionPanel === "questions" || optionPanel === "pause"}
+          compact={optionPanel !== "report"}
           title={
             {
               menu: "Možnosti rozhovoru",
@@ -1682,11 +1684,15 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         >
           {optionPanel === "menu" && (
             <>
-              <Text style={{ color: palette.mutedForeground }}>
-                Rozhovor môžeš ukončiť kedykoľvek.
-              </Text>
-              <ThreadAction label="Ukončiť rozhovor" onPress={() => setOptionPanel("confirm")} />
               <ThreadAction
+                row
+                icon={<MessageCircleOff size={20} color={palette.foreground} />}
+                label="Ukončiť rozhovor"
+                onPress={() => setOptionPanel("confirm")}
+              />
+              <ThreadAction
+                row
+                icon={<Flag size={20} color={palette.destructive} />}
                 label="Nahlásiť a ukončiť"
                 destructive
                 onPress={() => setOptionPanel("report")}

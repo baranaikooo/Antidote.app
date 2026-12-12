@@ -86,7 +86,10 @@ it("shows both priority distributions, including zeros, only when expanded", () 
     viewerPriorities: [3, 2, 2, 1, 2],
     candidatePriorities: [4, 0, 3, 2, 1],
   });
-  render(<ProfileCardDetails compatibility={compatibility} opener={<span />} />);
+  render(<ProfileCardDetails compatibility={compatibility} opener={<span>Otvoriť otázku</span>} />);
+  expect(screen.getByText("Mapa kompatibility").compareDocumentPosition(
+    screen.getByText("Otvoriť otázku"),
+  ) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.queryByText("Kariéra")).toBeNull();
   fireEvent.click(screen.getByText("Mapa kompatibility"));
   expect(screen.getByText("Zhoda priorít · 70 %")).toBeTruthy();
