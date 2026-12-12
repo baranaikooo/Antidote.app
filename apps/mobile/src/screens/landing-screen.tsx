@@ -1,17 +1,12 @@
+import { illustration } from "@/theme";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { Link } from "expo-router";
-import { Check, Compass, Heart, Moon, Sun } from "lucide-react-native";
+import { Check, Moon, Sun } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
-import Animated, { FadeInUp, ReduceMotion } from "react-native-reanimated";
+import { ActivityIndicator, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import Animated, { FadeInUp, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
+import Svg, { G, Path } from "react-native-svg";
 import { AntidoteLogo } from "@/components/antidote-logo";
 import { MotionPressable } from "@/components/motion-pressable";
 import { useAuth } from "@/lib/auth-context";
@@ -20,11 +15,46 @@ import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
 const OPTIONS = [
-  { value: "travel", label: "Možnosť cestovať", icon: Compass },
-  { value: "love", label: "Možnosť zamilovať sa", icon: Heart },
+  { value: "travel", label: "Cestovania" },
+  { value: "love", label: "Šance zamilovať\u00a0sa" },
 ] as const;
 
 const entering = FadeInUp.duration(270).reduceMotion(ReduceMotion.System);
+
+function ChoiceDrawing({ travel }: { travel: boolean }) {
+  return (
+    <Svg width="100%" height={108} viewBox="0 0 154 112" accessible={false}>
+      <G
+        stroke={illustration.ink}
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      >
+        {travel ? (
+          <>
+            <Path d="M3 92C50 114 53 73 35 81S41 111 75 78" strokeDasharray="5 6" strokeWidth={2} />
+            <Path d="M18 45L137 13L96 95L70 67L53 79L54 56Z" fill="#fff9e9" />
+            <Path d="M54 56L137 13L66 62L53 79Z" fill="#60bf99" />
+            <Path d="M66 62L70 67M24 24L33 31M45 15L46 24" />
+            <Path d="M86 56Q90 62 96 57" strokeWidth={2.5} />
+            <Path d="M84 49L85 51M98 48L99 50" strokeWidth={4} />
+          </>
+        ) : (
+          <>
+            <Path
+              d="M75 100C60 86 13 64 25 32C34 8 61 12 74 35C90 -3 133 12 127 45C123 67 95 89 75 100Z"
+              fill="#ff6058"
+            />
+            <Path d="M36 40Q37 30 47 28" stroke="#fff4e3" strokeWidth={5} />
+            <Path d="M59 51L60 55M87 49L88 53" strokeWidth={5} />
+            <Path d="M67 60Q76 73 85 59M8 52L15 51M16 71L23 66M134 61L143 65M128 74L134 82" />
+          </>
+        )}
+      </G>
+    </Svg>
+  );
+}
 
 function GoogleMark() {
   return (
@@ -67,9 +97,9 @@ export function LandingScreen() {
     }
   }, []);
 
-  const headlineSize = Math.max(30, Math.min(48, width * 0.078));
+  const headlineSize = Math.max(34, Math.min(58, width * 0.113));
   const gap = Math.max(20, Math.min(40, height * 0.04));
-  const shadow = isDark ? "0 2px 0 #0008" : "0 2px 0 #1e18171c";
+  const reducedMotion = useReducedMotion();
 
   return (
     <ScrollView
@@ -84,21 +114,20 @@ export function LandingScreen() {
         paddingRight: Math.max(insets.right, 20),
       }}
     >
-      <View style={{ width: "100%", maxWidth: 576, alignSelf: "center", gap }}>
-        <View style={{ minHeight: 46, justifyContent: "center", alignItems: "center" }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <AntidoteLogo size={32} showWordmark={false} />
-            <Text
-              style={{
-                color: palette.foreground,
-                fontSize: 22,
-                fontFamily: typography.title,
-                letterSpacing: -0.88,
-              }}
-            >
-              Antidote
-            </Text>
-          </View>
+      <View
+        style={{
+          width: "100%",
+          maxWidth: 520,
+          alignSelf: "center",
+          flexGrow: 1,
+          justifyContent: "space-between",
+          gap,
+        }}
+      >
+        <View
+          style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+        >
+          <AntidoteLogo size={32} />
           <MotionPressable
             onPress={() => {
               haptic("tap");
@@ -107,17 +136,10 @@ export function LandingScreen() {
             accessibilityLabel={isDark ? "Prepnúť na svetlý vzhľad" : "Prepnúť na tmavý vzhľad"}
             accessibilityRole="button"
             style={{
-              position: "absolute",
-              right: 0,
               width: 46,
               height: 46,
-              borderRadius: 999,
-              backgroundColor: palette.glassBg,
-              borderWidth: 1,
-              borderColor: palette.glassBorder,
               alignItems: "center",
               justifyContent: "center",
-              boxShadow: "0 8px 20px -6px #1e181729",
             }}
           >
             {isDark ? (
@@ -128,52 +150,35 @@ export function LandingScreen() {
           </MotionPressable>
         </View>
 
-        <View
-          style={{
-            gap: 10,
-            padding: 20,
-            borderRadius: 26,
-            borderWidth: 1.5,
-            borderColor: palette.inkBorder,
-            backgroundColor: palette.card,
-            boxShadow: shadow,
-          }}
-        >
-          <Text
-            accessibilityRole="header"
-            style={{
-              maxWidth: 310,
-              color: palette.foreground,
-              fontSize: headlineSize,
-              lineHeight: headlineSize * 1.08,
-              fontFamily: typography.title,
-              letterSpacing: -headlineSize * 0.025,
-            }}
-          >
-            Čo by si radšej stratil/a na jeden rok?
-          </Text>
-          <Text
-            style={{
-              color: palette.mutedForeground,
-              fontFamily: typography.body,
-              fontSize: 15,
-              lineHeight: 21,
-            }}
-          >
-            Žiadne swipovanie · spojenia cez hodnoty a hlas
-          </Text>
-        </View>
-
-        <View style={{ gap: 12 }}>
+        <View style={{ gap }}>
+          <View style={{ gap: 14 }}>
+            <Text
+              accessibilityRole="header"
+              style={{
+                color: palette.foreground,
+                fontSize: headlineSize,
+                lineHeight: headlineSize * 1.06,
+                fontFamily: typography.title,
+                letterSpacing: -headlineSize * 0.04,
+              }}
+            >
+              Čoho sa na rok{"\n"}
+              <Text style={{ color: palette.accentInk }}>vzdáš?</Text>
+            </Text>
+            <Text
+              style={{ color: palette.mutedForeground, fontFamily: typography.body, fontSize: 17 }}
+            >
+              Vyber si jednu možnosť.
+            </Text>
+          </View>
           <View
             style={{ flexDirection: "row", gap: 12 }}
             accessibilityRole="radiogroup"
             accessibilityLabel="Vyber si odpoveď"
           >
-            {OPTIONS.map(({ value, label, icon: Icon }) => {
+            {OPTIONS.map(({ value, label }) => {
               const selected = choice === value;
-              const tint = value === "travel" ? palette.sage : palette.accent;
-              const ink = value === "travel" ? palette.sageForeground : palette.accentForeground;
+              const travel = value === "travel";
               return (
                 <MotionPressable
                   key={value}
@@ -182,75 +187,46 @@ export function LandingScreen() {
                     setChoice(value);
                   }}
                   accessibilityRole="radio"
+                  accessibilityLabel={label}
                   accessibilityState={{ checked: selected }}
                   style={{
                     flex: 1,
-                    minHeight: Math.max(124, Math.min(176, width * 0.26)),
-                    gap: 18,
-                    padding: 14,
-                    borderRadius: 20,
-                    borderWidth: 1.5,
-                    borderColor: selected ? tint : palette.inkBorder,
-                    backgroundColor: palette.card,
-                    overflow: "hidden",
-                    boxShadow: shadow,
+                    paddingVertical: 20,
+                    paddingHorizontal: 8,
+                    gap: 10,
+                    borderRadius: 28,
+                    borderBottomLeftRadius: travel ? 8 : 28,
+                    borderBottomRightRadius: travel ? 28 : 8,
+                    backgroundColor: travel ? illustration.mint : illustration.peach,
+                    opacity: choice && !selected ? 0.7 : 1,
                   }}
                 >
-                  {selected && (
-                    <View
-                      pointerEvents="none"
-                      style={{
-                        position: "absolute",
-                        inset: 0,
-                        backgroundColor: tint,
-                        opacity: 0.13,
-                      }}
-                    />
-                  )}
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "flex-start",
-                      justifyContent: "space-between",
-                    }}
-                  >
-                    <View
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 16,
-                        backgroundColor: selected ? tint : palette.muted,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Icon size={21} color={selected ? ink : palette.foreground} />
-                    </View>
-                    <View
-                      style={{
-                        width: selected ? 24 : 18,
-                        height: selected ? 24 : 18,
-                        margin: selected ? 0 : 3,
-                        borderRadius: 999,
-                        borderWidth: selected ? 0 : 1.5,
-                        borderColor: palette.mutedForeground,
-                        backgroundColor: selected ? tint : "transparent",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {selected && <Check size={19} color={ink} />}
-                    </View>
-                  </View>
+                  <ChoiceDrawing travel={travel} />
                   <Text
                     style={{
-                      color: palette.foreground,
-                      fontSize: Math.max(14, Math.min(17, width * 0.036)),
-                      fontFamily: typography.display,
+                      color: illustration.ink,
+                      fontSize: 19,
+                      textAlign: "center",
+                      fontFamily: typography.title,
                     }}
                   >
                     {label}
                   </Text>
+                  {selected && (
+                    <Animated.View
+                      entering={entering}
+                      style={{
+                        position: "absolute",
+                        left: 8,
+                        top: 8,
+                        padding: 5,
+                        borderRadius: 16,
+                        backgroundColor: illustration.ink,
+                      }}
+                    >
+                      <Check size={18} color="#fff" />
+                    </Animated.View>
+                  )}
                 </MotionPressable>
               );
             })}
@@ -265,10 +241,23 @@ export function LandingScreen() {
               {authError}
             </Text>
           )}
-          {choice !== null && (
+          {choice === null ? (
+            <Text
+              style={{
+                minHeight: appleAvailable ? 152 : 86,
+                textAlign: "center",
+                color: palette.mutedForeground,
+                fontFamily: typography.body,
+                fontSize: 16,
+                lineHeight: 23,
+              }}
+            >
+              Každý rozhovor začnete hlasovou odpoveďou na tú istú otázku.
+            </Text>
+          ) : (
             <Animated.View
               entering={entering}
-              onLayout={() => scroll.current?.scrollToEnd({ animated: false })}
+              onLayout={() => scroll.current?.scrollToEnd({ animated: !reducedMotion })}
               style={{ gap: 10 }}
             >
               <Text
@@ -304,7 +293,6 @@ export function LandingScreen() {
                   gap: 12,
                   paddingHorizontal: 20,
                   opacity: signingIn ? 0.4 : 1,
-                  boxShadow: shadow,
                 }}
               >
                 {signingIn ? (
@@ -349,6 +337,7 @@ export function LandingScreen() {
         <View
           style={{
             flexDirection: "row",
+            marginTop: gap,
             flexWrap: "wrap",
             justifyContent: "center",
             alignItems: "center",

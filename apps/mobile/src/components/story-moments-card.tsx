@@ -1,3 +1,4 @@
+import { illustration } from "@/theme";
 import { useEvent } from "expo";
 import { useFocusEffect } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
@@ -34,11 +35,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { MotionPressable } from "@/components/motion-pressable";
 import { swipeDirection } from "@/lib/discover-swipe";
 import { useHaptic } from "@/lib/haptics";
-import {
-  SNIPPET_SECONDS,
-  stableVideoKey,
-  toCachedVideoSource,
-} from "@/lib/snippet-video-limits";
+import { SNIPPET_SECONDS, stableVideoKey, toCachedVideoSource } from "@/lib/snippet-video-limits";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
@@ -337,7 +334,16 @@ export function StoryMomentsCard({
     countSV.set(items.length);
     hasPrevProfileSV.set(Boolean(onPrevProfile));
     hasNextProfileSV.set(Boolean(onNextProfile));
-  }, [activeIndex, activeIndexSV, countSV, hasNextProfileSV, hasPrevProfileSV, items.length, onNextProfile, onPrevProfile]);
+  }, [
+    activeIndex,
+    activeIndexSV,
+    countSV,
+    hasNextProfileSV,
+    hasPrevProfileSV,
+    items.length,
+    onNextProfile,
+    onPrevProfile,
+  ]);
 
   useEffect(() => {
     if (cardWidth <= 0) return;
@@ -380,7 +386,9 @@ export function StoryMomentsCard({
     if (!isSlotMode || !items.length) return;
     const prevActive = prevItems[Math.min(rawIndex, Math.max(0, prevItems.length - 1))];
     if (!prevActive || prevActive.url) return;
-    const nextIdx = items.findIndex((entry) => entry.slot === prevActive.slot && Boolean(entry.url));
+    const nextIdx = items.findIndex(
+      (entry) => entry.slot === prevActive.slot && Boolean(entry.url),
+    );
     if (nextIdx !== -1 && nextIdx !== rawIndex) {
       setRawIndex(nextIdx);
     }
@@ -503,17 +511,13 @@ export function StoryMomentsCard({
 
   if (!items.length) {
     return (
-      <Text style={{ color: palette.mutedForeground }}>
-        Na profile zatiaľ nemáš žiadne videá.
-      </Text>
+      <Text style={{ color: palette.mutedForeground }}>Na profile zatiaľ nemáš žiadne videá.</Text>
     );
   }
 
   const caption = activeItem.prompt?.trim() || prompt?.trim() || "";
   const identityLabel =
-    !hideIdentity && name
-      ? `${name}${typeof age === "number" && age > 0 ? `, ${age}` : ""}`
-      : "";
+    !hideIdentity && name ? `${name}${typeof age === "number" && age > 0 ? `, ${age}` : ""}` : "";
   const showSideArrows = items.length > 1 || Boolean(onPrevProfile) || Boolean(onNextProfile);
   const canManage = isSlotMode && Boolean(onRemove || onSetLead || onRecord || onUpload);
   const isLead = activeIndex === 0 && hasVideo;
@@ -677,15 +681,14 @@ export function StoryMomentsCard({
                 width: 56,
                 height: 56,
                 borderRadius: 28,
-                backgroundColor: palette.surface,
-                borderWidth: 1,
-                borderColor: palette.border,
+                backgroundColor: activeIndex % 2 === 0 ? illustration.peach : illustration.mint,
+                transform: [{ rotate: "-9deg" }],
                 alignItems: "center",
                 justifyContent: "center",
                 marginBottom: 12,
               }}
             >
-              <Film size={24} color={palette.foreground} />
+              <Film size={28} color={illustration.ink} />
             </View>
             <Text
               pointerEvents="none"
@@ -696,7 +699,7 @@ export function StoryMomentsCard({
                 textAlign: "center",
               }}
             >
-              {`Slot ${activeIndex + 1} z ${items.length}`}
+              {`Video ${activeIndex + 1} z ${items.length}`}
             </Text>
             <Text
               pointerEvents="none"
@@ -708,7 +711,7 @@ export function StoryMomentsCard({
                 marginTop: 4,
               }}
             >
-              Pridaj krátke 3-sekundové video do tohto slotu.
+              Ukáž tri sekundy zo svojho dňa.
             </Text>
             <View
               style={{

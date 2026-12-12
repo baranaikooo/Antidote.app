@@ -93,3 +93,9 @@ export const Radius = {
   xl: 26,
   pill: 999,
 } as const;
+
+export const illustration = {
+  ink: "#301e28",
+  mint: "#afe6ce",
+  peach: "#ffbcad",
+} as const;

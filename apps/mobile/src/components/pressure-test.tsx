@@ -90,7 +90,10 @@ export const PRESSURE_SCENARIOS: ReadonlyArray<PressureScenario> = [
   },
 ];
 
-export function pickPressureScenario(excluded: string[] = [], previousId?: string): PressureScenario {
+export function pickPressureScenario(
+  excluded: string[] = [],
+  previousId?: string,
+): PressureScenario {
   const alternatives = PRESSURE_SCENARIOS.filter((scenario) => scenario.id !== previousId);
   const eligible = alternatives.filter((scenario) => !excluded.includes(scenario.id));
   const pool = eligible.length ? eligible : alternatives;
@@ -196,15 +199,7 @@ export function PressureTest({
     });
   }
 
-  const cardStyle = {
-    borderRadius: 24,
-    padding: 20,
-    gap: 16,
-    backgroundColor: palette.card,
-    borderWidth: 1,
-    borderColor: palette.inkBorder,
-    boxShadow: "0 2px 0 #0001",
-  };
+  const cardStyle = { paddingVertical: 16, gap: 20 };
 
   if (showIntro) {
     return (
@@ -232,8 +227,7 @@ export function PressureTest({
             lineHeight: 22,
           }}
         >
-          Prečítaš si správu z bežnej situácie vo vzťahu. Vyber odpoveď, ktorú by si poslal/a ako
-          prvú. Žiadna nie je správna ani nesprávna.
+          Predstav si, že ti píše niekto blízky. Vyber odpoveď, ktorá ti napadne ako prvá.
         </Text>
         <View
           style={{
@@ -429,7 +423,9 @@ export function PressureTest({
             <MessageCircle size={18} color={palette.background} />
           </View>
           <View style={{ gap: 2 }}>
-            <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: typography.strong }}>
+            <Text
+              style={{ color: palette.foreground, fontSize: 15, fontFamily: typography.strong }}
+            >
               {scenario.sender}
             </Text>
             <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
@@ -488,9 +484,8 @@ export function PressureTest({
               minHeight: 62,
               padding: 16,
               borderRadius: 20,
-              borderWidth: 1,
-              borderColor: pressed ? palette.accent : palette.inkBorder,
-              backgroundColor: pressed ? palette.secondary : palette.card,
+              borderBottomRightRadius: 6,
+              backgroundColor: pressed ? palette.resonanceGlow : palette.card,
               justifyContent: "center",
               opacity: isTyping || outcome === "answered" ? 0.45 : 1,
             })}

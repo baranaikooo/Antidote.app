@@ -42,7 +42,7 @@ function RootNavigator() {
   const { ready, user } = useAuth();
   const router = useRouter();
   const reduceMotion = useReducedMotion();
-  const entryAnimation = reduceMotion ? "none" : "slide_from_right";
+  const entryAnimation = reduceMotion ? "none" : "fade";
   const [fontsLoaded, fontError] = useFonts({
     [typography.display]: displayFont,
     [typography.title]: titleFont,

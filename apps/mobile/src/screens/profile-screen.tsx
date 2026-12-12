@@ -1,3 +1,4 @@
+import { illustration } from "@/theme";
 import { useQuery } from "@tanstack/react-query";
 import { useEvent } from "expo";
 import { Image } from "expo-image";
@@ -9,7 +10,6 @@ import {
   ChevronRight,
   ChevronUp,
   Compass,
-  Disc3,
   Eye,
   Film,
   Lock,
@@ -22,15 +22,7 @@ import {
   Sun,
 } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  AppState,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, AppState, Pressable, Text, TextInput, View } from "react-native";
 import Animated, {
   FadeInDown,
   FadeOutUp,
@@ -105,6 +97,17 @@ export function ProfileScreen() {
   if (!user || !profile) return null;
   return <ProfileContent key={user.id} ownerId={user.id} profile={profile} />;
 }
+
+const mediaTile = {
+  flex: 1,
+  padding: 16,
+  minHeight: 132,
+  borderRadius: 22,
+  gap: 16,
+  justifyContent: "space-between",
+} as const;
+const mediaLabel = { color: "#563c40", fontSize: 13, fontFamily: typography.emphasis };
+const mediaTitle = { color: illustration.ink, fontSize: 18, fontFamily: typography.title };
 
 function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUserProfile }) {
   const onDockScroll = useDockScroll("profile");
@@ -181,22 +184,17 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const avatarStroke = 3.5;
   const avatarRadius = (avatarRingSize - avatarStroke) / 2;
   const avatarCircumference = 2 * Math.PI * avatarRadius;
-  const showcaseBg = isDark ? "#2c1218" : "#4b151d";
-  const showcaseText = "#faf3ee";
-  const showcaseMuted = "rgba(250, 243, 238, 0.78)";
   const panel = {
     backgroundColor: palette.surface,
     borderRadius: 22,
     borderCurve: "continuous" as const,
-    borderWidth: 1,
-    borderColor: palette.border,
-    padding: 14,
-    gap: 10,
+    padding: 18,
+    gap: 14,
   };
   const sectionHeading = {
     color: palette.foreground,
-    fontSize: 16,
-    fontFamily: typography.display,
+    fontSize: 20,
+    fontFamily: typography.title,
   };
   const mutedText = { color: palette.mutedForeground, fontSize: 14, lineHeight: 20 };
   const inputStyle = {
@@ -681,7 +679,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               accessibilityRole="header"
               style={{
                 color: palette.foreground,
-                fontSize: 24,
+                fontSize: 30,
                 fontFamily: typography.title,
                 letterSpacing: -0.4,
               }}
@@ -695,11 +693,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 6,
-                  backgroundColor: palette.surface,
-                  borderWidth: 1,
-                  borderColor: palette.border,
-                  borderRadius: 999,
-                  paddingHorizontal: 11,
+                  paddingHorizontal: 2,
                   paddingVertical: 6,
                 }}
               >
@@ -735,10 +729,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   paddingVertical: 6,
                 }}
               >
-                <Film
-                  size={13}
-                  color={momentsExpanded ? palette.background : palette.accentInk}
-                />
+                <Film size={13} color={momentsExpanded ? palette.background : palette.accentInk} />
                 <Text
                   style={{
                     color: momentsExpanded ? palette.background : palette.foreground,
@@ -762,19 +753,18 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         {momentsExpanded && (
           <Animated.View
             entering={
-              reduceMotion
-                ? undefined
-                : FadeInDown.duration(180).reduceMotion(ReduceMotion.System)
+              reduceMotion ? undefined : FadeInDown.duration(180).reduceMotion(ReduceMotion.System)
             }
             exiting={
-              reduceMotion
-                ? undefined
-                : FadeOutUp.duration(140).reduceMotion(ReduceMotion.System)
+              reduceMotion ? undefined : FadeOutUp.duration(140).reduceMotion(ReduceMotion.System)
             }
             layout={
               reduceMotion
                 ? undefined
-                : LinearTransition.springify().damping(26).stiffness(300).reduceMotion(ReduceMotion.System)
+                : LinearTransition.springify()
+                    .damping(26)
+                    .stiffness(300)
+                    .reduceMotion(ReduceMotion.System)
             }
           >
             {renderMomentsPanel(() => {
@@ -796,12 +786,9 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             openEditor("edit", "questions");
           }}
           style={{
-            backgroundColor: palette.surface,
-            borderRadius: 20,
-            borderCurve: "continuous",
-            borderWidth: 1,
-            borderColor: palette.border,
-            paddingHorizontal: 14,
+            backgroundColor: palette.resonanceGlow,
+            borderRadius: 22,
+            paddingHorizontal: 16,
             paddingVertical: 12,
             minHeight: 60,
             flexDirection: "row",
@@ -879,7 +866,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               >
                 <Text
                   style={{
-                    color: selected ? palette.foreground : palette.mutedForeground,
+                    color: selected ? palette.accentInk : palette.mutedForeground,
                     fontSize: 15,
                     fontFamily: selected ? typography.strong : typography.emphasis,
                   }}
@@ -891,11 +878,10 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                     style={{
                       position: "absolute",
                       bottom: -1,
-                      left: 18,
-                      right: 18,
-                      height: 2.5,
+                      width: 32,
+                      height: 4,
                       borderRadius: 2,
-                      backgroundColor: palette.foreground,
+                      backgroundColor: palette.accentInk,
                     }}
                   />
                 )}
@@ -908,32 +894,8 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
         {activeTab === "overview" ? (
           <View style={{ gap: 14 }}>
-            {completeness < 100 && (
-              <View style={{ ...panel, gap: 8 }}>
-                <Text style={{ color: palette.foreground, fontWeight: "700", fontSize: 14 }}>
-                  Dokonči profil ({completeness} %)
-                </Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                  {answered.length === 0 && (
-                    <ProfileAction
-                      label="+ Profilová otázka"
-                      onPress={() => openEditor("edit", "questions")}
-                    />
-                  )}
-                  {!introExists && (
-                    <ProfileAction label="+ Hlasová vizitka" onPress={() => openSheet("voice")} />
-                  )}
-                  {!profile.favoriteSong && (
-                    <ProfileAction label="+ Spotify skladba" onPress={() => openSheet("music")} />
-                  )}
-                  {filled.length === 0 && (
-                    <ProfileAction
-                      label="+ Videomoment"
-                      onPress={() => openEditor("edit", "moments")}
-                    />
-                  )}
-                </View>
-              </View>
+            {filled.length === 0 && (
+              <ProfileAction label="Pridať video" onPress={() => openEditor("edit", "moments")} />
             )}
             <View style={{ flexDirection: "row", gap: 10 }}>
               <MotionPressable
@@ -941,154 +903,49 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 accessibilityLabel="Hlasová vizitka"
                 onPress={() => openSheet("voice")}
                 style={{
-                  flex: 1,
-                  backgroundColor: palette.surface,
-                  borderRadius: 20,
-                  borderCurve: "continuous",
-                  borderWidth: 1,
-                  borderColor: palette.border,
-                  padding: 14,
-                  gap: 10,
-                  minHeight: 104,
-                  justifyContent: "space-between",
+                  ...mediaTile,
+                  backgroundColor: illustration.mint,
+                  borderBottomLeftRadius: 6,
                 }}
               >
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
-                    backgroundColor: introExists ? palette.resonanceGlow : palette.muted,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Mic
-                    size={17}
-                    color={introExists ? palette.accentInk : palette.mutedForeground}
-                  />
-                </View>
-                <View style={{ gap: 2 }}>
-                  <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
-                    Hlasová vizitka
-                  </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color: palette.foreground,
-                      fontSize: 15,
-                      fontFamily: typography.strong,
-                      fontVariant: ["tabular-nums"],
-                    }}
-                  >
+                <Mic size={26} color={illustration.ink} />
+                <View style={{ gap: 4 }}>
+                  <Text style={mediaLabel}>Hlasová vizitka</Text>
+                  <Text style={mediaTitle}>
                     {introExists
                       ? profile.voiceIntroDuration
                         ? formatMediaTime(profile.voiceIntroDuration)
-                        : "Nahratá"
+                        : "Zmeniť"
                       : "Nahrať (10 s)"}
-                  </Text>
-                  <Text numberOfLines={1} style={{ color: palette.mutedForeground, fontSize: 12 }}>
-                    {introExists ? "Tvoj hlas · Zmeniť" : "Krátky pozdrav"}
                   </Text>
                 </View>
               </MotionPressable>
-
               <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Spotify obľúbená skladba"
                 onPress={() => openSheet("music")}
                 style={{
-                  flex: 1,
-                  backgroundColor: palette.surface,
-                  borderRadius: 20,
-                  borderCurve: "continuous",
-                  borderWidth: 1,
-                  borderColor: profile.favoriteSong ? palette.inkBorder : palette.border,
-                  padding: 14,
-                  gap: 10,
-                  minHeight: 104,
-                  justifyContent: "space-between",
+                  ...mediaTile,
+                  backgroundColor: illustration.peach,
+                  borderBottomRightRadius: 6,
                 }}
               >
-                {profile.favoriteSong ? (
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 8,
-                    }}
-                  >
-                    <View
-                      style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 12,
-                        borderCurve: "continuous",
-                        overflow: "hidden",
-                        backgroundColor: palette.secondary,
-                        borderWidth: 1,
-                        borderColor: palette.border,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {profile.favoriteSong.artworkUrl ? (
-                        <Image
-                          source={{ uri: profile.favoriteSong.artworkUrl }}
-                          style={{ width: 44, height: 44 }}
-                          contentFit="cover"
-                        />
-                      ) : (
-                        <Disc3 size={20} color={palette.accentInk} />
-                      )}
-                    </View>
-                    <View
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 14,
-                        backgroundColor: palette.resonanceGlow,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Music size={14} color={palette.accentInk} />
-                    </View>
-                  </View>
+                {profile.favoriteSong?.artworkUrl ? (
+                  <Image
+                    source={{ uri: profile.favoriteSong.artworkUrl }}
+                    style={{ width: 44, height: 44, borderRadius: 10 }}
+                    contentFit="cover"
+                  />
                 ) : (
-                  <View
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 18,
-                      backgroundColor: palette.muted,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Music size={17} color={palette.mutedForeground} />
-                  </View>
+                  <Music size={26} color={illustration.ink} />
                 )}
-                <View style={{ gap: 2 }}>
-                  <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
-                    Spotify hymna
-                  </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color: palette.foreground,
-                      fontSize: 15,
-                      fontFamily: typography.strong,
-                    }}
-                  >
-                    {profile.favoriteSong ? profile.favoriteSong.title : "Vybrať skladbu"}
+                <View style={{ gap: 4 }}>
+                  <Text style={mediaLabel}>Spotify</Text>
+                  <Text numberOfLines={profile.favoriteSong ? 2 : undefined} style={mediaTitle}>
+                    {profile.favoriteSong?.title ?? "Vybrať skladbu"}
                   </Text>
                   {profile.favoriteSong && (
-                    <Text
-                      numberOfLines={1}
-                      style={{ color: palette.mutedForeground, fontSize: 12 }}
-                    >
+                    <Text numberOfLines={1} style={mediaLabel}>
                       {profile.favoriteSong.artist}
                     </Text>
                   )}
@@ -1098,7 +955,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
             <View
               style={{
-                backgroundColor: showcaseBg,
+                backgroundColor: palette.surface,
                 borderRadius: 26,
                 borderCurve: "continuous",
                 padding: 18,
@@ -1108,7 +965,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               <Text
                 accessibilityRole="header"
                 style={{
-                  color: showcaseText,
+                  color: palette.foreground,
                   fontSize: 20,
                   fontFamily: typography.title,
                   textAlign: "center",
@@ -1121,7 +978,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 accessibilityLabel="Zobraziť náhľad karty"
                 onPress={() => openEditor("preview")}
                 style={{
-                  backgroundColor: showcaseText,
+                  backgroundColor: palette.foreground,
                   borderRadius: 999,
                   minHeight: 46,
                   paddingHorizontal: 16,
@@ -1131,10 +988,10 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   gap: 8,
                 }}
               >
-                <Eye size={17} color="#1e1817" />
+                <Eye size={17} color={palette.background} />
                 <Text
                   style={{
-                    color: "#1e1817",
+                    color: palette.background,
                     fontSize: 15,
                     fontFamily: typography.strong,
                   }}
@@ -1144,9 +1001,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               </MotionPressable>
               <View
                 style={{
-                  backgroundColor: "rgba(255, 255, 255, 0.09)",
-                  borderRadius: 18,
-                  padding: 14,
+                  paddingVertical: 8,
                   gap: 10,
                 }}
               >
@@ -1165,12 +1020,12 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                       gap: 10,
                     }}
                   >
-                    <Text style={{ color: showcaseMuted, fontSize: 14, flexShrink: 1 }}>
+                    <Text style={{ color: palette.mutedForeground, fontSize: 14, flexShrink: 1 }}>
                       {label}
                     </Text>
                     <Text
                       style={{
-                        color: showcaseText,
+                        color: palette.foreground,
                         fontSize: 14,
                         fontFamily: typography.strong,
                         fontVariant: ["tabular-nums"],
@@ -1195,14 +1050,14 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               >
                 <Text
                   style={{
-                    color: showcaseText,
+                    color: palette.foreground,
                     fontSize: 14,
                     fontFamily: typography.emphasis,
                   }}
                 >
                   Podrobnosti osobnosti
                 </Text>
-                <ChevronRight size={17} color={showcaseMuted} />
+                <ChevronRight size={17} color={palette.mutedForeground} />
               </MotionPressable>
             </View>
 
@@ -1238,7 +1093,12 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               {lead ? (
                 <>
                   <View
-                    style={{ padding: 12, borderRadius: 14, backgroundColor: palette.muted, gap: 5 }}
+                    style={{
+                      padding: 12,
+                      borderRadius: 14,
+                      backgroundColor: palette.muted,
+                      gap: 5,
+                    }}
                   >
                     <Text style={mutedText}>{lead.question}</Text>
                     <Text style={{ color: palette.foreground, fontSize: 15, lineHeight: 22 }}>

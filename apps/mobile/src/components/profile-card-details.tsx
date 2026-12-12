@@ -469,12 +469,13 @@ export function ProfileSong({
                 color={pickerMode && playing ? palette.accentForeground : palette.foreground}
               />
             ) : playing ? (
-              <Pause
-                size={16}
-                color={pickerMode ? palette.accentForeground : palette.accentInk}
-              />
+              <Pause size={16} color={pickerMode ? palette.accentForeground : palette.accentInk} />
             ) : (
-              <Play size={16} color={palette.foreground} style={pickerMode ? { marginLeft: 1 } : undefined} />
+              <Play
+                size={16}
+                color={palette.foreground}
+                style={pickerMode ? { marginLeft: 1 } : undefined}
+              />
             )}
           </Pressable>
         )}
@@ -541,7 +542,7 @@ export function ProfileCardDetails({
         })),
         ...compatibility.candidateTopHighlights.map((label) => ({ label, shared: false })),
         ...(compatibility.sameTrack
-          ? [{ label: "Rovnaká hymna", shared: true }]
+          ? [{ label: "Rovnaká skladba", shared: true }]
           : compatibility.sameArtist && compatibility.sharedArtistName
             ? [{ label: `Obaja počúvate: ${compatibility.sharedArtistName}`, shared: true }]
             : []),
@@ -561,11 +562,18 @@ export function ProfileCardDetails({
         />
       )}
       {reflection && (
-        <View style={{ backgroundColor: palette.muted, borderRadius: 16, padding: 14, gap: 6 }}>
+        <View style={{ paddingVertical: 8, gap: 8 }}>
           {question && (
             <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>{question}</Text>
           )}
-          <Text style={{ color: palette.foreground, fontSize: 15, lineHeight: 22 }}>
+          <Text
+            style={{
+              color: palette.foreground,
+              fontSize: 22,
+              lineHeight: 28,
+              fontFamily: typography.display,
+            }}
+          >
             „{expanded || !canExpand ? reflection : `${excerpt}…`}“
           </Text>
           {canExpand && (
@@ -603,19 +611,14 @@ export function ProfileCardDetails({
       {(!opener || detailOpen) && (
         <>
           {!!chips.length && (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            <View style={{ gap: 10 }}>
               {chips.map(({ label, shared }) => (
                 <Text
                   key={label}
                   style={{
                     color: shared ? palette.accentInk : palette.foreground,
-                    backgroundColor: shared ? palette.resonanceGlow : palette.muted,
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
-                    borderRadius: 999,
-                    overflow: "hidden",
-                    fontSize: 12,
-                    fontWeight: "600",
+                    fontSize: 15,
+                    fontFamily: shared ? typography.strong : typography.body,
                   }}
                 >
                   {label}

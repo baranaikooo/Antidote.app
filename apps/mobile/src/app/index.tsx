@@ -1,7 +1,7 @@
 import { Redirect } from "expo-router";
 import React from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { AntidoteLogo } from "@/components/antidote-logo";
+import { VoicePair } from "@/components/voice-pair";
 import { useAuth } from "@/lib/auth-context";
 import { useAppTheme } from "@/lib/theme-context";
 
@@ -20,7 +20,7 @@ export default function IndexGate() {
           gap: 20,
         }}
       >
-        <AntidoteLogo size={40} />
+        <VoicePair />
         {profileLoadFailed ? (
           <>
             <Text selectable style={{ color: palette.foreground }}>

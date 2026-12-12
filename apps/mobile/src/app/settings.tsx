@@ -1,3 +1,4 @@
+import { typography } from "@/typography";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCameraPermissions, useMicrophonePermissions } from "expo-camera";
 import { Link, Redirect, useRouter } from "expo-router";
@@ -67,17 +68,13 @@ function SettingsPanel({ title, children }: { title: string; children: ReactNode
   return (
     <View
       style={{
-        backgroundColor: palette.glassBgStrong,
-        borderColor: palette.glassBorder,
-        borderWidth: 1,
-        borderRadius: 20,
-        padding: 16,
-        gap: 12,
+        paddingVertical: 12,
+        gap: 16,
       }}
     >
       <Text
         accessibilityRole="header"
-        style={{ color: palette.foreground, fontWeight: "700", fontSize: 17 }}
+        style={{ color: palette.foreground, fontFamily: typography.title, fontSize: 22 }}
       >
         {title}
       </Text>
@@ -122,7 +119,7 @@ function Choices<T extends string>({
               justifyContent: "center",
               alignItems: "center",
               borderRadius: 999,
-              backgroundColor: choice === value ? palette.foreground : palette.muted,
+              backgroundColor: choice === value ? palette.foreground : palette.surface,
             }}
           >
             <Text
@@ -233,7 +230,10 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
   const pushRegistered =
     notificationOptionsQuery.data !== null && notificationOptionsQuery.data !== undefined;
   const togglesInteractive =
-    pushSupported && osGranted && !notificationOptionsQuery.isLoading && !notificationOptionsQuery.isError;
+    pushSupported &&
+    osGranted &&
+    !notificationOptionsQuery.isLoading &&
+    !notificationOptionsQuery.isError;
   const defaultPushOptions: PushNotificationOptions = {
     voice_replies: true,
     chat_messages: true,
@@ -263,9 +263,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
       }
     } catch (error) {
       haptic("error");
-      setNotice(
-        error instanceof Error ? error.message : "Upozornenia sa nepodarilo zapnúť.",
-      );
+      setNotice(error instanceof Error ? error.message : "Upozornenia sa nepodarilo zapnúť.");
     } finally {
       setPushBusy(false);
     }
@@ -432,7 +430,12 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
       </Pressable>
       <Text
         accessibilityRole="header"
-        style={{ color: palette.foreground, fontSize: 28, fontWeight: "800" }}
+        style={{
+          color: palette.foreground,
+          fontSize: 36,
+          fontFamily: typography.title,
+          letterSpacing: -1,
+        }}
       >
         Nastavenia
       </Text>
@@ -565,7 +568,9 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                   Push upozornenia nie sú v tomto zostavení zariadenia dostupné.
                 </Text>
               </View>
-            ) : deviceStatus && (!osGranted || !pushRegistered) && !notificationOptionsQuery.isLoading ? (
+            ) : deviceStatus &&
+              (!osGranted || !pushRegistered) &&
+              !notificationOptionsQuery.isLoading ? (
               <View
                 style={{
                   backgroundColor: palette.background,
@@ -695,7 +700,9 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                     </View>
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={{ color: palette.foreground, fontWeight: "600" }}>{title}</Text>
-                      <Text style={{ color: palette.mutedForeground, fontSize: 12, lineHeight: 16 }}>
+                      <Text
+                        style={{ color: palette.mutedForeground, fontSize: 12, lineHeight: 16 }}
+                      >
                         {description}
                       </Text>
                     </View>

@@ -5,7 +5,7 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from "expo-audio";
-import { Mic, Send, Square, Trash2, X } from "lucide-react-native";
+import { AudioLines, Mic, Send, Square, Trash2, X } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { ThreadVoicePlayer } from "@/components/thread-voice-player";
@@ -195,8 +195,7 @@ export function VoiceRecorderBox({
         backgroundColor: palette.surface,
         borderRadius: 20,
         borderCurve: "continuous",
-        borderWidth: 1,
-        borderColor: palette.border,
+        borderBottomRightRadius: 6,
         padding: 14,
         gap: 10,
       }}
@@ -226,7 +225,12 @@ export function VoiceRecorderBox({
                 accessibilityLabel="Zavrieť"
                 disabled={sending}
                 onPress={onCancel}
-                style={{ ...button, width: 44, paddingHorizontal: 0, backgroundColor: palette.muted }}
+                style={{
+                  ...button,
+                  width: 44,
+                  paddingHorizontal: 0,
+                  backgroundColor: palette.muted,
+                }}
               >
                 <X size={17} color={palette.foreground} />
               </Pressable>
@@ -281,14 +285,7 @@ export function VoiceRecorderBox({
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-              <View
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: 4,
-                  backgroundColor: palette.accent,
-                }}
-              />
+              <AudioLines size={22} color={palette.accentInk} />
               <Text style={{ color: palette.accentInk, fontWeight: "700" }}>{recordingLabel}</Text>
             </View>
             <Text style={{ color: palette.foreground, fontVariant: ["tabular-nums"] }}>

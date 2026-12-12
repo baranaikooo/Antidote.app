@@ -74,8 +74,6 @@ export function PriorityBankroll({
     padding: 16,
     gap: 10,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: palette.inkBorder,
     backgroundColor: palette.card,
   };
 
@@ -122,8 +120,8 @@ export function PriorityBankroll({
             lineHeight: 21,
           }}
         >
-          Podľa tvojich priorít hľadáme spoločné hodnoty. Rozdeľ 10 žetónov, najviac 5 na jednu
-          hodnotu.
+          Rozdeľ 10 žetónov podľa toho, čo je pre teba dôležité. Na jednu hodnotu môžeš dať najviac
+          5.
         </Text>
       </View>
       {reviewing ? (
@@ -205,8 +203,9 @@ export function PriorityBankroll({
                   key={index}
                   style={{
                     flex: 1,
-                    height: 8,
-                    borderRadius: 8,
+                    aspectRatio: 1,
+                    maxWidth: 26,
+                    borderRadius: 20,
                     backgroundColor: index < remaining ? palette.accent : palette.muted,
                   }}
                 />
@@ -220,7 +219,7 @@ export function PriorityBankroll({
                 ...panel,
                 flexDirection: "row",
                 alignItems: "center",
-                backgroundColor: tokens[id] > 0 ? palette.secondary : palette.card,
+                backgroundColor: tokens[id] > 0 ? palette.resonanceGlow : "transparent",
               }}
             >
               <View style={{ flex: 1, gap: 3 }}>
