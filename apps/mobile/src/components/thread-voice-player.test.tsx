@@ -152,7 +152,7 @@ describe("ThreadVoicePlayer", () => {
     const { container, rerender } = render(<ThreadVoicePlayer {...props} />);
     expect(mocks.withTiming).toHaveBeenLastCalledWith(0.51, expect.objectContaining({ duration: 100 }));
     expect(screen.getByLabelText("Priebeh · Hlasová správa").getAttribute("data-progress")).toBe("50");
-    const bars = [...container.querySelectorAll("[data-opacity]")];
+    const bars = Array.from(container.querySelectorAll("[data-opacity]"));
     const heights = (layer: Element[]) => layer.map((bar) => Number(bar.getAttribute("data-height")));
     expect(bars).toHaveLength(56);
     expect(heights(bars.slice(28))).toEqual(heights(bars.slice(0, 28)));

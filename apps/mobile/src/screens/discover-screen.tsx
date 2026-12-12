@@ -522,14 +522,24 @@ export function DiscoverScreen() {
                     {reason && (
                       <View
                         style={{
-                          paddingVertical: 4,
+                          backgroundColor: palette.muted,
+                          borderRadius: 16,
+                          padding: 14,
                           flexDirection: "row",
                           alignItems: "center",
                           gap: 8,
                         }}
                       >
                         <Compass size={16} color={palette.accentInk} />
-                        <Text style={{ flex: 1, color: palette.foreground, fontSize: 13 }}>
+                        <Text
+                          style={{
+                            flex: 1,
+                            color: palette.foreground,
+                            fontFamily: typography.emphasis,
+                            fontSize: 15,
+                            lineHeight: 21,
+                          }}
+                        >
                           {reason}
                         </Text>
                       </View>
@@ -575,7 +585,7 @@ export function DiscoverScreen() {
             )}
             {candidates.length > 1 && activeIndex === candidates.length - 1 && (
               <Text style={{ color: palette.mutedForeground, textAlign: "center" }}>
-                To sú zatiaľ všetky profily.
+                Tu sa končí aktuálny výber.
               </Text>
             )}
           </View>
@@ -650,6 +660,22 @@ export function DiscoverScreen() {
                 </View>
               </>
             )}
+            {!savingFilters &&
+              !loadingMatches &&
+              !matchesQuery.isError &&
+              !needsLocation &&
+              savedRadius < WORLDWIDE_RADIUS && (
+                <MotionPressable
+                  accessibilityRole="button"
+                  onPress={openFilters}
+                  style={accentButton}
+                >
+                  <SlidersHorizontal size={18} color={palette.accentForeground} />
+                  <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
+                    Zväčšiť okruh
+                  </Text>
+                </MotionPressable>
+              )}
             {matchesQuery.isError && (
               <MotionPressable
                 accessibilityRole="button"

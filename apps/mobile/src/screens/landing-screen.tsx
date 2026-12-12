@@ -87,6 +87,7 @@ export function LandingScreen() {
   const { width, height } = useWindowDimensions();
   const [choice, setChoice] = useState<(typeof OPTIONS)[number]["value"] | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
+  const [returning, setReturning] = useState(false);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
@@ -168,7 +169,7 @@ export function LandingScreen() {
             <Text
               style={{ color: palette.mutedForeground, fontFamily: typography.body, fontSize: 17 }}
             >
-              Vyber si jednu možnosť.
+              Skús si vybrať jednu možnosť.
             </Text>
           </View>
           <View
@@ -241,19 +242,31 @@ export function LandingScreen() {
               {authError}
             </Text>
           )}
-          {choice === null ? (
-            <Text
-              style={{
-                minHeight: appleAvailable ? 152 : 86,
-                textAlign: "center",
-                color: palette.mutedForeground,
-                fontFamily: typography.body,
-                fontSize: 16,
-                lineHeight: 23,
-              }}
-            >
-              Každý rozhovor začnete hlasovou odpoveďou na tú istú otázku.
-            </Text>
+          {!choice && !returning ? (
+            <View style={{ gap: 8, alignItems: "center" }}>
+              <Text
+                style={{
+                  textAlign: "center",
+                  color: palette.mutedForeground,
+                  fontFamily: typography.body,
+                  fontSize: 16,
+                  lineHeight: 23,
+                }}
+              >
+                Každý rozhovor začnete hlasovou odpoveďou na tú istú otázku.
+              </Text>
+              <MotionPressable
+                accessibilityRole="button"
+                onPress={() => setReturning(true)}
+                style={{ minHeight: 48, paddingHorizontal: 20, justifyContent: "center" }}
+              >
+                <Text
+                  style={{ color: palette.accentInk, fontFamily: typography.strong, fontSize: 16 }}
+                >
+                  Už mám účet
+                </Text>
+              </MotionPressable>
+            </View>
           ) : (
             <Animated.View
               entering={entering}
@@ -270,7 +283,7 @@ export function LandingScreen() {
                   textAlign: "center",
                 }}
               >
-                Podľa odpovedí ti odporučíme ľudí.
+                {choice ? "Spoznaj ľudí cez spoločné otázky a hlas." : "Vitaj späť v Antidote."}
               </Text>
               <MotionPressable
                 onPress={() => {

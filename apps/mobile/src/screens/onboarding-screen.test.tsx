@@ -10,7 +10,9 @@ const mocks = vi.hoisted(() => ({
   videoProps: {} as Record<string, unknown>,
   videoPlaying: false,
   saveUserProfile: vi.fn().mockResolvedValue(undefined),
-  saveSnippetDraftFile: vi.fn((_userId: string, slot: number, _uri: string) => `file:///doc/snippet_${slot}.mp4`),
+  saveSnippetDraftFile: vi.fn(
+    (_userId: string, slot: number, _uri: string) => `file:///doc/snippet_${slot}.mp4`,
+  ),
   triggerCapture: null as null | ((slot: number, uri: string) => void),
 }));
 
@@ -196,7 +198,11 @@ vi.mock("@/components/voice-intro-drawer", () => ({ VoiceIntroDrawer: () => null
 vi.mock("@/components/priority-bankroll", () => ({
   priorityDraftKey: (id: string) => `prio:${id}`,
   PriorityBankroll: ({ onConfirm }: { onConfirm: (values: Record<string, number>) => void }) => (
-    <button onClick={() => onConfirm({ rodina: 100, kariera: 0, stabilita: 0, kreativita: 0, sloboda: 0 })}>
+    <button
+      onClick={() =>
+        onConfirm({ rodina: 100, kariera: 0, stabilita: 0, kreativita: 0, sloboda: 0 })
+      }
+    >
       ConfirmPriorities
     </button>
   ),
@@ -331,6 +337,7 @@ describe("OnboardingScreen", () => {
     expect(mocks.scrollContentStyle.flexGrow).toBe(1);
     expect(mocks.scrollContentStyle.justifyContent).toBe("center");
 
+    expect(screen.getByText("Videá sa prehrávajú bez zvuku.")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Nahrať video 1 kamerou"));
     expect(screen.getByTestId("recorder-open")).toBeTruthy();
 
@@ -339,6 +346,7 @@ describe("OnboardingScreen", () => {
     });
 
     expect(screen.getByTestId("snippet-video")).toBeTruthy();
+    expect(screen.getByText("Hotovo. Ďalšie videá sú voliteľné.")).toBeTruthy();
     expect(mocks.videoProps.surfaceType).toBe("textureView");
     expect(mocks.videoPlaying).toBe(true);
     expect(mocks.videoMounts).toBe(1);

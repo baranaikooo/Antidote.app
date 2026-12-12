@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { typography } from "@/typography";
 import { VoicePair } from "@/components/voice-pair";
-import { ChevronRight } from "lucide-react-native";
+import { ChevronRight, Clock, Mic } from "lucide-react-native";
 import React, { memo, useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -315,18 +315,26 @@ const InboxRow = memo(function InboxRow({
   const { palette } = useAppTheme();
   const last = item.preview;
   const timeLabel = formatRelativeTime(last?.ts ?? item.createdAt);
+  const pendingVoice = item.hasVoiceDraft || (!last && item.questionStage === "your_turn");
+  const StatusIcon = pendingVoice ? Mic : !last && item.questionStage === "waiting" ? Clock : null;
+  const previewColor = pendingVoice ? palette.accentInk : palette.mutedForeground;
   const stageLabel = item.questionStage
     ? {
-        your_turn: "Si na rade",
+        your_turn: "Si na rade · Nahraj odpoveď",
         waiting: "Čakáš na odpoveď",
         ready: "Môžete si písať",
       }[item.questionStage]
     : "Spoločná otázka";
+  const preview = item.hasVoiceDraft
+    ? "Pokračovať v nahrávke"
+    : last
+      ? inboxMessageLabel(last)
+      : stageLabel;
 
   return (
     <MotionPressable
       accessibilityRole="button"
-      accessibilityLabel={item.unread ? partner.name + ", neprečítané" : undefined}
+      accessibilityLabel={item.unread ? partner.name + ", neprečítané, " + preview : undefined}
       onPress={() => openThread(item.id)}
       style={{
         flexDirection: "row",
@@ -379,23 +387,21 @@ const InboxRow = memo(function InboxRow({
           </View>
         </View>
 
-        <Text
-          numberOfLines={1}
-          style={{
-            color:
-              item.hasVoiceDraft || item.questionStage === "your_turn"
-                ? palette.accentInk
-                : palette.mutedForeground,
-            fontSize: 13,
-            fontWeight: item.hasVoiceDraft ? "600" : "400",
-          }}
-        >
-          {item.hasVoiceDraft
-            ? "Pokračovať v nahrávke"
-            : last
-              ? inboxMessageLabel(last)
-              : stageLabel}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          {StatusIcon && <StatusIcon size={16} color={previewColor} />}
+          <Text
+            numberOfLines={StatusIcon ? 2 : 1}
+            style={{
+              flexShrink: 1,
+              color: previewColor,
+              fontSize: 14,
+              lineHeight: 20,
+              fontFamily: pendingVoice ? typography.emphasis : typography.body,
+            }}
+          >
+            {preview}
+          </Text>
+        </View>
       </View>
       <ChevronRight size={18} color={palette.mutedForeground} />
     </MotionPressable>
