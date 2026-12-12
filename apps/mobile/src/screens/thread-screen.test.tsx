@@ -9,6 +9,7 @@ import { ThreadScreen } from "./thread-screen";
 
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
+  storage: new Map<string, string>(),
   status: {
     status: "active" as "active" | "deleted",
     is_unlocked: false,
@@ -133,6 +134,7 @@ vi.mock("lucide-react-native", () => {
     Send: Icon,
     Share2: Icon,
     ShieldCheck: Icon,
+    Sparkles: Icon,
     X: Icon,
   };
 });
@@ -337,8 +339,16 @@ vi.mock("@/components/motion-pressable", () => ({
   ),
 }));
 vi.mock("@/components/sheet-modal", () => ({
-  SheetModal: ({ children, visible }: { children?: React.ReactNode; visible: boolean }) =>
-    visible ? <div>{children}</div> : null,
+  SheetModal: ({ children, visible, onClosed }: {
+    children?: React.ReactNode;
+    visible: boolean;
+    onClosed?: () => void;
+  }) => {
+    React.useEffect(() => {
+      if (!visible) onClosed?.();
+    }, [visible, onClosed]);
+    return visible ? <div>{children}</div> : null;
+  },
 }));
 vi.mock("@/components/story-moments-card", () => ({
   StoryMomentsCard: ({ videos, name }: { videos: string[]; name?: string }) => (
@@ -404,7 +414,10 @@ vi.mock("@/lib/shared-question", () => ({
 }));
 vi.mock("@/lib/storage", () => ({
   deleteLocalVoiceDraft: vi.fn(),
-  kv: { get: () => null, set: vi.fn() },
+  kv: {
+    get: (key: string) => mocks.storage.get(key) ?? null,
+    set: (key: string, value: string) => mocks.storage.set(key, value),
+  },
   readLocalVoiceDraft: () => mocks.voiceDraft,
   saveLocalVoiceDraft: vi.fn(),
 }));
@@ -489,6 +502,7 @@ function renderThread() {
 
 describe("ThreadScreen", () => {
   beforeEach(() => {
+    mocks.storage.clear();
     vi.clearAllMocks();
     mocks.rpc.mockResolvedValue({ data: false, error: null });
     mocks.messages = [];
@@ -529,6 +543,7 @@ describe("ThreadScreen", () => {
     await screen.findByText("Čakáš na odpoveď");
     fireEvent.click(screen.getByLabelText("Možnosti rozhovoru"));
     expect(screen.getByText("Ukončiť rozhovor")).toBeTruthy();
+    expect(screen.queryByLabelText("Nástroje rozhovoru")).toBeNull();
     expect(screen.queryByText("Konverzačný pomocník")).toBeNull();
     expect(screen.queryByText("Pozastaviť objavovanie")).toBeNull();
   });
@@ -538,12 +553,16 @@ describe("ThreadScreen", () => {
     renderThread();
     const input = await screen.findByLabelText("Správa");
     fireEvent.change(input, { target: { value: "Ahoj!" } });
-    fireEvent.click(screen.getByLabelText("Možnosti rozhovoru"));
+    fireEvent.click(screen.getByLabelText("Nástroje rozhovoru"));
     fireEvent.click(screen.getByText("Konverzačný pomocník"));
+    expect(screen.getByText(/Vyber tému a pridaj otázku/)).toBeTruthy();
     fireEvent.click(screen.getByText("Na rozbeh"));
     fireEvent.click(screen.getByText("Čo ti dnes nečakane zlepšilo náladu?"));
     expect(screen.getByDisplayValue("Ahoj! Čo ti dnes nečakane zlepšilo náladu?")).toBeTruthy();
     expect(mocks.saveChatMessage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText("Nástroje rozhovoru"));
+    fireEvent.click(screen.getByText("Konverzačný pomocník"));
+    expect(screen.queryByText(/Vyber tému a pridaj otázku/)).toBeNull();
   });
 
   it("only requests an announced pause after confirmation in this conversation", async () => {
@@ -551,10 +570,21 @@ describe("ThreadScreen", () => {
     renderThread();
     await screen.findByLabelText("Správa");
     fireEvent.click(screen.getByLabelText("Možnosti rozhovoru"));
+    expect(screen.getByText("Ukončiť rozhovor")).toBeTruthy();
+    expect(screen.queryByText("Konverzačný pomocník")).toBeNull();
+    expect(screen.queryByText("Pozastaviť objavovanie")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Zavrieť"));
+    fireEvent.click(screen.getByLabelText("Nástroje rozhovoru"));
     const action = screen.getByText("Pozastaviť objavovanie") as HTMLButtonElement;
     await waitFor(() => expect(action.disabled).toBe(false));
     fireEvent.click(action);
+    expect(screen.getByText(/Skryješ svoj profil z odporúčaní/)).toBeTruthy();
     expect(mocks.rpc).not.toHaveBeenCalledWith("set_discovery_pause", expect.anything());
+    fireEvent.click(screen.getByText("Zrušiť"));
+    fireEvent.click(screen.getByLabelText("Nástroje rozhovoru"));
+    fireEvent.click(screen.getByText("Pozastaviť objavovanie"));
+    expect(screen.queryByText(/Skryješ svoj profil z odporúčaní/)).toBeNull();
+    expect(screen.getByText(/Pozastavujem objavovanie nových ľudí/)).toBeTruthy();
     mocks.rpc.mockResolvedValue({ data: true, error: null });
     fireEvent.click(screen.getByText("Pozastaviť a oznámiť"));
     await waitFor(() =>
