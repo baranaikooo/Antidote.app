@@ -1,5 +1,4 @@
 import {
-  AudioModule,
   RecordingPresets,
   setAudioModeAsync,
   useAudioRecorder,
@@ -10,6 +9,7 @@ import { useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { formatMediaTime, VoiceIntroPlayer } from "@/components/profile-card-details";
 import { ProfileAction, ProfileSheet } from "@/components/profile-sheet";
+import { useMicrophonePermission } from "@/lib/use-microphone-permission";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 
@@ -33,6 +33,7 @@ export function VoiceIntroDrawer({
 }) {
   const { palette } = useAppTheme();
   const haptic = useHaptic();
+  const microphone = useMicrophonePermission();
   const [state, setState] = useState<"ready" | "preparing" | "recording" | "stopping">("ready");
   const [draft, setDraft] = useState<{ uri: string; duration: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,13 +63,12 @@ export function VoiceIntroDrawer({
 
   const start = async () => {
     if (state !== "ready" || busy) return;
+    if (microphone.blocked) return microphone.openSettings();
     setState("preparing");
     setError("");
-    setDraft(null);
     try {
-      const permission = await AudioModule.requestRecordingPermissionsAsync();
-      if (!permission.granted) {
-        setError("Prístup k mikrofónu bol zamietnutý. Povoľ mikrofón v nastaveniach.");
+      const granted = await microphone.request();
+      if (!granted) {
         setState("ready");
         return;
       }
@@ -76,6 +76,7 @@ export function VoiceIntroDrawer({
       await recorder.prepareToRecordAsync();
       capture.current = { started: Date.now() };
       recorder.record({ forDuration: MAX_INTRO_SECONDS });
+      setDraft(null);
       setState("recording");
       haptic("medium");
     } catch {
@@ -132,9 +133,9 @@ export function VoiceIntroDrawer({
         Krátky pozdrav alebo myšlienka, ktorú si ostatní vypočujú priamo na tvojej karte v
         Spojeniach.
       </Text>
-      {!!error && (
+      {!!(error || microphone.error) && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-          {error}
+          {error || microphone.error}
         </Text>
       )}
       {draft ? (
@@ -148,13 +149,17 @@ export function VoiceIntroDrawer({
               gap: 6,
             }}
           >
-            <ProfileAction label="Nahrať znova" disabled={busy} onPress={() => void start()}>
+            <ProfileAction
+              label={microphone.blocked ? "Otvoriť nastavenia" : "Nahrať znova"}
+              disabled={busy || state !== "ready"}
+              onPress={() => void start()}
+            >
               <RotateCcw size={16} color={palette.foreground} />
             </ProfileAction>
             <ProfileAction
               label={busy ? "Ukladám…" : "Uložiť vizitku"}
               primary
-              disabled={busy}
+              disabled={busy || state !== "ready"}
               onPress={() => void save(false)}
             />
           </View>
@@ -208,7 +213,9 @@ export function VoiceIntroDrawer({
                 ? "Zastaviť nahrávanie"
                 : state === "preparing"
                   ? "Pripájam mikrofón…"
-                  : "Spustiť nahrávanie"
+                  : microphone.blocked
+                    ? "Otvoriť nastavenia"
+                    : "Spustiť nahrávanie"
             }
             disabled={busy || state === "preparing" || state === "stopping"}
             onPress={() => void (recording ? stop() : start())}

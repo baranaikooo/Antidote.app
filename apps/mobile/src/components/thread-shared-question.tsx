@@ -251,12 +251,14 @@ export function ThreadSharedQuestion({
                 <Text style={{ color: palette.mutedForeground }}>Tvoja nahrávka je uložená.</Text>
               </>
             )}
-            <ThreadAction
-              label="Tvoja nahrávka"
-              onPress={() => setShowOwn(!showOwn)}
-              icon={<ChevronDown size={16} color={palette.foreground} />}
-            />
-            {showOwn && (
+            {partner && (
+              <ThreadAction
+                label="Tvoja nahrávka"
+                onPress={() => setShowOwn(!showOwn)}
+                icon={<ChevronDown size={16} color={palette.foreground} />}
+              />
+            )}
+            {(!partner || showOwn) && (
               <>
                 <QuestionRecording
                   key={own}
@@ -271,11 +273,10 @@ export function ThreadSharedQuestion({
                     label="Vziať odpoveď späť"
                     disabled={pending}
                     onPress={() =>
-                      void save(async () => {
-                        const next = await withdrawQuestionVoice(matchId, own);
-                        setShowOwn(false);
-                        return next;
-                      }, "Odpoveď sa nepodarilo stiahnuť. Skús to znova.")
+                      void save(
+                        () => withdrawQuestionVoice(matchId, own),
+                        "Odpoveď sa nepodarilo vziať späť. Skús to znova.",
+                      )
                     }
                   />
                 )}

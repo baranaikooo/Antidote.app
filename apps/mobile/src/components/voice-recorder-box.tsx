@@ -1,5 +1,4 @@
 import {
-  AudioModule,
   RecordingPresets,
   setAudioModeAsync,
   useAudioRecorder,
@@ -9,6 +8,7 @@ import { AudioLines, Mic, Send, Square, Trash2, X } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { ThreadVoicePlayer } from "@/components/thread-voice-player";
+import { useMicrophonePermission } from "@/lib/use-microphone-permission";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 
@@ -60,6 +60,7 @@ export function VoiceRecorderBox({
 }: Props) {
   const { palette } = useAppTheme();
   const haptic = useHaptic();
+  const microphone = useMicrophonePermission();
   const recorder = useAudioRecorder(recorderOptions);
   const state = useAudioRecorderState(recorder, 120);
   const lock = useRef(false);
@@ -114,11 +115,10 @@ export function VoiceRecorderBox({
     setRecordingSetup(true);
     setErrorMsg(null);
     try {
-      const permission = await AudioModule.requestRecordingPermissionsAsync();
+      const granted = await microphone.request();
       if (!mounted.current) return;
-      if (!permission.granted) {
+      if (!granted) {
         haptic("warning");
-        setErrorMsg("Na nahranie hlasovky povoľ prístup k mikrofónu.");
         return;
       }
       haptic("medium");
@@ -200,9 +200,9 @@ export function VoiceRecorderBox({
         gap: 10,
       }}
     >
-      {errorMsg && (
+      {(errorMsg || microphone.error) && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 13 }}>
-          {errorMsg}
+          {errorMsg || microphone.error}
         </Text>
       )}
       {uri ? (
@@ -357,9 +357,9 @@ export function VoiceRecorderBox({
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Nahrať hlasovku"
+            accessibilityLabel={microphone.blocked ? "Otvoriť nastavenia" : "Nahrať hlasovku"}
             disabled={recordingSetup}
-            onPress={() => void startRecording()}
+            onPress={() => void (microphone.blocked ? microphone.openSettings() : startRecording())}
             style={{
               ...button,
               flex: 1,
@@ -371,7 +371,9 @@ export function VoiceRecorderBox({
             ) : (
               <>
                 <Mic size={18} color={palette.accentForeground} />
-                <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>Nahrať</Text>
+                <Text style={{ color: palette.accentForeground, fontWeight: "700", flexShrink: 1 }}>
+                  {microphone.blocked ? "Otvoriť nastavenia" : "Nahrať"}
+                </Text>
               </>
             )}
           </Pressable>
