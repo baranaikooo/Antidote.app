@@ -12,6 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { MotionPressable } from "@/components/motion-pressable";
+import { dockLayout } from "@/lib/dock-layout";
 import { DockScrollContext } from "@/lib/dock-scroll";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
@@ -35,7 +36,7 @@ export function GlassDock({
   const rim = isDark ? "#ffffff45" : "#10111426";
   const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
   const { fontScale } = useWindowDimensions();
-  const labelHeight = 18 * Math.max(fontScale, 1);
+  const { labelHeight, height, paddingBottom } = dockLayout(fontScale, insets.bottom);
   const haptic = useHaptic();
   const nativeGlass = process.env.EXPO_OS === "ios" && isLiquidGlassAvailable();
   const progress = use(DockScrollContext)?.[state.routes[state.index].name as keyof typeof TABS];
@@ -44,7 +45,7 @@ export function GlassDock({
     return {
       width: `${interpolate(value, [0, 1], [100, 79])}%`,
       maxWidth: interpolate(value, [0, 1], [360, 268]),
-      height: interpolate(value, [0, 1], [58 + labelHeight, 54]),
+      height: interpolate(value, [0, 1], [height, 54]),
     };
   });
   const labelStyle = useAnimatedStyle(() => {
@@ -85,7 +86,7 @@ export function GlassDock({
         bottom: 0,
         paddingLeft: Math.max(insets.left, 20),
         paddingRight: Math.max(insets.right, 20),
-        paddingBottom: Math.max(12, insets.bottom + 6),
+        paddingBottom,
         alignItems: "center",
       }}
     >

@@ -27,9 +27,11 @@ export function SheetModal({
   onRequestClose,
   children,
   avoidKeyboard = false,
+  dimBackground = false,
   onClosed,
 }: Pick<ModalProps, "visible" | "onRequestClose" | "children"> & {
   avoidKeyboard?: boolean;
+  dimBackground?: boolean;
   onClosed?: () => void;
 }) {
   const reduceMotion = useReducedMotion();
@@ -107,7 +109,7 @@ export function SheetModal({
       <GestureHandlerRootView style={{ flex: 1 }}>
         <View
           accessibilityViewIsModal
-          style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "transparent" }}
+          style={{ flex: 1, justifyContent: "flex-end", backgroundColor: dimBackground ? "rgba(0,0,0,0.36)" : "transparent" }}
         >
           <Pressable accessible={false} onPress={requestClose} style={StyleSheet.absoluteFill} />
           <Animated.View

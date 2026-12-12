@@ -560,7 +560,7 @@ export function ProfileCardDetails({
         />
       )}
       {reflection && (
-        <View style={{ paddingVertical: 8, gap: 8 }}>
+        <View style={{ flexGrow: opener ? 1 : 0, justifyContent: "center", paddingVertical: 8, gap: 8 }}>
           {question && (
             <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>{question}</Text>
           )}
@@ -591,7 +591,6 @@ export function ProfileCardDetails({
           )}
         </View>
       )}
-      {opener}
       {Boolean(opener && (map || chips.length || favoriteSong)) && (
         <ProfileDisclosure
           title={map ? "Mapa kompatibility" : "Viac o profile"}
@@ -709,6 +708,7 @@ export function ProfileCardDetails({
           )}
         </>
       )}
+      {opener && <View style={{ marginTop: "auto" }}>{opener}</View>}
     </>
   );
 }

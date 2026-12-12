@@ -47,6 +47,7 @@ vi.mock("react-native", () => {
   const Text = ({ children }: { children?: React.ReactNode }) => <span>{children}</span>;
   const ScrollView = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
   return {
+    useWindowDimensions: () => ({ fontScale: 1 }),
     ActivityIndicator: () => <div data-testid="loading" />,
     ScrollView,
     Text,

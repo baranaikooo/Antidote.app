@@ -122,6 +122,8 @@ vi.mock("lucide-react-native", () => {
     ArrowLeft: Icon,
     Compass: Icon,
     Eye: Icon,
+    Flag: Icon,
+    MessageCircleOff: Icon,
     Image: Icon,
     ImageIcon: Icon,
     MapPin: Icon,
@@ -225,7 +227,9 @@ vi.mock("react-native-keyboard-controller", () => ({
       };
     },
   },
-  KeyboardAvoidingView: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  KeyboardAvoidingView: ({ children, style }: { children?: React.ReactNode; style: React.CSSProperties }) => (
+    <div data-testid="sheet" style={style}>{children}</div>
+  ),
   KeyboardChatScrollView: React.forwardRef(function MockChatScroll(
     { children }: { children?: React.ReactNode },
     _ref,
@@ -544,6 +548,7 @@ describe("ThreadScreen", () => {
     await screen.findByText("Čakáš na odpoveď");
     fireEvent.click(screen.getByLabelText("Možnosti rozhovoru"));
     expect(screen.getByText("Ukončiť rozhovor")).toBeTruthy();
+    expect(screen.getByTestId("sheet").style.maxHeight).toBe("55%");
     expect(screen.queryByLabelText("Konverzačný pomocník")).toBeNull();
     expect(screen.queryByLabelText("Pozastaviť objavovanie")).toBeNull();
   });
