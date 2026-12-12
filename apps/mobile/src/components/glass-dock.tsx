@@ -90,24 +90,24 @@ export function GlassDock({
             style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
           />
         ) : (
-          <Svg
+          <View
             pointerEvents="none"
-            style={StyleSheet.absoluteFill}
-            width="100%"
-            height="100%"
+            style={[StyleSheet.absoluteFill, { borderRadius: 999, overflow: "hidden" }]}
           >
-            <Defs>
-              <LinearGradient id="glass" x1="0%" y1="0%" x2="0%" y2="100%">
-                <Stop offset="0%" stopColor={isDark ? "#201b1e" : "#ffffff"} stopOpacity={0.88} />
-                <Stop
-                  offset="100%"
-                  stopColor={isDark ? "#1a1619" : "#f5f5f5"}
-                  stopOpacity={0.84}
-                />
-              </LinearGradient>
-            </Defs>
-            <Rect width="100%" height="100%" rx={999} fill="url(#glass)" />
-          </Svg>
+            <Svg width="100%" height="100%">
+              <Defs>
+                <LinearGradient id="glass" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <Stop offset="0%" stopColor={isDark ? "#201b1e" : "#ffffff"} stopOpacity={0.88} />
+                  <Stop
+                    offset="100%"
+                    stopColor={isDark ? "#1a1619" : "#f5f5f5"}
+                    stopOpacity={0.84}
+                  />
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill="url(#glass)" />
+            </Svg>
+          </View>
         )}
         {state.routes.map((route, index) => {
           const tab = TABS[route.name as keyof typeof TABS];
