@@ -1,4 +1,5 @@
 import Slider from "@expo/ui/community/slider";
+import { useDiscoveryPause } from "@/lib/discovery-pause";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import {
@@ -80,6 +81,7 @@ export function DiscoverScreen() {
   const onDockScroll = useDockScroll("index");
   const { palette } = useAppTheme();
   const { user, profile, setProfile } = useAuth();
+  const pause = useDiscoveryPause(user?.id);
   const router = useRouter();
   const haptic = useHaptic();
   const refreshLocation = useRefreshLocation();
@@ -125,7 +127,7 @@ export function DiscoverScreen() {
   ];
   const matchesQuery = useQuery({
     queryKey: matchesKey,
-    enabled: Boolean(user?.id && profile?.topPriority),
+    enabled: Boolean(user?.id && profile?.topPriority && !pause.status.data),
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_recommended_profiles", { max_limit: 100 });
       if (error) throw error;
@@ -145,8 +147,8 @@ export function DiscoverScreen() {
   }).data?.[0];
 
   const conversationPartners = new Set(inbox.data?.conversations.map(({ matchId }) => matchId));
-  const loadingMatches = matchesQuery.isLoading || inbox.isLoading;
-  const candidates = (loadingMatches ? [] : (matchesQuery.data ?? []))
+  const loadingMatches = pause.status.isLoading || matchesQuery.isLoading || inbox.isLoading;
+  const candidates = (loadingMatches || pause.status.data ? [] : (matchesQuery.data ?? []))
     .filter(({ id }) => !inbox.data?.excluded.has(id) && !conversationPartners.has(id))
     .slice(0, 3);
   const activeIndex = Math.max(0, Math.min(index, candidates.length - 1));
@@ -218,9 +220,15 @@ export function DiscoverScreen() {
         return;
       }
       router.push(`/thread/${created.id}`);
-    } catch {
+    } catch (error) {
       haptic("error");
-      setOpenError(true);
+      if ((error as { code?: string })?.code === "P0001") {
+        queryClient.setQueryData<RankedMatch[]>(matchesKey, (previous) =>
+          previous?.filter(({ id }) => id !== match.id),
+        );
+        void pause.status.refetch();
+        void matchesQuery.refetch();
+      } else setOpenError(true);
     } finally {
       openingChat.current = false;
       setStartingChat(false);
@@ -414,7 +422,7 @@ export function DiscoverScreen() {
           </MotionPressable>
         )}
 
-        {profile && !hasCoords && savedRadius >= WORLDWIDE_RADIUS && (
+        {!pause.status.data && profile && !hasCoords && savedRadius >= WORLDWIDE_RADIUS && (
           <View style={{ gap: 6 }}>
             <MotionPressable
               accessibilityRole="button"
@@ -438,7 +446,36 @@ export function DiscoverScreen() {
           </View>
         )}
 
-        {current ? (
+        {pause.status.data ? (
+          <View style={{ ...panel, padding: 22, gap: 16 }}>
+            <Compass size={32} color={palette.accentInk} />
+            <Text
+              accessibilityRole="header"
+              style={{ fontFamily: typography.title, fontSize: 25, color: palette.foreground }}
+            >
+              Objavovanie je pozastavené
+            </Text>
+            <Text style={{ color: palette.mutedForeground, lineHeight: 22 }}>
+              Tvoj profil sa nezobrazuje v nových odporúčaniach. Všetky svoje rozhovory nájdeš v
+              Správach.
+            </Text>
+            <MotionPressable
+              accessibilityRole="button"
+              disabled={pause.change.isPending}
+              style={accentButton}
+              onPress={() => pause.change.mutate(null)}
+            >
+              <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
+                {pause.change.isPending ? "Obnovujem…" : "Obnoviť objavovanie"}
+              </Text>
+            </MotionPressable>
+            {pause.change.isError && (
+              <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+                Obnovenie sa nepodarilo. Skús to znova.
+              </Text>
+            )}
+          </View>
+        ) : current ? (
           <View style={{ gap: 12 }}>
             {candidates.length > 1 && (
               <View
@@ -522,14 +559,24 @@ export function DiscoverScreen() {
                     {reason && (
                       <View
                         style={{
-                          paddingVertical: 4,
+                          backgroundColor: palette.muted,
+                          borderRadius: 16,
+                          padding: 14,
                           flexDirection: "row",
                           alignItems: "center",
                           gap: 8,
                         }}
                       >
                         <Compass size={16} color={palette.accentInk} />
-                        <Text style={{ flex: 1, color: palette.foreground, fontSize: 13 }}>
+                        <Text
+                          style={{
+                            flex: 1,
+                            color: palette.foreground,
+                            fontFamily: typography.emphasis,
+                            fontSize: 15,
+                            lineHeight: 21,
+                          }}
+                        >
                           {reason}
                         </Text>
                       </View>
@@ -575,7 +622,7 @@ export function DiscoverScreen() {
             )}
             {candidates.length > 1 && activeIndex === candidates.length - 1 && (
               <Text style={{ color: palette.mutedForeground, textAlign: "center" }}>
-                To sú zatiaľ všetky profily.
+                Tu sa končí aktuálny výber.
               </Text>
             )}
           </View>
@@ -650,6 +697,22 @@ export function DiscoverScreen() {
                 </View>
               </>
             )}
+            {!savingFilters &&
+              !loadingMatches &&
+              !matchesQuery.isError &&
+              !needsLocation &&
+              savedRadius < WORLDWIDE_RADIUS && (
+                <MotionPressable
+                  accessibilityRole="button"
+                  onPress={openFilters}
+                  style={accentButton}
+                >
+                  <SlidersHorizontal size={18} color={palette.accentForeground} />
+                  <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
+                    Zväčšiť okruh
+                  </Text>
+                </MotionPressable>
+              )}
             {matchesQuery.isError && (
               <MotionPressable
                 accessibilityRole="button"

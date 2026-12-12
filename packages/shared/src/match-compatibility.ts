@@ -10,6 +10,7 @@ const PRIORITY_META = [
 ] as const;
 
 export type MatchCompatibility = {
+  priorities?: { label: string; viewer: number; candidate: number }[];
   overlapPct: number | null;
   sharedPriorities: string[];
   candidateTopHighlights: string[];
@@ -116,6 +117,14 @@ export function computeMatchCompatibility({
   }
 
   return {
+    ...(viewerPriorities &&
+      candidatePriorities && {
+        priorities: PRIORITY_META.map(({ label }, index) => ({
+          label,
+          viewer: viewerPriorities[index],
+          candidate: candidatePriorities[index],
+        })),
+      }),
     overlapPct,
     sharedPriorities,
     candidateTopHighlights,

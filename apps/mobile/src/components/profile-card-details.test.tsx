@@ -1,6 +1,8 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import React from "react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { computeMatchCompatibility } from "@antidote/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useProfileAudio } from "./profile-card-details";
+import { ProfileCardDetails, useProfileAudio } from "./profile-card-details";
 
 const mocks = vi.hoisted(() => {
   const play = vi.fn();
@@ -29,9 +31,16 @@ const mocks = vi.hoisted(() => {
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
   Linking: { openURL: vi.fn() },
-  Pressable: () => null,
-  Text: () => null,
-  View: () => null,
+  Pressable: ({ children, onPress }: React.PropsWithChildren<{ onPress: () => void }>) => (
+    <button onClick={onPress}>{children}</button>
+  ),
+  Text: ({ children }: React.PropsWithChildren) => <span>{children}</span>,
+  View: ({
+    children,
+    accessibilityLabel,
+  }: React.PropsWithChildren<{ accessibilityLabel?: string }>) => (
+    <div aria-label={accessibilityLabel}>{children}</div>
+  ),
 }));
 vi.mock("lucide-react-native", () => ({
   ChevronDown: () => null,
@@ -70,6 +79,18 @@ beforeEach(() => {
     duration: 0,
     error: null,
   };
+});
+
+it("shows both priority distributions, including zeros, only when expanded", () => {
+  const compatibility = computeMatchCompatibility({
+    viewerPriorities: [3, 2, 2, 1, 2],
+    candidatePriorities: [4, 0, 3, 2, 1],
+  });
+  render(<ProfileCardDetails compatibility={compatibility} opener={<span />} />);
+  expect(screen.queryByText("Kariéra")).toBeNull();
+  fireEvent.click(screen.getByText("Mapa kompatibility"));
+  expect(screen.getByText("Zhoda priorít · 70 %")).toBeTruthy();
+  expect(screen.getByLabelText("Kariéra. Ty 2 z 5, druhý profil 0 z 5")).toBeTruthy();
 });
 
 describe("useProfileAudio", () => {

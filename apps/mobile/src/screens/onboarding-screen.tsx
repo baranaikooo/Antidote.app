@@ -173,42 +173,62 @@ function readDraft(key: string, initial: Draft): Draft {
   }
 }
 
-function QuestionProgress({
-  current,
-  total,
-  label,
+function OnboardingProgress({
+  stage,
+  profileStep,
+  mirrorIdx,
 }: {
-  current: number;
-  total: number;
-  label: string;
+  stage: OnboardingStage;
+  profileStep: number;
+  mirrorIdx: number;
 }) {
   const { palette } = useAppTheme();
+  const phases = ["Profil", "Video a hlas", "Otázky"];
+  const active = stage === "profile" ? 0 : stage === "snippets" || stage === "media" ? 1 : 2;
+  const detail =
+    stage === "profile"
+      ? `Krok ${profileStep} zo 4`
+      : stage === "situations"
+        ? `Otázka ${mirrorIdx + 1} z ${MIRROR_PROMPTS.length}`
+        : "";
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-      <Text
-        accessibilityLiveRegion="polite"
-        style={{ color: palette.mutedForeground, fontFamily: typography.emphasis }}
-      >
-        {label} {current} z {total}
-      </Text>
+    <View style={{ gap: 12 }}>
       <View
+        accessible
         accessibilityRole="progressbar"
-        accessibilityLabel={label}
-        accessibilityValue={{ min: 0, max: total, now: current }}
-        style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 5 }}
+        accessibilityLabel={phases[active]}
+        accessibilityValue={{ min: 0, max: phases.length, now: active + 1 }}
+        style={{ flexDirection: "row", gap: 8 }}
       >
-        {Array.from({ length: total }, (_, index) => (
-          <View
-            key={index}
-            style={{
-              flex: 1,
-              height: index === current - 1 ? 10 : 5,
-              borderRadius: 6,
-              backgroundColor: index < current ? palette.accent : palette.cerebralBorder,
-            }}
-          />
+        {phases.map((label, index) => (
+          <View key={label} style={{ flex: 1, gap: 8 }}>
+            <View
+              style={{
+                height: 5,
+                borderRadius: 4,
+                backgroundColor: index <= active ? palette.accent : palette.cerebralBorder,
+              }}
+            />
+            <Text
+              style={{
+                fontSize: 13,
+                fontFamily: index === active ? typography.strong : typography.body,
+                color: index === active ? palette.accentInk : palette.mutedForeground,
+              }}
+            >
+              {label}
+            </Text>
+          </View>
         ))}
       </View>
+      {detail ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={{ color: palette.mutedForeground, fontFamily: typography.emphasis }}
+        >
+          {detail}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -281,8 +301,8 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   const clips = SLOTS.map(
     (slot) => localClips[slot] ?? (pendingDeletes.includes(slot) ? null : remoteClips[slot]),
   );
-  const filledCount = clips.filter(Boolean).length;
-  const hasClip = filledCount > 0;
+
+  const hasClip = clips.some(Boolean);
 
   useEffect(() => {
     if (!completed) kv.set(draftKey, JSON.stringify(draft));
@@ -787,9 +807,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
             </View>
           ) : (
             <>
+              <OnboardingProgress stage={stage} profileStep={profileStep} mirrorIdx={mirrorIdx} />
               {stage === "profile" && (
                 <>
-                  <QuestionProgress current={profileStep} total={4} label="Profil" />
                   {profileStep === 1 && <VoicePair />}
                   <View style={panelStyle}>
                     {heading(profileTitle[profileStep - 1], profileCopy[profileStep - 1])}
@@ -910,7 +930,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                       )}
                       <View style={{ flex: 2 }}>
                         {action(
-                          ["Pokračovať", "Ďalej", "Potvrdiť vek", "Dokončiť profil"][
+                          ["Pokračovať", "Ďalej", "Potvrdiť vek", "Pokračovať k videu"][
                             profileStep - 1
                           ],
                           handleProfileNext,
@@ -924,12 +944,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
 
               {stage === "snippets" && (
                 <>
-                  <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
-                    Tvoj profil
-                  </Text>
                   {heading(
                     "Pridaj krátke video",
-                    "Stačí jedno trojsekundové video. V rozhovore sa ukáže až po súhlase vás oboch. Potiahnutím doprava pridáš ďalšie tri.",
+                    "Stačia tri sekundy. Video uvidí druhá osoba až po súhlase vás oboch.",
                   )}
                   <StoryMomentsCard
                     slots={SLOTS.map((slot) => ({
@@ -950,7 +967,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                   <Text
                     style={{ color: palette.mutedForeground, textAlign: "center", fontSize: 13 }}
                   >
-                    {`Nahrané ${filledCount} z ${SLOTS.length}. Videá sa prehrávajú bez zvuku.`}
+                    {hasClip
+                      ? "Hotovo. Ďalšie videá sú voliteľné."
+                      : "Videá sa prehrávajú bez zvuku."}
                   </Text>
                   {action(saving ? "Ukladám video…" : "Pokračovať", saveSnippets, {
                     busy: saving,
@@ -1119,11 +1138,6 @@ export function OnboardingScreen({ userId }: { userId: string }) {
 
               {stage === "situations" && (
                 <>
-                  <QuestionProgress
-                    current={mirrorIdx + 1}
-                    total={MIRROR_PROMPTS.length}
-                    label="Otázka"
-                  />
                   <View style={panelStyle}>{heading(prompt.text)}</View>
                   {prompt.options.map((option, index) => {
                     const chosen = mirrorChoice === index;

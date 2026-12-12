@@ -50,6 +50,7 @@ export type ThreadReply = {
 
 export type ThreadComposerHandle = {
   focusInput: () => void;
+  addQuestion: (question: string) => boolean;
 };
 
 export type SendAttempt = {
@@ -72,6 +73,7 @@ const iconExit = FadeOut.duration(110).easing(pillEaseIn).reduceMotion(ReduceMot
 const drawerEnter = FadeInDown.duration(180).easing(pillEaseOut).reduceMotion(ReduceMotion.System);
 const drawerExit = FadeOutDown.duration(130).easing(pillEaseIn).reduceMotion(ReduceMotion.System);
 const composerActionSize = 44;
+const messageLimit = 2000;
 const composerActionGap = 2;
 const mediaActionsWidth = 2 * composerActionSize + composerActionGap;
 const sendActionWidth = 72;
@@ -183,7 +185,20 @@ export const ThreadComposer = memo(function ThreadComposer({
       field.focus();
     }
   }, []);
-  useImperativeHandle(ref, () => ({ focusInput }), [focusInput]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      focusInput,
+      addQuestion(question) {
+        const next = input.trim() ? input.trimEnd() + " " + question : question;
+        if (next.length > messageLimit) return false;
+        setShowGifs(false);
+        setInput(next);
+        return true;
+      },
+    }),
+    [focusInput, input],
+  );
 
   useLayoutEffect(() => {
     if (!reply) {
@@ -416,7 +431,7 @@ export const ThreadComposer = memo(function ThreadComposer({
             }}
             multiline
             blurOnSubmit={false}
-            maxLength={2000}
+            maxLength={messageLimit}
             placeholder={replyPreview ? "Napíš, čo ťa zaujalo…" : "Napíš správu…"}
             placeholderTextColor={palette.mutedForeground}
             style={{
