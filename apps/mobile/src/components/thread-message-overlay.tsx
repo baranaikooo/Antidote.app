@@ -30,13 +30,10 @@ export type MessageAnchorRect = {
   height: number;
 };
 
-function formatMessageTime(ts: number): string {
-  if (!Number.isFinite(ts)) return "";
-  return new Date(ts).toLocaleTimeString("sk-SK", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+const messageTime = new Intl.DateTimeFormat("sk-SK", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -153,7 +150,7 @@ export function ThreadMessageOverlay({
 
   const horizontalMargin = 14;
   const menuWidth = Math.min(238, screenWidth - horizontalMargin * 2);
-  const timeLabel = formatMessageTime(message.ts);
+  const timeLabel = Number.isFinite(message.ts) ? messageTime.format(message.ts) : "";
 
   const handleShareText = () => {
     const text = message.text.trim();
@@ -202,6 +199,7 @@ export function ThreadMessageOverlay({
                 alignSelf: mine ? "flex-end" : "flex-start",
                 flexDirection: "row",
                 alignItems: "center",
+                maxWidth: "100%",
                 gap: 4,
                 paddingHorizontal: 8,
                 paddingVertical: 6,
@@ -232,6 +230,7 @@ export function ThreadMessageOverlay({
                   style={{
                     width: 42,
                     height: 42,
+                    flexShrink: 1,
                     borderRadius: 21,
                     alignItems: "center",
                     justifyContent: "center",
@@ -240,7 +239,9 @@ export function ThreadMessageOverlay({
                     borderColor: palette.accent,
                   }}
                 >
-                  <Text style={{ fontSize: 23 }}>{emoji}</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 23 }}>
+                    {emoji}
+                  </Text>
                 </MotionPressable>
               );
             })}
@@ -248,7 +249,7 @@ export function ThreadMessageOverlay({
 
           {/* Highlighted Message Bubble Preview */}
           <Animated.View
-            pointerEvents="none"
+            pointerEvents={hasText ? "box-none" : "none"}
             style={[
               {
                 alignSelf: mine ? "flex-end" : "flex-start",
@@ -301,6 +302,7 @@ export function ThreadMessageOverlay({
             )}
             {hasText && (
               <Text
+                selectable
                 numberOfLines={4}
                 style={{
                   color: accentBubble ? palette.accentForeground : palette.foreground,

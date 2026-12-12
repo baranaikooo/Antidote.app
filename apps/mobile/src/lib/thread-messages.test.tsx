@@ -61,6 +61,16 @@ it("removes a reaction from paginated history after a realtime delete", async ()
   await act(async () => result.current.loadOlder());
   expect(result.current.messages[0]?.reactions).toHaveLength(1);
 
+  const unchanged = result.current.messages;
+  mocks.fetchReactions.mockResolvedValueOnce(
+    new Map([["older", [{ emoji: "❤️", mine: true, count: 1 }]]]),
+  );
+  await act(async () => {
+    result.current.refreshReactions("older");
+    await vi.advanceTimersByTimeAsync(120);
+  });
+  expect(result.current.messages).toBe(unchanged);
+
   await act(async () => {
     mocks.events.get("message_reactions")!({ eventType: "DELETE", old: { message_id: "older" } });
     await vi.advanceTimersByTimeAsync(120);

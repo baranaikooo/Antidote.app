@@ -1,5 +1,5 @@
 import type { ChatMessage } from "@antidote/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { replaceEqualDeep, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import {
@@ -75,10 +75,11 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
   });
   const olderCursor = historyCursor === undefined ? recent.data?.olderCursor : historyCursor;
   const recentMessages = recent.data?.messages;
-  const messages = useMemo(
-    () => mergeThreadMessages(history, recentMessages ?? []),
-    [history, recentMessages],
-  );
+  const messages = useMemo(() => {
+    if (!recentMessages?.length) return history;
+    if (!history.length) return recentMessages;
+    return mergeThreadMessages(history, recentMessages);
+  }, [history, recentMessages]);
   const loadedMessages = useRef(messages);
   loadedMessages.current = messages;
 
@@ -118,15 +119,26 @@ export function useThreadMessages(matchId: string, userId: string, enabled: bool
             }
             if (active && reactions) {
               const updates = new Set(ids);
-              const apply = (rows: ThreadMessage[]) =>
-                rows.map((row) =>
-                  updates.has(row.id) ? { ...row, reactions: reactions.get(row.id) ?? [] } : row,
-                );
+              const apply = (rows: ThreadMessage[]) => {
+                let updatedRows = rows;
+                rows.forEach((row, index) => {
+                  if (!updates.has(row.id)) return;
+                  const nextReactions = replaceEqualDeep(row.reactions, reactions.get(row.id) ?? []);
+                  if (nextReactions === row.reactions) return;
+                  if (updatedRows === rows) updatedRows = [...rows];
+                  updatedRows[index] = { ...row, reactions: nextReactions };
+                });
+                return updatedRows;
+              };
               setHistory(apply);
               queryClient.setQueryData<{
                 messages: ThreadMessage[];
                 olderCursor: ChatMessageCursor | null;
-              }>(key, (page) => page && { ...page, messages: apply(page.messages) });
+              }>(key, (page) => {
+                if (!page) return undefined;
+                const messages = apply(page.messages);
+                return messages === page.messages ? undefined : { ...page, messages };
+              });
             }
           }
         } finally {

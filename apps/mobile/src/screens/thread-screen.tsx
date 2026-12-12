@@ -450,7 +450,6 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
 
         {item.text ? (
           <Text
-            selectable
             style={{
               color: accentBubble ? palette.accentForeground : palette.foreground,
               fontSize: 16,
