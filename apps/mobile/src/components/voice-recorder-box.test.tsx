@@ -38,7 +38,7 @@ vi.mock("expo-audio", () => ({
 
 vi.mock("lucide-react-native", () => {
   const Icon = () => null;
-  return { Mic: Icon, Send: Icon, Square: Icon, Trash2: Icon, X: Icon };
+  return { AudioLines: Icon, Mic: Icon, Send: Icon, Square: Icon, Trash2: Icon, X: Icon };
 });
 
 vi.mock("react-native", () => ({

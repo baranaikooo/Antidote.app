@@ -1,3 +1,4 @@
+import { typography } from "@/typography";
 import { QUESTION_VOICE_MAX_SECONDS } from "@antidote/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Mic, Reply } from "lucide-react-native";
@@ -145,7 +146,8 @@ export function ThreadSharedQuestion({
   const partner = question.partner_voice_path;
   const legacyPartnerAnswer = question.partner_answer;
   const showEditor = question.required || editing;
-  const recorderVisible = recording && question.voice_required === true && !question.skipped && !own;
+  const recorderVisible =
+    recording && question.voice_required === true && !question.skipped && !own;
 
   useEffect(() => {
     onRecorderVisibility?.(recorderVisible);
@@ -202,8 +204,7 @@ export function ThreadSharedQuestion({
         backgroundColor: palette.surface,
         borderRadius: 24,
         borderCurve: "continuous",
-        borderWidth: 1.5,
-        borderColor: palette.inkBorder,
+        borderBottomLeftRadius: 6,
         padding: 18,
         gap: 12,
       }}
@@ -213,7 +214,12 @@ export function ThreadSharedQuestion({
       </Text>
       <Text
         selectable
-        style={{ color: palette.foreground, fontSize: 21, fontWeight: "700", lineHeight: 27 }}
+        style={{
+          color: palette.foreground,
+          fontSize: 24,
+          fontFamily: typography.title,
+          lineHeight: 29,
+        }}
       >
         {question.question}
       </Text>

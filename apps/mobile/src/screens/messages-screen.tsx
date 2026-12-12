@@ -1,7 +1,8 @@
 import { FlashList, type ViewToken } from "@shopify/flash-list";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
-import { ChevronRight, MessageCircle } from "lucide-react-native";
+import { typography } from "@/typography";
+import { AudioLines, ChevronRight } from "lucide-react-native";
 import React, { memo, useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -169,15 +170,23 @@ export function MessagesScreen() {
           paddingBottom: 14,
           paddingHorizontal: 18,
           gap: 12,
-          borderBottomWidth: 1,
-          borderBottomColor: palette.border,
         }}
       >
         <AntidoteLogo size={24} />
         <View
           style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
         >
-          <Text style={{ color: palette.foreground, fontSize: 28, fontWeight: "800" }}>Správy</Text>
+          <Text
+            accessibilityRole="header"
+            style={{
+              color: palette.foreground,
+              fontSize: 34,
+              fontFamily: typography.title,
+              letterSpacing: -1,
+            }}
+          >
+            Správy
+          </Text>
           <Pressable
             onPress={() => {
               haptic("tap");
@@ -185,11 +194,10 @@ export function MessagesScreen() {
             }}
             style={{
               paddingHorizontal: 14,
-              paddingVertical: 8,
+              minHeight: 44,
+              justifyContent: "center",
               borderRadius: 999,
               backgroundColor: conversations.length > 0 ? palette.surface : palette.accent,
-              borderWidth: conversations.length > 0 ? 1 : 0,
-              borderColor: palette.border,
             }}
           >
             <Text
@@ -234,8 +242,8 @@ export function MessagesScreen() {
             gap: 10,
           }}
         >
-          <MessageCircle size={30} color={palette.accent} />
-          <Text style={{ color: palette.foreground, fontSize: 18, fontWeight: "700" }}>
+          <AudioLines size={56} strokeWidth={2.5} color={palette.accentInk} />
+          <Text style={{ color: palette.foreground, fontSize: 25, fontFamily: typography.title }}>
             Zatiaľ žiadne správy
           </Text>
           <Text
@@ -246,7 +254,7 @@ export function MessagesScreen() {
               lineHeight: 20,
             }}
           >
-            Keď jeden z vás odpovie na spoločnú otázku, rozhovor sa objaví tu.
+            Rozhovor tu uvidíš, keď jeden z vás nahrá odpoveď na spoločnú otázku.
           </Text>
         </View>
       ) : (
@@ -308,9 +316,9 @@ const InboxRow = memo(function InboxRow({
   const timeLabel = formatRelativeTime(last?.ts ?? item.createdAt);
   const stageLabel = item.questionStage
     ? {
-        your_turn: "Čaká na tvoju odpoveď",
-        waiting: "Tvoja odpoveď je uložená · čakáš na odpoveď",
-        ready: "Obaja ste odpovedali · chat je otvorený",
+        your_turn: "Si na rade",
+        waiting: "Čakáš na odpoveď",
+        ready: "Môžete si písať",
       }[item.questionStage]
     : "Spoločná otázka";
 
@@ -323,13 +331,8 @@ const InboxRow = memo(function InboxRow({
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
-        padding: 14,
-        marginBottom: 10,
-        borderRadius: 20,
-        borderCurve: "continuous",
-        backgroundColor: palette.surface,
-        borderWidth: 1,
-        borderColor: item.unread ? palette.accent : palette.border,
+        paddingVertical: 16,
+        paddingHorizontal: 4,
       }}
     >
       <VideoAvatar
@@ -353,16 +356,14 @@ const InboxRow = memo(function InboxRow({
               flex: 1,
               color: palette.foreground,
               fontSize: 16,
-              fontWeight: item.unread ? "800" : "600",
+              fontFamily: item.unread ? typography.title : typography.emphasis,
             }}
           >
             {partner.name}
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             {timeLabel && (
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
-                {timeLabel}
-              </Text>
+              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{timeLabel}</Text>
             )}
             {item.unread && (
               <View

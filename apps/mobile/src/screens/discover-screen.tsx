@@ -191,10 +191,7 @@ export function DiscoverScreen() {
     onDeactivate: ({ canceled, translationX, translationY, velocityX }) => {
       "worklet";
       const direction = swipeDirection(translationX, translationY, velocityX, canceled);
-      if (
-        direction !== 0 &&
-        (direction === 1 ? canGoForward : canGoBack)
-      ) {
+      if (direction !== 0 && (direction === 1 ? canGoForward : canGoBack)) {
         dragX.set(0);
         scheduleOnRN(selectProfile, activeIndex + direction);
         return;
@@ -337,9 +334,6 @@ export function DiscoverScreen() {
     backgroundColor: palette.surface,
     borderRadius: 24,
     borderCurve: "continuous" as const,
-    boxShadow: palette.dark
-      ? "0 16px 36px -14px rgba(0, 0, 0, 0.55)"
-      : "0 14px 32px -14px rgba(30, 24, 23, 0.14)",
   };
   const button = {
     backgroundColor: palette.muted,
@@ -375,7 +369,13 @@ export function DiscoverScreen() {
         >
           <Text
             accessibilityRole="header"
-            style={{ color: palette.foreground, fontSize: 32, fontFamily: typography.title }}
+            style={{
+              color: palette.foreground,
+              fontSize: 34,
+              fontFamily: typography.title,
+              letterSpacing: -1,
+              flexShrink: 1,
+            }}
           >
             Spojenia
           </Text>
@@ -386,9 +386,7 @@ export function DiscoverScreen() {
             onPress={openFilters}
             style={{
               ...button,
-              backgroundColor: palette.glassBgStrong,
-              borderWidth: 1,
-              borderColor: palette.glassBorder,
+              backgroundColor: palette.surface,
             }}
           >
             <SlidersHorizontal size={15} color={palette.foreground} />
@@ -537,14 +535,16 @@ export function DiscoverScreen() {
                     </MotionPressable>
                   </>
                 )}
-                <View style={{ backgroundColor: palette.glassBgStrong, padding: 18, gap: 12 }}>
+                <View style={{ padding: 18, gap: 12 }}>
                   <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
                     <View style={{ flex: 1 }}>
                       <MatchCardIdentity
                         name={current.name}
                         age={current.age}
                         city={current.city}
-                        distanceKm={distanceReason && !sharedReason ? undefined : current.distanceKm}
+                        distanceKm={
+                          distanceReason && !sharedReason ? undefined : current.distanceKm
+                        }
                         seed={current.id}
                         verified={current.livenessVerified}
                       />
@@ -573,9 +573,7 @@ export function DiscoverScreen() {
                   {reason && (
                     <View
                       style={{
-                        backgroundColor: palette.muted,
-                        padding: 10,
-                        borderRadius: 12,
+                        paddingVertical: 4,
                         flexDirection: "row",
                         alignItems: "center",
                         gap: 8,
@@ -605,7 +603,11 @@ export function DiscoverScreen() {
                         style={accentButton}
                       >
                         <Text
-                          style={{ color: palette.accentForeground, fontWeight: "700", fontSize: 15 }}
+                          style={{
+                            color: palette.accentForeground,
+                            fontWeight: "700",
+                            fontSize: 15,
+                          }}
                         >
                           {startingChat ? "Otváram rozhovor…" : "Otvoriť spoločnú otázku"}
                         </Text>
@@ -622,13 +624,11 @@ export function DiscoverScreen() {
               </Text>
             )}
             {activeIndex === candidates.length - 1 && (
-              <Text style={{ color: palette.mutedForeground }}>
-                Tu sa táto sada odporúčaní končí.
-              </Text>
+              <Text style={{ color: palette.mutedForeground }}>To sú zatiaľ všetky profily.</Text>
             )}
           </View>
         ) : (
-          <View style={{ ...panel, padding: 24, gap: 10 }}>
+          <View style={{ paddingVertical: 36, gap: 14 }}>
             {loadingMatches || savingFilters ? (
               <ActivityIndicator color={palette.accent} />
             ) : needsLocation && !matchesQuery.isError ? (
@@ -638,7 +638,7 @@ export function DiscoverScreen() {
             )}
             <Text
               accessibilityRole="header"
-              style={{ color: palette.foreground, fontSize: 18, fontWeight: "800" }}
+              style={{ color: palette.foreground, fontSize: 24, fontFamily: typography.title }}
             >
               {savingFilters
                 ? "Ukladám filtre…"
@@ -656,8 +656,8 @@ export function DiscoverScreen() {
                 : needsLocation
                   ? `Pre spojenia v okruhu do ${savedRadius} km potrebujeme tvoju polohu. Bez nej neuvidíš ľudí v okolí a ostatní v ich okruhu neuvidia teba.`
                   : savedRadius < WORLDWIDE_RADIUS
-                    ? "V tomto okruhu momentálne nemáš žiadne odporúčania."
-                    : "Odporúčania sa tu objavia, keď budú dostupné."}
+                    ? "Skús vo filtroch zväčšiť okruh."
+                    : "Skús sa sem vrátiť neskôr."}
             </Text>
             {!savingFilters && !loadingMatches && !matchesQuery.isError && needsLocation && (
               <>
@@ -757,9 +757,7 @@ export function DiscoverScreen() {
           </Text>
           <View style={{ backgroundColor: palette.background, borderRadius: 14, padding: 12 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Text style={{ color: palette.mutedForeground, flex: 1 }}>
-                Maximálna vzdialenosť
-              </Text>
+              <Text style={{ color: palette.mutedForeground, flex: 1 }}>Maximálna vzdialenosť</Text>
               <View
                 style={{
                   backgroundColor: palette.muted,

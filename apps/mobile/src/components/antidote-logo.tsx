@@ -1,3 +1,4 @@
+import { typography } from "@/typography";
 import React from "react";
 import { Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -25,7 +26,7 @@ export function AntidoteLogo({
           style={{
             color: palette.foreground,
             fontSize: 20,
-            fontWeight: "800",
+            fontFamily: typography.title,
             letterSpacing: -0.9,
           }}
         >

@@ -22,15 +22,7 @@ import {
   Sun,
 } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  AppState,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, AppState, Pressable, Text, TextInput, View } from "react-native";
 import Animated, {
   FadeInDown,
   FadeOutUp,
@@ -188,15 +180,13 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
     backgroundColor: palette.surface,
     borderRadius: 22,
     borderCurve: "continuous" as const,
-    borderWidth: 1,
-    borderColor: palette.border,
-    padding: 14,
-    gap: 10,
+    padding: 18,
+    gap: 14,
   };
   const sectionHeading = {
     color: palette.foreground,
-    fontSize: 16,
-    fontFamily: typography.display,
+    fontSize: 20,
+    fontFamily: typography.title,
   };
   const mutedText = { color: palette.mutedForeground, fontSize: 14, lineHeight: 20 };
   const inputStyle = {
@@ -735,10 +725,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   paddingVertical: 6,
                 }}
               >
-                <Film
-                  size={13}
-                  color={momentsExpanded ? palette.background : palette.accentInk}
-                />
+                <Film size={13} color={momentsExpanded ? palette.background : palette.accentInk} />
                 <Text
                   style={{
                     color: momentsExpanded ? palette.background : palette.foreground,
@@ -762,19 +749,18 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         {momentsExpanded && (
           <Animated.View
             entering={
-              reduceMotion
-                ? undefined
-                : FadeInDown.duration(180).reduceMotion(ReduceMotion.System)
+              reduceMotion ? undefined : FadeInDown.duration(180).reduceMotion(ReduceMotion.System)
             }
             exiting={
-              reduceMotion
-                ? undefined
-                : FadeOutUp.duration(140).reduceMotion(ReduceMotion.System)
+              reduceMotion ? undefined : FadeOutUp.duration(140).reduceMotion(ReduceMotion.System)
             }
             layout={
               reduceMotion
                 ? undefined
-                : LinearTransition.springify().damping(26).stiffness(300).reduceMotion(ReduceMotion.System)
+                : LinearTransition.springify()
+                    .damping(26)
+                    .stiffness(300)
+                    .reduceMotion(ReduceMotion.System)
             }
           >
             {renderMomentsPanel(() => {
@@ -796,12 +782,9 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             openEditor("edit", "questions");
           }}
           style={{
-            backgroundColor: palette.surface,
-            borderRadius: 20,
-            borderCurve: "continuous",
-            borderWidth: 1,
-            borderColor: palette.border,
-            paddingHorizontal: 14,
+            backgroundColor: palette.resonanceGlow,
+            borderRadius: 22,
+            paddingHorizontal: 16,
             paddingVertical: 12,
             minHeight: 60,
             flexDirection: "row",
@@ -1238,7 +1221,12 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               {lead ? (
                 <>
                   <View
-                    style={{ padding: 12, borderRadius: 14, backgroundColor: palette.muted, gap: 5 }}
+                    style={{
+                      padding: 12,
+                      borderRadius: 14,
+                      backgroundColor: palette.muted,
+                      gap: 5,
+                    }}
                   >
                     <Text style={mutedText}>{lead.question}</Text>
                     <Text style={{ color: palette.foreground, fontSize: 15, lineHeight: 22 }}>

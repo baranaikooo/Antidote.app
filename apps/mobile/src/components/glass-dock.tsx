@@ -4,8 +4,12 @@ import { AudioLines, CircleUserRound, MessagesSquare } from "lucide-react-native
 import React, { use } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
-import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import Animated, {
+  interpolate,
+  ReduceMotion,
+  useAnimatedStyle,
+  withTiming,
+} from "react-native-reanimated";
 import { MotionPressable } from "@/components/motion-pressable";
 import { DockScrollContext } from "@/lib/dock-scroll";
 import { useHaptic } from "@/lib/haptics";
@@ -49,6 +53,18 @@ export function GlassDock({
     };
   });
 
+  const activeIndex = state.index;
+  const indicatorStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX: withTiming(`${activeIndex * 100}%` as const, {
+          duration: 220,
+          reduceMotion: ReduceMotion.System,
+        }),
+      },
+    ],
+  }));
+
   const hidden = Boolean(keyboardVisible);
 
   return (
@@ -71,16 +87,18 @@ export function GlassDock({
       }}
     >
       <Animated.View
-        style={[{
-          padding: 3,
-          gap: 2,
-          flexDirection: "row",
-          alignItems: "stretch",
-          borderWidth: 1,
-          borderColor: palette.glassBorder,
-          borderRadius: 999,
-          boxShadow: isDark ? "0 4px 16px -8px #000c" : "0 4px 16px -8px #1d191645",
-        }, dockStyle]}
+        style={[
+          {
+            padding: 3,
+            flexDirection: "row",
+            alignItems: "stretch",
+            borderWidth: 1,
+            borderColor: palette.glassBorder,
+            borderRadius: 999,
+            boxShadow: isDark ? "0 4px 16px -8px #000c" : "0 4px 16px -8px #1d191645",
+          },
+          dockStyle,
+        ]}
       >
         {nativeGlass ? (
           <GlassView
@@ -92,30 +110,31 @@ export function GlassDock({
         ) : (
           <View
             pointerEvents="none"
-            style={[StyleSheet.absoluteFill, { borderRadius: 999, overflow: "hidden" }]}
-          >
-            <Svg width="100%" height="100%">
-              <Defs>
-                <LinearGradient id="glass" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <Stop offset="0%" stopColor={isDark ? "#201b1e" : "#ffffff"} stopOpacity={0.88} />
-                  <Stop
-                    offset="100%"
-                    stopColor={isDark ? "#1a1619" : "#f5f5f5"}
-                    stopOpacity={0.84}
-                  />
-                </LinearGradient>
-              </Defs>
-              <Rect width="100%" height="100%" fill="url(#glass)" />
-            </Svg>
-          </View>
+            style={[
+              StyleSheet.absoluteFill,
+              { borderRadius: 999, backgroundColor: palette.surface },
+            ]}
+          />
         )}
+        <View pointerEvents="none" style={{ position: "absolute", inset: 3 }}>
+          <Animated.View
+            style={[
+              {
+                width: `${100 / state.routes.length}%`,
+                height: "100%",
+                borderRadius: 999,
+                backgroundColor: palette.resonanceGlow,
+              },
+              indicatorStyle,
+            ]}
+          />
+        </View>
         {state.routes.map((route, index) => {
           const tab = TABS[route.name as keyof typeof TABS];
           if (!tab) return null;
           const { label, icon: Icon } = tab;
           const active = state.index === index;
-          const color = palette.foreground;
-          const selectionFill = isDark ? palette.muted : palette.cerebralMuted;
+          const color = active ? palette.accentInk : palette.mutedForeground;
           const badge = route.name === "messages" ? unread : 0;
           return (
             <MotionPressable
@@ -139,9 +158,6 @@ export function GlassDock({
                 flex: 1,
                 minHeight: 44,
                 borderRadius: 999,
-                borderWidth: 1,
-                borderColor: active ? palette.glassBorder : "transparent",
-                backgroundColor: active ? selectionFill : "transparent",
                 alignItems: "center",
                 justifyContent: "center",
                 paddingHorizontal: 4,
@@ -150,7 +166,7 @@ export function GlassDock({
               <View
                 style={{ width: 32, height: 24, alignItems: "center", justifyContent: "center" }}
               >
-                <Icon size={22} strokeWidth={2.25} color={color} />
+                <Icon size={22} strokeWidth={active ? 2.6 : 2} color={color} />
                 {badge > 0 && (
                   <View
                     style={{

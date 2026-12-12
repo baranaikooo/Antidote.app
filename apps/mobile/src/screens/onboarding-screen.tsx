@@ -391,7 +391,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
       removeSnippetDraftFile(userId, slot);
       savedClips.current.delete(slot);
       setLocalClips((previous) => previous.map((clip, index) => (index === slot ? null : clip)));
-      setClipRevisions((previous) => previous.map((rev, index) => (index === slot ? rev + 1 : rev)));
+      setClipRevisions((previous) =>
+        previous.map((rev, index) => (index === slot ? rev + 1 : rev)),
+      );
       setPendingDeletes((previous) => [...new Set([...previous, slot])]);
       haptic("warning");
     } catch {
@@ -535,15 +537,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
     color: palette.foreground,
     fontSize: 17,
   };
-  const panelStyle = {
-    borderRadius: 26,
-    padding: 22,
-    gap: 18,
-    backgroundColor: palette.card,
-    borderWidth: 1,
-    borderColor: palette.inkBorder,
-    boxShadow: "0 2px 0 #0001",
-  };
+  const panelStyle = { gap: 20, paddingVertical: 12 };
   const profileTitle = [
     "Predstav sa",
     "Kedy máš narodeniny?",
@@ -551,9 +545,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
     "Koho chceš spoznať?",
   ];
   const profileCopy = [
-    "Napíš svoje meno alebo prezývku, pod ktorou ťa v aplikácii uvidia ostatní.",
-    "Potrebujeme vedieť tvoj dátum narodenia, aby sme ti mohli zobraziť ľudí v správnom veku.",
-    "Podľa dátumu narodenia sme vypočítali tvoj vek. Sedí to?",
+    "Ako ťa máme volať? Stačí aj prezývka.",
+    "Podľa veku ti odporučíme ľudí.",
+    "Sedí vek vypočítaný z dátumu narodenia?",
     "Zvoľ svoje pohlavie a vyber si, koho v aplikácii hľadáš.",
   ];
 
@@ -563,10 +557,10 @@ export function OnboardingScreen({ userId }: { userId: string }) {
         accessibilityRole="header"
         style={{
           color: palette.foreground,
-          fontSize: 32,
+          fontSize: 36,
           fontFamily: typography.title,
-          letterSpacing: -0.8,
-          lineHeight: 35,
+          letterSpacing: -1,
+          lineHeight: 39,
         }}
       >
         {title}
@@ -910,7 +904,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                     onUpload={(slot) => void chooseGallery(slot)}
                     onRemove={removeClip}
                   />
-                  <Text style={{ color: palette.mutedForeground, textAlign: "center", fontSize: 13 }}>
+                  <Text
+                    style={{ color: palette.mutedForeground, textAlign: "center", fontSize: 13 }}
+                  >
                     {`Nahrané videomomenty: ${filledCount} / ${SLOTS.length} · Videá sa prehrávajú bez zvuku.`}
                   </Text>
                   {action(saving ? "Ukladám video…" : "Pokračovať", saveSnippets, {
@@ -978,7 +974,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                       </>
                     ) : (
                       <>
-                        <Text style={{ color: palette.mutedForeground, fontSize: 14, lineHeight: 20 }}>
+                        <Text
+                          style={{ color: palette.mutedForeground, fontSize: 14, lineHeight: 20 }}
+                        >
                           Krátky pozdrav, ktorý si ostatní vypočujú priamo na tvojej karte v
                           Spojeniach.
                         </Text>
@@ -1036,7 +1034,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                       </>
                     ) : (
                       <>
-                        <Text style={{ color: palette.mutedForeground, fontSize: 14, lineHeight: 20 }}>
+                        <Text
+                          style={{ color: palette.mutedForeground, fontSize: 14, lineHeight: 20 }}
+                        >
                           Vyhľadaj skladbu zo Spotify, ktorá vystihuje tvoju náladu.
                         </Text>
                         {action("Vybrať zo Spotify", () => openMediaSheet("music"), {
@@ -1065,34 +1065,10 @@ export function OnboardingScreen({ userId }: { userId: string }) {
 
               {stage === "briefing" && (
                 <View style={panelStyle}>
-                  <Text
-                    style={{
-                      alignSelf: "flex-start",
-                      backgroundColor: palette.secondary,
-                      color: palette.foreground,
-                      borderRadius: 16,
-                      paddingHorizontal: 12,
-                      paddingVertical: 5,
-                      fontSize: 12,
-                      fontFamily: typography.strong,
-                    }}
-                  >
-                    Približne 2 minúty · bez fotiek
-                  </Text>
                   {heading(
-                    "Poďme sa trochu spoznať.",
-                    "Prvé otázky sa týkajú toho, ako sa rozhoduješ vo vzťahoch.",
+                    "Ako sa rozhoduješ vo vzťahoch?",
+                    "Vyber vždy odpoveď, ktorá ti je bližšia. Zaberie to asi dve minúty.",
                   )}
-                  <Text
-                    style={{
-                      color: palette.mutedForeground,
-                      fontFamily: typography.body,
-                      fontSize: 14,
-                      lineHeight: 21,
-                    }}
-                  >
-                    Žiadne správne odpovede — iba to, čo je ti blízke.
-                  </Text>
                   {action("Začať", () => {
                     haptic("tap");
                     update({ stage: "situations", weights: [] });
@@ -1140,12 +1116,13 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                           setMirrorChoice(index);
                         }}
                         style={{
-                          ...panelStyle,
+                          gap: 12,
+                          padding: 16,
+                          borderRadius: 20,
                           minHeight: 64,
                           flexDirection: "row",
                           alignItems: "center",
-                          borderColor: chosen ? palette.accent : palette.inkBorder,
-                          backgroundColor: chosen ? palette.secondary : palette.card,
+                          backgroundColor: chosen ? palette.resonanceGlow : palette.card,
                         }}
                       >
                         <Text
@@ -1259,12 +1236,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
           onClose={dismissMediaSheet}
           onClosed={clearMediaSheet}
           onSave={async (uri, duration) => {
-            const saved = await saveProfileVoiceIntroFile(
-              userId,
-              uri,
-              duration,
-              voiceIntro.path,
-            );
+            const saved = await saveProfileVoiceIntroFile(userId, uri, duration, voiceIntro.path);
             setVoiceIntro(saved);
             setProfile((current) =>
               current
@@ -1304,9 +1276,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
           onSave={async (song) => {
             const saved = await saveFavoriteSong(userId, song);
             setFavoriteSong(saved);
-            setProfile((current) =>
-              current ? { ...current, favoriteSong: saved } : current,
-            );
+            setProfile((current) => (current ? { ...current, favoriteSong: saved } : current));
             haptic("success");
           }}
         />
