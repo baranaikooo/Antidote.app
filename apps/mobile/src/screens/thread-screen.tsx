@@ -64,6 +64,7 @@ import { MotionPressable } from "@/components/motion-pressable";
 import { PartnerProfileModal } from "@/components/partner-profile-modal";
 import { SheetModal } from "@/components/sheet-modal";
 import { StoryMomentsCard } from "@/components/story-moments-card";
+import { ThreadBubbleText } from "@/components/thread-bubble-text";
 import {
   ThreadComposer,
   type SendAttempt,
@@ -350,7 +351,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
   const bubbleContent = (
     <>
       {item.replyContext && (
-        <Text
+        <ThreadBubbleText
           selectable
           accessibilityLabel={"Odpoveď na správu. " + item.replyContext}
           style={{
@@ -362,7 +363,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
           }}
         >
           {item.replyContext}
-        </Text>
+        </ThreadBubbleText>
       )}
 
       {item.media?.kind === "gif" && (target === "Measurement" ? (
@@ -413,7 +414,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
         ))}
 
       {item.text ? (
-        <Text
+        <ThreadBubbleText
           style={{
             color: accentBubble ? palette.accentForeground : palette.foreground,
             fontSize: 16,
@@ -421,7 +422,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
           }}
         >
           {item.text}
-        </Text>
+        </ThreadBubbleText>
       ) : null}
     </>
   );

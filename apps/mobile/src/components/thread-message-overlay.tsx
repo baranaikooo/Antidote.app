@@ -20,6 +20,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MotionPressable } from "@/components/motion-pressable";
+import { ThreadBubbleText } from "@/components/thread-bubble-text";
 import { ThreadVoiceWaveformPreview } from "@/components/thread-voice-player";
 import { useAppTheme } from "@/lib/theme-context";
 
@@ -301,7 +302,7 @@ export function ThreadMessageOverlay({
               </View>
             )}
             {hasText && (
-              <Text
+              <ThreadBubbleText
                 selectable
                 numberOfLines={4}
                 style={{
@@ -311,7 +312,7 @@ export function ThreadMessageOverlay({
                 }}
               >
                 {message.text}
-              </Text>
+              </ThreadBubbleText>
             )}
           </Animated.View>
 
