@@ -90,31 +90,32 @@ export function GlassDock({
             style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
           />
         ) : (
-          <View
+          <Svg
             pointerEvents="none"
-            style={[StyleSheet.absoluteFill, { borderRadius: 999, overflow: "hidden" }]}
+            style={StyleSheet.absoluteFill}
+            width="100%"
+            height="100%"
           >
-            <Svg width="100%" height="100%">
-              <Defs>
-                <LinearGradient id="glass" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <Stop offset="0%" stopColor={isDark ? "#201b1e" : "#fdfcfa"} stopOpacity={0.88} />
-                  <Stop
-                    offset="100%"
-                    stopColor={isDark ? "#1a1619" : "#f8f5f1"}
-                    stopOpacity={0.84}
-                  />
-                </LinearGradient>
-              </Defs>
-              <Rect width="100%" height="100%" fill="url(#glass)" />
-            </Svg>
-          </View>
+            <Defs>
+              <LinearGradient id="glass" x1="0%" y1="0%" x2="0%" y2="100%">
+                <Stop offset="0%" stopColor={isDark ? "#201b1e" : "#ffffff"} stopOpacity={0.88} />
+                <Stop
+                  offset="100%"
+                  stopColor={isDark ? "#1a1619" : "#f5f5f5"}
+                  stopOpacity={0.84}
+                />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" rx={999} fill="url(#glass)" />
+          </Svg>
         )}
         {state.routes.map((route, index) => {
           const tab = TABS[route.name as keyof typeof TABS];
           if (!tab) return null;
           const { label, icon: Icon } = tab;
           const active = state.index === index;
-          const color = active && !isDark ? palette.accent : palette.foreground;
+          const color = palette.foreground;
+          const selectionFill = isDark ? palette.muted : palette.cerebralMuted;
           const badge = route.name === "messages" ? unread : 0;
           return (
             <MotionPressable
@@ -140,7 +141,7 @@ export function GlassDock({
                 borderRadius: 999,
                 borderWidth: 1,
                 borderColor: active ? palette.glassBorder : "transparent",
-                backgroundColor: active ? palette.muted : "transparent",
+                backgroundColor: active ? selectionFill : "transparent",
                 alignItems: "center",
                 justifyContent: "center",
                 paddingHorizontal: 4,
