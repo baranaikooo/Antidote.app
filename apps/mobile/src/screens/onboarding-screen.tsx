@@ -1,3 +1,5 @@
+import { illustration } from "@/theme";
+import { VoicePair } from "@/components/voice-pair";
 import { useRouter } from "expo-router";
 import { Check, Mic, Music } from "lucide-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -169,6 +171,46 @@ function readDraft(key: string, initial: Draft): Draft {
   } catch {
     return initial;
   }
+}
+
+function QuestionProgress({
+  current,
+  total,
+  label,
+}: {
+  current: number;
+  total: number;
+  label: string;
+}) {
+  const { palette } = useAppTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+      <Text
+        accessibilityLiveRegion="polite"
+        style={{ color: palette.mutedForeground, fontFamily: typography.emphasis }}
+      >
+        {label} {current} z {total}
+      </Text>
+      <View
+        accessibilityRole="progressbar"
+        accessibilityLabel={label}
+        accessibilityValue={{ min: 0, max: total, now: current }}
+        style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 5 }}
+      >
+        {Array.from({ length: total }, (_, index) => (
+          <View
+            key={index}
+            style={{
+              flex: 1,
+              height: index === current - 1 ? 10 : 5,
+              borderRadius: 6,
+              backgroundColor: index < current ? palette.accent : palette.cerebralBorder,
+            }}
+          />
+        ))}
+      </View>
+    </View>
+  );
 }
 
 export function OnboardingScreen({ userId }: { userId: string }) {
@@ -529,7 +571,8 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   const reducedMotion = useReducedMotion();
   const fieldLabel = { color: palette.foreground, fontSize: 15, fontFamily: typography.emphasis };
   const inputStyle = {
-    backgroundColor: palette.muted,
+    fontFamily: typography.emphasis,
+    backgroundColor: palette.surface,
     borderRadius: 16,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -539,13 +582,13 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   };
   const panelStyle = { gap: 20, paddingVertical: 12 };
   const profileTitle = [
-    "Predstav sa",
+    "Ako ťa máme volať?",
     "Kedy máš narodeniny?",
     "Skontroluj si vek",
     "Koho chceš spoznať?",
   ];
   const profileCopy = [
-    "Ako ťa máme volať? Stačí aj prezývka.",
+    "Stačí aj prezývka. Uvidia ju ľudia na tvojom profile.",
     "Podľa veku ti odporučíme ľudí.",
     "Sedí vek vypočítaný z dátumu narodenia?",
     "Zvoľ svoje pohlavie a vyber si, koho v aplikácii hľadáš.",
@@ -583,11 +626,15 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   const action = (
     label: string,
     onPress: () => void,
-    options: { secondary?: boolean; disabled?: boolean; busy?: boolean } = {},
+    options: { secondary?: boolean; disabled?: boolean; busy?: boolean; tint?: string } = {},
   ) => {
     const { secondary, disabled, busy } = options;
     const muted = secondary || (disabled && !busy);
-    const color = muted ? palette.foreground : palette.accentForeground;
+    const color = options.tint
+      ? illustration.ink
+      : muted
+        ? palette.foreground
+        : palette.accentForeground;
     return (
       <MotionPressable
         accessibilityRole="button"
@@ -599,8 +646,8 @@ export function OnboardingScreen({ userId }: { userId: string }) {
           minHeight: 54,
           paddingVertical: 12,
           paddingHorizontal: 16,
-          borderRadius: 16,
-          backgroundColor: muted ? palette.muted : palette.accent,
+          borderRadius: 28,
+          backgroundColor: options.tint ?? (muted ? palette.muted : palette.accent),
           justifyContent: "center",
           alignItems: "center",
           opacity: disabled && !busy ? 0.75 : 1,
@@ -653,12 +700,12 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                 borderRadius: 20,
                 justifyContent: "center",
                 alignItems: "center",
-                backgroundColor: selected === value ? palette.card : "transparent",
+                backgroundColor: selected === value ? palette.foreground : "transparent",
               }}
             >
               <Text
                 style={{
-                  color: palette.foreground,
+                  color: selected === value ? palette.background : palette.foreground,
                   fontFamily: typography.emphasis,
                   fontSize: 14,
                   lineHeight: 18,
@@ -742,12 +789,8 @@ export function OnboardingScreen({ userId }: { userId: string }) {
             <>
               {stage === "profile" && (
                 <>
-                  <Text
-                    accessibilityLiveRegion="polite"
-                    style={{ color: palette.accentInk, fontFamily: typography.strong }}
-                  >
-                    Krok {profileStep} zo 4
-                  </Text>
+                  <QuestionProgress current={profileStep} total={4} label="Profil" />
+                  {profileStep === 1 && <VoicePair />}
                   <View style={panelStyle}>
                     {heading(profileTitle[profileStep - 1], profileCopy[profileStep - 1])}
                     {profileStep === 1 && (
@@ -886,7 +929,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                   </Text>
                   {heading(
                     "Pridaj krátke video",
-                    "Pridaj aspoň jedno trojsekundové video. Ľudia v rozhovore ho uvidia, až keď s tým obaja súhlasíte. Potiahnutím doprava môžeš pridať ďalšie tri.",
+                    "Stačí jedno trojsekundové video. V rozhovore sa ukáže až po súhlase vás oboch. Potiahnutím doprava pridáš ďalšie tri.",
                   )}
                   <StoryMomentsCard
                     slots={SLOTS.map((slot) => ({
@@ -907,7 +950,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                   <Text
                     style={{ color: palette.mutedForeground, textAlign: "center", fontSize: 13 }}
                   >
-                    {`Nahrané videomomenty: ${filledCount} / ${SLOTS.length} · Videá sa prehrávajú bez zvuku.`}
+                    {`Nahrané ${filledCount} z ${SLOTS.length}. Videá sa prehrávajú bez zvuku.`}
                   </Text>
                   {action(saving ? "Ukladám video…" : "Pokračovať", saveSnippets, {
                     busy: saving,
@@ -919,12 +962,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
               {stage === "media" && (
                 <>
                   <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
-                    Tvoj profil · voliteľné
+                    Voliteľné
                   </Text>
-                  {heading(
-                    "Hlas a Spotify hymna",
-                    "Pridaj krátky hlasový pozdrav alebo obľúbenú skladbu. Oboje môžeš nastaviť aj neskôr v profile.",
-                  )}
+                  {heading("Tvoj hlas a hudba", "Oboje môžeš pridať aj neskôr v profile.")}
 
                   <View style={panelStyle}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -981,7 +1021,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                           Spojeniach.
                         </Text>
                         {action("Nahrať hlasovku", () => openMediaSheet("voice"), {
-                          secondary: true,
+                          tint: illustration.mint,
                           disabled: saving,
                         })}
                       </>
@@ -1014,7 +1054,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                           fontFamily: typography.strong,
                         }}
                       >
-                        Spotify · Obľúbená skladba
+                        Obľúbená skladba
                       </Text>
                     </View>
                     {favoriteSong ? (
@@ -1040,7 +1080,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                           Vyhľadaj skladbu zo Spotify, ktorá vystihuje tvoju náladu.
                         </Text>
                         {action("Vybrať zo Spotify", () => openMediaSheet("music"), {
-                          secondary: true,
+                          tint: illustration.peach,
                           disabled: saving,
                         })}
                       </>
@@ -1048,7 +1088,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                   </View>
 
                   {action(
-                    voiceIntro.url || favoriteSong ? "Pokračovať" : "Preskočiť zatiaľ",
+                    voiceIntro.url || favoriteSong ? "Pokračovať" : "Teraz preskočiť",
                     () => {
                       mediaPause.current.voice?.();
                       mediaPause.current.song?.();
@@ -1065,6 +1105,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
 
               {stage === "briefing" && (
                 <View style={panelStyle}>
+                  <VoicePair />
                   {heading(
                     "Ako sa rozhoduješ vo vzťahoch?",
                     "Vyber vždy odpoveď, ktorá ti je bližšia. Zaberie to asi dve minúty.",
@@ -1078,36 +1119,16 @@ export function OnboardingScreen({ userId }: { userId: string }) {
 
               {stage === "situations" && (
                 <>
-                  <Text
-                    accessibilityLiveRegion="polite"
-                    style={{ color: palette.mutedForeground, fontSize: 14 }}
-                  >
-                    Otázka {mirrorIdx + 1} z {MIRROR_PROMPTS.length}
-                  </Text>
-                  <View
-                    accessibilityRole="progressbar"
-                    accessibilityLabel="Postup v dotazníku"
-                    accessibilityValue={{ min: 0, max: MIRROR_PROMPTS.length, now: mirrorIdx + 1 }}
-                    style={{
-                      height: 8,
-                      borderRadius: 8,
-                      backgroundColor: palette.muted,
-                      overflow: "hidden",
-                    }}
-                  >
-                    <View
-                      style={{
-                        height: "100%",
-                        width: `${((mirrorIdx + 1) * 100) / MIRROR_PROMPTS.length}%`,
-                        backgroundColor: palette.accent,
-                      }}
-                    />
-                  </View>
+                  <QuestionProgress
+                    current={mirrorIdx + 1}
+                    total={MIRROR_PROMPTS.length}
+                    label="Otázka"
+                  />
                   <View style={panelStyle}>{heading(prompt.text)}</View>
                   {prompt.options.map((option, index) => {
                     const chosen = mirrorChoice === index;
                     return (
-                      <Pressable
+                      <MotionPressable
                         key={option.text}
                         accessibilityRole="radio"
                         accessibilityState={{ checked: chosen }}
@@ -1156,7 +1177,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                             </Text>
                           )}
                         </View>
-                      </Pressable>
+                      </MotionPressable>
                     );
                   })}
                   {action(
@@ -1194,7 +1215,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
               {stage === "reflection" && (
                 <View style={panelStyle}>
                   {heading(
-                    "Hodnota, ktorú si si vybral/a",
+                    "Čo je naozaj tvoje?",
                     "Zdieľanú odpoveď môžu vidieť prihlásení ľudia v Antidote. Stiahnuť ju môžeš vo svojom profile. Už odoslané reakcie si odpoveď ponechajú.",
                   )}
                   <Text style={fieldLabel}>{REFLECTION_QUESTION}</Text>

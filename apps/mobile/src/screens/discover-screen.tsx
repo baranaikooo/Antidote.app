@@ -332,7 +332,8 @@ export function DiscoverScreen() {
 
   const panel = {
     backgroundColor: palette.surface,
-    borderRadius: 24,
+    borderRadius: 28,
+    borderBottomLeftRadius: 8,
     borderCurve: "continuous" as const,
   };
   const button = {
@@ -450,9 +451,9 @@ export function DiscoverScreen() {
                 <MotionPressable
                   accessibilityRole="button"
                   accessibilityLabel="Predchádzajúci profil"
-                  disabled={activeIndex === 0}
+                  disabled={!canGoBack}
                   onPress={() => selectProfile(activeIndex - 1)}
-                  style={{ ...button, opacity: activeIndex === 0 ? 0.45 : 1 }}
+                  style={{ ...button, opacity: canGoBack ? 1 : 0.45 }}
                 >
                   <ChevronLeft size={18} color={palette.foreground} />
                   <Text style={{ color: palette.foreground }}>Predošlý</Text>
@@ -466,165 +467,116 @@ export function DiscoverScreen() {
                 <MotionPressable
                   accessibilityRole="button"
                   accessibilityLabel="Ďalší profil"
-                  disabled={activeIndex === candidates.length - 1}
+                  disabled={!canGoForward}
                   onPress={() => selectProfile(activeIndex + 1)}
-                  style={{ ...button, opacity: activeIndex === candidates.length - 1 ? 0.45 : 1 }}
+                  style={{ ...button, opacity: canGoForward ? 1 : 0.45 }}
                 >
                   <Text style={{ color: palette.foreground }}>Ďalší</Text>
                   <ChevronRight size={18} color={palette.foreground} />
                 </MotionPressable>
               </View>
             )}
-            <GestureDetector gesture={swipe} touchAction="pan-y">
-              <Animated.View
-                key={current.id}
-                entering={forward ? cardEntranceRight : cardEntranceLeft}
-                style={[{ ...panel, overflow: "hidden", position: "relative" }, dragStyle]}
-              >
-                {candidates.length > 1 && (
-                  <>
-                    <MotionPressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Predchádzajúci profil"
-                      disabled={!canGoBack}
-                      hitSlop={8}
-                      onPress={() => selectProfile(activeIndex - 1)}
-                      style={{
-                        position: "absolute",
-                        left: 10,
-                        top: "50%",
-                        marginTop: -18,
-                        zIndex: 10,
-                        width: 36,
-                        height: 36,
-                        borderRadius: 18,
-                        backgroundColor: palette.dark
-                          ? "rgba(255, 255, 255, 0.12)"
-                          : "rgba(30, 24, 23, 0.08)",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        opacity: canGoBack ? 0.85 : 0.25,
-                      }}
-                    >
-                      <ChevronLeft size={18} color={palette.foreground} />
-                    </MotionPressable>
-                    <MotionPressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Ďalší profil"
-                      disabled={!canGoForward}
-                      hitSlop={8}
-                      onPress={() => selectProfile(activeIndex + 1)}
-                      style={{
-                        position: "absolute",
-                        right: 10,
-                        top: "50%",
-                        marginTop: -18,
-                        zIndex: 10,
-                        width: 36,
-                        height: 36,
-                        borderRadius: 18,
-                        backgroundColor: palette.dark
-                          ? "rgba(255, 255, 255, 0.12)"
-                          : "rgba(30, 24, 23, 0.08)",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        opacity: canGoForward ? 0.85 : 0.25,
-                      }}
-                    >
-                      <ChevronRight size={18} color={palette.foreground} />
-                    </MotionPressable>
-                  </>
-                )}
-                <View style={{ padding: 18, gap: 12 }}>
-                  <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-                    <View style={{ flex: 1 }}>
-                      <MatchCardIdentity
-                        name={current.name}
-                        age={current.age}
-                        city={current.city}
-                        distanceKm={
-                          distanceReason && !sharedReason ? undefined : current.distanceKm
-                        }
-                        seed={current.id}
-                        verified={current.livenessVerified}
-                      />
-                    </View>
-                    <MotionPressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Nahlásiť profil"
-                      hitSlop={8}
-                      onPress={() => {
-                        haptic("tap");
-                        setReportError(false);
-                        setReportTarget(current);
-                      }}
-                      style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: 20,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: palette.muted,
-                      }}
-                    >
-                      <Flag size={16} color={palette.mutedForeground} />
-                    </MotionPressable>
-                  </View>
-                  {reason && (
-                    <View
-                      style={{
-                        paddingVertical: 4,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 8,
-                      }}
-                    >
-                      <Compass size={16} color={palette.accentInk} />
-                      <Text style={{ flex: 1, color: palette.foreground, fontSize: 13 }}>
-                        {reason}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <View style={{ padding: 16, paddingTop: 4, gap: 12 }}>
-                  <ProfileCardDetails
-                    answer={current.shared_reflection}
-                    prompt={current.featured_prompt}
-                    compatibility={compatibility}
-                    favoriteSong={current.favoriteSong}
-                    voiceIntroUrl={voiceQuery.data}
-                    voiceIntroDuration={current.voiceIntroDuration}
-                    voiceIntroLoading={voiceQuery.isLoading}
-                    opener={
+            <Animated.View
+              key={current.id}
+              entering={forward ? cardEntranceRight : cardEntranceLeft}
+            >
+              <GestureDetector gesture={swipe} touchAction="pan-y">
+                <Animated.View
+                  style={[{ ...panel, overflow: "hidden", position: "relative" }, dragStyle]}
+                >
+                  <View style={{ padding: 18, gap: 12 }}>
+                    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <MatchCardIdentity
+                          name={current.name}
+                          age={current.age}
+                          city={current.city}
+                          distanceKm={
+                            distanceReason && !sharedReason ? undefined : current.distanceKm
+                          }
+                          seed={current.id}
+                          verified={current.livenessVerified}
+                        />
+                      </View>
                       <MotionPressable
                         accessibilityRole="button"
-                        onPress={() => void openChat(current)}
-                        disabled={startingChat}
-                        style={accentButton}
+                        accessibilityLabel="Nahlásiť profil"
+                        hitSlop={8}
+                        onPress={() => {
+                          haptic("tap");
+                          setReportError(false);
+                          setReportTarget(current);
+                        }}
+                        style={{
+                          width: 40,
+                          height: 40,
+                          borderRadius: 20,
+                          alignItems: "center",
+                          justifyContent: "center",
+                          backgroundColor: palette.muted,
+                        }}
                       >
-                        <Text
-                          style={{
-                            color: palette.accentForeground,
-                            fontWeight: "700",
-                            fontSize: 15,
-                          }}
-                        >
-                          {startingChat ? "Otváram rozhovor…" : "Otvoriť spoločnú otázku"}
-                        </Text>
-                        <MessageCircle size={18} color={palette.accentForeground} />
+                        <Flag size={16} color={palette.mutedForeground} />
                       </MotionPressable>
-                    }
-                  />
-                </View>
-              </Animated.View>
-            </GestureDetector>
+                    </View>
+                    {reason && (
+                      <View
+                        style={{
+                          paddingVertical: 4,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 8,
+                        }}
+                      >
+                        <Compass size={16} color={palette.accentInk} />
+                        <Text style={{ flex: 1, color: palette.foreground, fontSize: 13 }}>
+                          {reason}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <View style={{ padding: 16, paddingTop: 4, gap: 12 }}>
+                    <ProfileCardDetails
+                      answer={current.shared_reflection}
+                      prompt={current.featured_prompt}
+                      compatibility={compatibility}
+                      favoriteSong={current.favoriteSong}
+                      voiceIntroUrl={voiceQuery.data}
+                      voiceIntroDuration={current.voiceIntroDuration}
+                      voiceIntroLoading={voiceQuery.isLoading}
+                      opener={
+                        <MotionPressable
+                          accessibilityRole="button"
+                          onPress={() => void openChat(current)}
+                          disabled={startingChat}
+                          style={accentButton}
+                        >
+                          <Text
+                            style={{
+                              color: palette.accentForeground,
+                              fontFamily: typography.strong,
+                              fontSize: 16,
+                            }}
+                          >
+                            {startingChat ? "Otváram rozhovor…" : "Otvoriť spoločnú otázku"}
+                          </Text>
+                          <MessageCircle size={18} color={palette.accentForeground} />
+                        </MotionPressable>
+                      }
+                    />
+                  </View>
+                </Animated.View>
+              </GestureDetector>
+            </Animated.View>
             {openError && (
               <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
                 Rozhovor sa nepodarilo otvoriť. Skús to znova.
               </Text>
             )}
-            {activeIndex === candidates.length - 1 && (
-              <Text style={{ color: palette.mutedForeground }}>To sú zatiaľ všetky profily.</Text>
+            {candidates.length > 1 && activeIndex === candidates.length - 1 && (
+              <Text style={{ color: palette.mutedForeground, textAlign: "center" }}>
+                To sú zatiaľ všetky profily.
+              </Text>
             )}
           </View>
         ) : (

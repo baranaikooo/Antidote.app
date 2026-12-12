@@ -2,7 +2,8 @@ import { FlashList, type ViewToken } from "@shopify/flash-list";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { typography } from "@/typography";
-import { AudioLines, ChevronRight } from "lucide-react-native";
+import { VoicePair } from "@/components/voice-pair";
+import { ChevronRight } from "lucide-react-native";
 import React, { memo, useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -242,7 +243,7 @@ export function MessagesScreen() {
             gap: 10,
           }}
         >
-          <AudioLines size={56} strokeWidth={2.5} color={palette.accentInk} />
+          <VoicePair width={164} />
           <Text style={{ color: palette.foreground, fontSize: 25, fontFamily: typography.title }}>
             Zatiaľ žiadne správy
           </Text>

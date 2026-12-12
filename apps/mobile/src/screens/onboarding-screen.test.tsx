@@ -351,7 +351,7 @@ describe("OnboardingScreen", () => {
 
     // Swiping/stepping to the second video moment slot shows slot 2 empty state.
     fireEvent.click(screen.getAllByLabelText("Nasledujúci moment")[0]!);
-    expect(screen.getByText("Slot 2 z 4")).toBeTruthy();
+    expect(screen.getByText("Video 2 z 4")).toBeTruthy();
   });
 
   it("runs PressureTest after PriorityBankroll and saves attachment results on completion", async () => {

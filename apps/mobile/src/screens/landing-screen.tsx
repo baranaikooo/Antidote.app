@@ -1,3 +1,4 @@
+import { illustration } from "@/theme";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { Link } from "expo-router";
 import { Check, Moon, Sun } from "lucide-react-native";
@@ -23,7 +24,13 @@ const entering = FadeInUp.duration(270).reduceMotion(ReduceMotion.System);
 function ChoiceDrawing({ travel }: { travel: boolean }) {
   return (
     <Svg width="100%" height={108} viewBox="0 0 154 112" accessible={false}>
-      <G stroke="#301e28" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none">
+      <G
+        stroke={illustration.ink}
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      >
         {travel ? (
           <>
             <Path d="M3 92C50 114 53 73 35 81S41 111 75 78" strokeDasharray="5 6" strokeWidth={2} />
@@ -190,14 +197,14 @@ export function LandingScreen() {
                     borderRadius: 28,
                     borderBottomLeftRadius: travel ? 8 : 28,
                     borderBottomRightRadius: travel ? 28 : 8,
-                    backgroundColor: travel ? "#afe6ce" : "#ffbcad",
+                    backgroundColor: travel ? illustration.mint : illustration.peach,
                     opacity: choice && !selected ? 0.7 : 1,
                   }}
                 >
                   <ChoiceDrawing travel={travel} />
                   <Text
                     style={{
-                      color: "#301e28",
+                      color: illustration.ink,
                       fontSize: 19,
                       textAlign: "center",
                       fontFamily: typography.title,
@@ -214,7 +221,7 @@ export function LandingScreen() {
                         top: 8,
                         padding: 5,
                         borderRadius: 16,
-                        backgroundColor: "#301e28",
+                        backgroundColor: illustration.ink,
                       }}
                     >
                       <Check size={18} color="#fff" />

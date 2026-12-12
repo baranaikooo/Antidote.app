@@ -1,3 +1,4 @@
+import { typography } from "@/typography";
 import { FlashList, type FlashListRef, type ListRenderItem } from "@shopify/flash-list";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image, type ImageSource } from "expo-image";
@@ -376,9 +377,9 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
                   : palette.muted,
             borderRadius: 21,
             borderTopRightRadius: mine && joinsOlder ? 7 : 21,
-            borderBottomRightRadius: mine && joinsNewer ? 7 : 21,
+            borderBottomRightRadius: mine ? (joinsNewer ? 7 : 4) : 21,
             borderTopLeftRadius: !mine && joinsOlder ? 7 : 21,
-            borderBottomLeftRadius: !mine && joinsNewer ? 7 : 21,
+            borderBottomLeftRadius: !mine ? (joinsNewer ? 7 : 4) : 21,
             borderCurve: "continuous",
             paddingHorizontal: visualOnly ? 0 : 14,
             paddingVertical: visualOnly ? 0 : 9,
@@ -1189,9 +1190,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           flexDirection: "row",
           alignItems: "center",
           gap: 6,
-          borderBottomWidth: 1,
-          borderBottomColor: palette.border,
-          backgroundColor: palette.surface,
+          backgroundColor: palette.background,
         }}
       >
         <MotionPressable
@@ -1231,7 +1230,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               <Text
                 accessibilityRole="header"
                 numberOfLines={1}
-                style={{ color: palette.foreground, fontSize: 17, fontWeight: "700" }}
+                style={{ color: palette.foreground, fontSize: 20, fontFamily: typography.title }}
               >
                 {partner?.name ?? "Rozhovor"}
               </Text>
@@ -1361,8 +1360,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                         backgroundColor: palette.surface,
                         borderRadius: 24,
                         borderCurve: "continuous",
-                        borderWidth: 1.5,
-                        borderColor: palette.inkBorder,
                         padding: 14,
                         gap: 10,
                       }}
@@ -1471,8 +1468,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                         backgroundColor: palette.surface,
                         borderRadius: 20,
                         borderCurve: "continuous",
-                        borderWidth: 1.5,
-                        borderColor: palette.inkBorder,
                         padding: 15,
                         gap: 8,
                       }}

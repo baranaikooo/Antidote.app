@@ -271,7 +271,7 @@ export const ThreadComposer = memo(function ThreadComposer({
     <View
       onLayout={handleLayout}
       style={{
-        backgroundColor: palette.surface,
+        backgroundColor: palette.background,
         paddingHorizontal: 12,
         paddingTop: 8,
         paddingBottom: Math.max(10, insets.bottom),
@@ -368,11 +368,11 @@ export const ThreadComposer = memo(function ThreadComposer({
           style={{
             flexDirection: "row",
             alignItems: "flex-end",
-            backgroundColor: palette.muted,
+            backgroundColor: palette.surface,
             borderRadius: 28,
             borderCurve: "continuous",
             borderWidth: 1,
-            borderColor: focused ? palette.inkBorder : palette.border,
+            borderColor: focused ? palette.accentInk : "transparent",
             paddingHorizontal: 4,
             paddingVertical: 3,
             gap: composerActionGap,

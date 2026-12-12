@@ -1,3 +1,4 @@
+import { VoicePair } from "@/components/voice-pair";
 import { typography } from "@/typography";
 import { QUESTION_VOICE_MAX_SECONDS } from "@antidote/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -209,7 +210,8 @@ export function ThreadSharedQuestion({
         gap: 12,
       }}
     >
-      <Text style={{ color: palette.accentInk, fontSize: 13, fontWeight: "700" }}>
+      {question.voice_required && !own && !recording && <VoicePair width={110} />}
+      <Text style={{ color: palette.accentInk, fontSize: 13, fontFamily: typography.strong }}>
         Spoločná otázka
       </Text>
       <Text
@@ -338,7 +340,8 @@ export function ThreadSharedQuestion({
         ) : (
           <>
             <Text style={{ color: palette.mutedForeground, lineHeight: 20 }}>
-              Do {QUESTION_VOICE_MAX_SECONDS} sekúnd. Nahrávky si vypočujete, keď odpoviete obaja.
+              Na odpoveď máš {QUESTION_VOICE_MAX_SECONDS} sekúnd. Nahrávky si vypočujete, keď
+              odpoviete obaja.
             </Text>
             <ThreadAction
               label="Nahrať odpoveď"
