@@ -15,8 +15,17 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react-native";
+import * as Location from "expo-location";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import {
+  ActivityIndicator,
+  AppState,
+  Linking,
+  ScrollView,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   FadeInLeft,
@@ -60,6 +69,7 @@ import { typography } from "@/typography";
 const WORLDWIDE_RADIUS = 500;
 const MIN_SEARCH_RADIUS = 5;
 const SEARCH_RADIUS_STEP = 5;
+const DAILY_PROFILE_LIMIT = 3;
 const cardEntranceRight = FadeInRight.duration(150).reduceMotion(ReduceMotion.System);
 const cardEntranceLeft = FadeInLeft.duration(150).reduceMotion(ReduceMotion.System);
 const SEARCH_TARGETS = [
@@ -105,6 +115,7 @@ export function DiscoverScreen() {
   const [openError, setOpenError] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState(false);
+  const [locationBlocked, setLocationBlocked] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftRadius, setDraftRadius] = useState(savedRadius);
   const [draftOrientation, setDraftOrientation] = useState<Orientation>(savedOrientation);
@@ -150,9 +161,14 @@ export function DiscoverScreen() {
 
   const conversationPartners = new Set(inbox.data?.conversations.map(({ matchId }) => matchId));
   const loadingMatches = pause.status.isLoading || matchesQuery.isLoading || inbox.isLoading;
-  const candidates = (loadingMatches || pause.status.data ? [] : (matchesQuery.data ?? []))
-    .filter(({ id }) => !inbox.data?.excluded.has(id) && !conversationPartners.has(id))
-    .slice(0, 3);
+  const rawMatches = loadingMatches || pause.status.data ? [] : (matchesQuery.data ?? []);
+  const available = rawMatches.filter(
+    ({ id }) => !inbox.data?.excluded.has(id) && !conversationPartners.has(id),
+  );
+  const candidates = available.slice(0, DAILY_PROFILE_LIMIT);
+  const hasMoreBeyondDailyLimit = available.length > DAILY_PROFILE_LIMIT;
+  const reachedDailyLimit = available.length === 0 && rawMatches.length >= DAILY_PROFILE_LIMIT;
+  const hasNarrowFilters = savedOrientation !== "bi" || savedVerifiedOnly;
   const activeIndex = Math.max(0, Math.min(index, candidates.length - 1));
   const current: RankedMatch | undefined = candidates[activeIndex];
   const currentId = current?.id;
@@ -246,16 +262,51 @@ export function DiscoverScreen() {
     setFilterOpen(true);
   }
 
+  useEffect(() => {
+    if (!locationBlocked || typeof AppState?.addEventListener !== "function") return;
+    let active = true;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      void Location.getForegroundPermissionsAsync()
+        .then((permission) => {
+          if (!active) return;
+          if (permission.granted || permission.canAskAgain) {
+            setLocationBlocked(false);
+            setLocationError(false);
+          }
+        })
+        .catch(() => {});
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [locationBlocked]);
+
   async function enableLocation() {
     if (locating) return;
     haptic("tap");
+    if (locationBlocked) {
+      setLocationError(false);
+      try {
+        await Linking.openSettings();
+      } catch {
+        setLocationError(true);
+        haptic("error");
+      }
+      return;
+    }
     setLocating(true);
     setLocationError(false);
     try {
       await refreshLocation();
+      setLocationBlocked(false);
       await matchesQuery.refetch();
       haptic("success");
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.name === "LocationPermissionBlockedError") {
+        setLocationBlocked(true);
+      }
       setLocationError(true);
       haptic("error");
     } finally {
@@ -437,13 +488,17 @@ export function DiscoverScreen() {
               <Text style={{ color: palette.foreground, flex: 1, fontSize: 13 }}>
                 {locating
                   ? "Zisťujem polohu…"
-                  : "Bez polohy ťa nevidia ľudia s filtrom okruhu. Ťukni pre zapnutie."}
+                  : locationBlocked
+                    ? "Poloha je v nastaveniach zakázaná. Ťukni pre otvorenie nastavení."
+                    : "Bez polohy ťa nevidia ľudia s filtrom okruhu. Ťukni pre zapnutie."}
               </Text>
               <ChevronRight size={18} color={palette.foreground} />
             </MotionPressable>
             {locationError && (
               <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 13 }}>
-                Polohu sa nepodarilo získať. Povoľ k nej prístup v nastaveniach zariadenia.
+                {locationBlocked
+                  ? "Otvor nastavenia zariadenia a povoľ aplikácii Antidote prístup k polohe."
+                  : "Polohu sa nepodarilo získať. Povoľ k nej prístup v nastaveniach zariadenia."}
               </Text>
             )}
           </View>
@@ -624,9 +679,13 @@ export function DiscoverScreen() {
                 Rozhovor sa nepodarilo otvoriť. Skús to znova.
               </Text>
             )}
-            {candidates.length > 1 && activeIndex === candidates.length - 1 && (
+            {candidates.length > 0 && activeIndex === candidates.length - 1 && (
               <Text style={{ color: palette.mutedForeground, textAlign: "center" }}>
-                Tu sa končí aktuálny výber.
+                {hasMoreBeyondDailyLimit
+                  ? "Dnes máš na výber najviac 3 ľudí. Ďalší sa ukážu zajtra."
+                  : candidates.length === 1
+                    ? "Zatiaľ je tu jeden vhodný profil."
+                    : "Tu sa končí dnešný výber."}
               </Text>
             )}
           </View>
@@ -651,23 +710,30 @@ export function DiscoverScreen() {
                     ? "Spojenia sa nepodarilo načítať"
                     : needsLocation
                       ? "Chýba tvoja poloha"
-                      : "Zatiaľ žiadne nové spojenia"}
+                      : reachedDailyLimit
+                        ? "Dnešný výber je vyčerpaný"
+                        : "Zatiaľ žiadne nové spojenia"}
             </Text>
             <Text style={{ color: palette.mutedForeground }}>
               {matchesQuery.isError
                 ? "Skontroluj pripojenie a skús hľadať znova."
                 : needsLocation
                   ? `Pre spojenia v okruhu do ${savedRadius} km potrebujeme tvoju polohu. Bez nej neuvidíš ľudí v okolí a ostatní v ich okruhu neuvidia teba.`
-                  : savedRadius < WORLDWIDE_RADIUS
-                    ? "Skús vo filtroch zväčšiť okruh."
-                    : "Skús sa sem vrátiť neskôr."}
+                  : reachedDailyLimit
+                    ? "Dnes si už prešiel všetkých 3 ľudí. Nové profily sa zobrazia zajtra."
+                    : savedRadius < WORLDWIDE_RADIUS
+                      ? "Skús vo filtroch zväčšiť okruh."
+                      : hasNarrowFilters
+                        ? "Skús upraviť filtre alebo sa sem vráť neskôr."
+                        : "Skús sa sem vrátiť neskôr."}
             </Text>
             {!savingFilters && !loadingMatches && !matchesQuery.isError && needsLocation && (
               <>
                 {locationError && (
                   <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                    Polohu sa nepodarilo získať. Povoľ prístup v nastaveniach zariadenia alebo
-                    prepni okruh na Celý svet.
+                    {locationBlocked
+                      ? "Prístup k polohe je v nastaveniach zakázaný. Otvor nastavenia zariadenia alebo prepni okruh na Celý svet."
+                      : "Polohu sa nepodarilo získať. Povoľ prístup v nastaveniach zariadenia alebo prepni okruh na Celý svet."}
                   </Text>
                 )}
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
@@ -684,7 +750,11 @@ export function DiscoverScreen() {
                   >
                     <MapPin size={17} color={palette.accentForeground} />
                     <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
-                      {locating ? "Zisťujem polohu…" : "Zapnúť polohu"}
+                      {locating
+                        ? "Zisťujem polohu…"
+                        : locationBlocked
+                          ? "Otvoriť nastavenia"
+                          : "Zapnúť polohu"}
                     </Text>
                   </MotionPressable>
                   <MotionPressable
@@ -705,7 +775,27 @@ export function DiscoverScreen() {
               !loadingMatches &&
               !matchesQuery.isError &&
               !needsLocation &&
-              savedRadius < WORLDWIDE_RADIUS && (
+              reachedDailyLimit && (
+                <MotionPressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    haptic("tap");
+                    router.navigate("/(tabs)/messages");
+                  }}
+                  style={accentButton}
+                >
+                  <MessageCircle size={18} color={palette.accentForeground} />
+                  <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
+                    Prejsť do Správ
+                  </Text>
+                </MotionPressable>
+              )}
+            {!savingFilters &&
+              !loadingMatches &&
+              !matchesQuery.isError &&
+              !needsLocation &&
+              !reachedDailyLimit &&
+              (savedRadius < WORLDWIDE_RADIUS || hasNarrowFilters) && (
                 <MotionPressable
                   accessibilityRole="button"
                   onPress={openFilters}
@@ -713,7 +803,7 @@ export function DiscoverScreen() {
                 >
                   <SlidersHorizontal size={18} color={palette.accentForeground} />
                   <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
-                    Zväčšiť okruh
+                    {savedRadius < WORLDWIDE_RADIUS ? "Zväčšiť okruh" : "Upraviť filtre"}
                   </Text>
                 </MotionPressable>
               )}

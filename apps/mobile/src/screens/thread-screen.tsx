@@ -328,6 +328,104 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
     onLongPress(item, null, photo);
   };
 
+  const bubbleStyle = {
+    backgroundColor: visualOnly
+      ? "transparent"
+      : accentBubble
+        ? palette.accent
+        : mine
+          ? palette.secondary
+          : palette.muted,
+    borderRadius: 21,
+    borderTopRightRadius: mine && joinsOlder ? 7 : 21,
+    borderBottomRightRadius: mine ? (joinsNewer ? 7 : 4) : 21,
+    borderTopLeftRadius: !mine && joinsOlder ? 7 : 21,
+    borderBottomLeftRadius: !mine ? (joinsNewer ? 7 : 4) : 21,
+    borderCurve: "continuous" as const,
+    paddingHorizontal: visualOnly ? 0 : 14,
+    paddingVertical: visualOnly ? 0 : 9,
+    gap: 6,
+  };
+
+  const bubbleContent = (
+    <>
+      {item.replyContext && (
+        <Text
+          selectable
+          accessibilityLabel={"Odpoveď na správu. " + item.replyContext}
+          style={{
+            color: accentBubble ? palette.accentForeground : palette.mutedForeground,
+            fontSize: 12,
+            borderLeftWidth: 1,
+            borderColor: accentBubble ? palette.accentForeground : palette.border,
+            paddingLeft: 8,
+          }}
+        >
+          {item.replyContext}
+        </Text>
+      )}
+
+      {item.media?.kind === "gif" && (target === "Measurement" ? (
+        <View style={{ width: 180, height: 140 }} />
+      ) : (
+        <Image
+          accessibilityLabel={item.media.label ?? "GIF"}
+          source={{ uri: item.media.url }}
+          recyclingKey={item.id}
+          cachePolicy="memory-disk"
+          style={{ width: 180, height: 140, borderRadius: 12 }}
+          contentFit="contain"
+        />
+      ))}
+
+      {item.media?.kind === "image" && (target === "Measurement" ? (
+        <View style={{ width: photoSize, height: photoSize }} />
+      ) : (
+        <ThreadPhoto
+          key={item.id}
+          id={item.id}
+          userId={userId}
+          imagePath={item.imagePath}
+          localUri={localPhotoUri || item.media.url}
+          size={photoSize}
+          uploading={photoUploading}
+          onPreview={onPreviewImage}
+          onLongPress={triggerLongPress}
+        />
+      ))}
+
+      {item.media?.kind === "audio" &&
+        (target === "Measurement" ? (
+          <View style={{ minHeight: 66 }} />
+        ) : (
+          <ThreadHistoryVoice
+            key={item.id}
+            id={item.id}
+            userId={userId}
+            path={item.voicePath}
+            url={item.media.url}
+            duration={item.media.duration}
+            label={mine ? "Tvoja hlasovka" : "Hlasová správa"}
+            received={!mine}
+            active={isAudioActive}
+            onActivate={onPlayVoice}
+          />
+        ))}
+
+      {item.text ? (
+        <Text
+          style={{
+            color: accentBubble ? palette.accentForeground : palette.foreground,
+            fontSize: 16,
+            lineHeight: 22,
+          }}
+        >
+          {item.text}
+        </Text>
+      ) : null}
+    </>
+  );
+
   return (
     <>
       {timeDivider && (
@@ -355,125 +453,39 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
       ]}
     >
       <View ref={bubbleRef} collapsable={false}>
-        <Pressable
-          onPressIn={() => {
-            if (!reduceMotion) {
-              pressScale.set(
-                withTiming(0.98, {
-                  duration: 110,
-                  easing: chatEaseOut,
-                  reduceMotion: ReduceMotion.System,
-                }),
-              );
-            }
-          }}
-          onPressOut={() => {
-            if (!reduceMotion) {
-              pressScale.set(
-                withTiming(1, {
-                  duration: 150,
-                  easing: chatEaseOut,
-                  reduceMotion: ReduceMotion.System,
-                }),
-              );
-            }
-          }}
-          onLongPress={failedAttempt || item.media?.kind === "image" ? undefined : () => triggerLongPress()}
-          delayLongPress={240}
-          style={{
-            backgroundColor: visualOnly
-              ? "transparent"
-              : accentBubble
-                ? palette.accent
-                : mine
-                  ? palette.secondary
-                  : palette.muted,
-            borderRadius: 21,
-            borderTopRightRadius: mine && joinsOlder ? 7 : 21,
-            borderBottomRightRadius: mine ? (joinsNewer ? 7 : 4) : 21,
-            borderTopLeftRadius: !mine && joinsOlder ? 7 : 21,
-            borderBottomLeftRadius: !mine ? (joinsNewer ? 7 : 4) : 21,
-            borderCurve: "continuous",
-            paddingHorizontal: visualOnly ? 0 : 14,
-            paddingVertical: visualOnly ? 0 : 9,
-            gap: 6,
-          }}
-        >
-        {item.replyContext && (
-          <Text
-            selectable
-            accessibilityLabel={"Odpoveď na správu. " + item.replyContext}
-            style={{
-              color: accentBubble ? palette.accentForeground : palette.mutedForeground,
-              fontSize: 12,
-              borderLeftWidth: 1,
-              borderColor: accentBubble ? palette.accentForeground : palette.border,
-              paddingLeft: 8,
+        {item.media?.kind === "image" ? (
+          <View style={bubbleStyle}>{bubbleContent}</View>
+        ) : (
+          <Pressable
+            onPressIn={() => {
+              if (!reduceMotion) {
+                pressScale.set(
+                  withTiming(0.98, {
+                    duration: 110,
+                    easing: chatEaseOut,
+                    reduceMotion: ReduceMotion.System,
+                  }),
+                );
+              }
             }}
+            onPressOut={() => {
+              if (!reduceMotion) {
+                pressScale.set(
+                  withTiming(1, {
+                    duration: 150,
+                    easing: chatEaseOut,
+                    reduceMotion: ReduceMotion.System,
+                  }),
+                );
+              }
+            }}
+            onLongPress={failedAttempt ? undefined : () => triggerLongPress()}
+            delayLongPress={240}
+            style={bubbleStyle}
           >
-            {item.replyContext}
-          </Text>
+            {bubbleContent}
+          </Pressable>
         )}
-
-        {item.media?.kind === "gif" && (target === "Measurement" ? (
-          <View style={{ width: 180, height: 140 }} />
-        ) : (
-          <Image
-            accessibilityLabel={item.media.label ?? "GIF"}
-            source={{ uri: item.media.url }}
-            recyclingKey={item.id}
-            cachePolicy="memory-disk"
-            style={{ width: 180, height: 140, borderRadius: 12 }}
-            contentFit="contain"
-          />
-        ))}
-
-        {item.media?.kind === "image" && (target === "Measurement" ? (
-          <View style={{ width: photoSize, height: photoSize }} />
-        ) : (
-          <ThreadPhoto
-            key={item.id}
-            id={item.id}
-            userId={userId}
-            imagePath={item.imagePath}
-            localUri={localPhotoUri || item.media.url}
-            size={photoSize}
-            uploading={photoUploading}
-            onPreview={onPreviewImage}
-            onLongPress={triggerLongPress}
-          />
-        ))}
-
-        {item.media?.kind === "audio" &&
-          (target === "Measurement" ? (
-            <View style={{ minHeight: 66 }} />
-          ) : (
-            <ThreadHistoryVoice
-              key={item.id}
-              id={item.id}
-              userId={userId}
-              path={item.voicePath}
-              url={item.media.url}
-              duration={item.media.duration}
-              label={mine ? "Tvoja hlasovka" : "Hlasová správa"}
-              received={!mine}
-              active={isAudioActive}
-              onActivate={onPlayVoice}
-            />
-          ))}
-
-        {item.text ? (
-          <Text
-            style={{
-              color: accentBubble ? palette.accentForeground : palette.foreground,
-              fontSize: 16,
-              lineHeight: 22,
-            }}
-          >
-            {item.text}
-          </Text>
-        ) : null}
-      </Pressable>
       </View>
       {failedAttempt && (
         <Pressable

@@ -18,6 +18,13 @@ type Coords = NonNullable<UserProfile["coords"]>;
 type DetectedLocation = { coords: Coords; city: string };
 type AccountLocation = DetectedLocation & { userId: string };
 
+export class LocationPermissionBlockedError extends Error {
+  constructor() {
+    super("Prístup k polohe je v nastaveniach zablokovaný.");
+    this.name = "LocationPermissionBlockedError";
+  }
+}
+
 const LocationContext = createContext<{
   detected: DetectedLocation | null;
   refresh: () => Promise<void>;
@@ -98,7 +105,10 @@ export function StartupPermissions({ children }: { children: React.ReactNode }) 
       throw new Error("Prístup k polohe sa nepodarilo zistiť. Skús to znova.");
     });
     setLocationGranted(permission.granted);
-    if (!permission.granted) throw new Error("Prístup k polohe nebol povolený.");
+    if (!permission.granted) {
+      if (permission.canAskAgain === false) throw new LocationPermissionBlockedError();
+      throw new Error("Prístup k polohe nebol povolený.");
+    }
     kv.set(LOCATION_PRIMER_KEY, "granted");
     setLocationOpenFor(undefined);
     await syncLocation(userId);
