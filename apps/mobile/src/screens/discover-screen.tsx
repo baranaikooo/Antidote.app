@@ -515,7 +515,7 @@ export function DiscoverScreen() {
             </Text>
             <Text style={{ color: palette.mutedForeground, lineHeight: 22 }}>
               Tvoj profil sa nezobrazuje v nových odporúčaniach. Všetky svoje rozhovory nájdeš v
-              Správach.
+              Správach. Po obnovení dostane pôvodné spojenie správu, že objavovanie obnovuješ.
             </Text>
             <MotionPressable
               accessibilityRole="button"

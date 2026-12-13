@@ -229,7 +229,10 @@ describe("DiscoverScreen", () => {
       return { data: name === "get_recommended_profiles" ? [] : paused, error: null };
     });
     renderDiscover();
-    fireEvent.click(await screen.findByText("Obnoviť objavovanie"));
+    expect(
+      await screen.findByText(/Po obnovení dostane pôvodné spojenie správu, že objavovanie obnovuješ\./),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByText("Obnoviť objavovanie"));
     await screen.findByText("Chýba tvoja poloha");
     expect(mocks.rpc).toHaveBeenCalledWith("set_discovery_pause", { p_match_id: null });
   });
