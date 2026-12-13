@@ -1129,6 +1129,10 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                     "Ako sa rozhoduješ vo vzťahoch?",
                     "Vyber vždy odpoveď, ktorá ti je bližšia. Zaberie to asi dve minúty.",
                   )}
+                  <Text style={{ color: palette.mutedForeground, fontFamily: typography.body, lineHeight: 22 }}>
+                    Keď chceš niekoho spoznať bližšie, môžeš v chate pozastaviť objavovanie.
+                    Druhá strana dostane správu aj vtedy, keď ho obnovíš.
+                  </Text>
                   {action("Začať", () => {
                     haptic("tap");
                     update({ stage: "situations", weights: [] });

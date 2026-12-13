@@ -93,7 +93,7 @@ import {
 } from "@/lib/conversations";
 import { useHaptic } from "@/lib/haptics";
 import { conversationTopics } from "@/lib/conversation-topics";
-import { pauseNotice, useDiscoveryPause } from "@/lib/discovery-pause";
+import { pauseNotice, resumeNotice, useDiscoveryPause } from "@/lib/discovery-pause";
 import { readSharedQuestion } from "@/lib/shared-question";
 import { deleteLocalVoiceDraft, kv, readLocalVoiceDraft } from "@/lib/storage";
 import {
@@ -676,7 +676,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [topic, setTopic] = useState(conversationTopics[0]);
   const [questionTooLong, setQuestionTooLong] = useState(false);
   const [showToolIntro, setShowToolIntro] = useState(false);
-  const pause = useDiscoveryPause(userId, optionPanel === "pause");
+  const pause = useDiscoveryPause(userId, isFocused);
   const pauseIntroKey = `reson:chat-tool-seen:${userId}:pause`;
   useEffect(() => {
     if (showToolIntro && optionPanel === "pause" && pause.status.isSuccess && !pause.status.data) {
@@ -798,6 +798,25 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             ? Boolean(question.own_voice_path && question.partner_voice_path)
             : Boolean(question.own_answer && question.partner_answer)))));
   const latestIncomingId = messages.findLast((message) => message.from === "them")?.id;
+  const checkMutualPause = isFocused && chatUnlocked && pause.status.data === true;
+  // Notices trigger a fresh check. Only the server can confirm a shared pause.
+  const latestPauseNoticeId = checkMutualPause
+    ? messages.findLast(
+        (message) => message.text === pauseNotice || message.text === resumeNotice,
+      )?.id
+    : undefined;
+  const mutualPause = useQuery({
+    queryKey: ["mutual-discovery-pause", userId, matchId, latestPauseNoticeId],
+    enabled: checkMutualPause,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("mutual_discovery_pause", { p_match_id: matchId });
+      if (error) throw error;
+      return data === true;
+    },
+  });
   const pilotFeedbackQuery = useQuery({
     queryKey: ["pilot-feedback", matchId, userId],
     enabled: Boolean(
@@ -1362,6 +1381,20 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         )}
       </View>
 
+      {checkMutualPause && mutualPause.isSuccess && !mutualPause.isFetching && mutualPause.data && (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={{
+            color: palette.accentInk,
+            fontFamily: typography.emphasis,
+            textAlign: "center",
+            paddingHorizontal: 16,
+            paddingBottom: 8,
+          }}
+        >
+          Obaja ste pozastavili objavovanie.
+        </Text>
+      )}
       {loading ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator
@@ -1676,7 +1709,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               menu: "Možnosti rozhovoru",
               topics: "Konverzačný pomocník",
               questions: topic.title,
-              pause: pause.status.data ? "Objavovanie je pozastavené" : "Pozastaviť objavovanie?",
+              pause: pause.status.data ? "Objavovanie je pozastavené" : "Daj priestor jednému spojeniu",
               confirm: "Ukončiť tento rozhovor?",
               report: "Nahlásiť a ukončiť",
             }[optionPanel]
@@ -1794,7 +1827,10 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                 </Text>
               )}
               <Text style={{ color: palette.mutedForeground }}>
-                {partner?.name ?? "Druhá osoba"} dostane túto správu.
+                Aj po obnovení objavovania pošleme do tohto chatu správu.
+              </Text>
+              <Text style={{ color: palette.mutedForeground }}>
+                {partner?.name ?? "Druhá osoba"} teraz dostane túto správu.
               </Text>
               <Text
                 style={{

@@ -290,15 +290,28 @@ export function LandingScreen() {
               <Text
                 accessibilityLiveRegion="polite"
                 style={{
-                  color: palette.mutedForeground,
-                  fontFamily: typography.body,
-                  fontSize: 14,
+                  color: palette.foreground,
+                  fontFamily: typography.strong,
+                  fontSize: 16,
                   lineHeight: 20,
                   textAlign: "center",
                 }}
               >
-                {choice ? "Spoznaj ľudí cez spoločné otázky a hlas." : "Vitaj späť v Antidote."}
+                {choice ? "Dating without guessing." : "Vitaj späť v Antidote."}
               </Text>
+              {choice && (
+                <Text
+                  style={{
+                    color: palette.mutedForeground,
+                    fontFamily: typography.body,
+                    fontSize: 15,
+                    lineHeight: 21,
+                    textAlign: "center",
+                  }}
+                >
+                  Keď pozastavíš alebo obnovíš objavovanie, druhá strana dostane správu v chate.
+                </Text>
+              )}
               <MotionPressable
                 onPress={() => {
                   haptic("medium");

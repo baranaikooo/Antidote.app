@@ -124,7 +124,8 @@ describe("LandingScreen", () => {
     expect(screen.getByText("Vyber si na skúšku. Odpoveď sa neuloží.")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Cestovania"));
 
-    expect(screen.getByText("Spoznaj ľudí cez spoločné otázky a hlas.")).toBeTruthy();
+    expect(screen.getByText("Dating without guessing.")).toBeTruthy();
+    expect(screen.getByText(/pozastavíš alebo obnovíš objavovanie/)).toBeTruthy();
     expect(screen.getByText("Pokračovať cez Google")).toBeTruthy();
   });
 });
