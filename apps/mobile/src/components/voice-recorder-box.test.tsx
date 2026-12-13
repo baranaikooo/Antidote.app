@@ -74,8 +74,25 @@ vi.mock("react-native", () => ({
     </button>
   ),
   Text: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
-  View: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  View: ({
+    children,
+    accessibilityRole,
+    accessibilityValue,
+  }: React.PropsWithChildren<{
+    accessibilityRole?: string;
+    accessibilityValue?: { now: number; max: number };
+  }>) => (
+    <div
+      role={accessibilityRole}
+      aria-valuenow={accessibilityValue?.now}
+      aria-valuemax={accessibilityValue?.max}
+    >
+      {children}
+    </div>
+  ),
 }));
+
+vi.mock("react-native-reanimated", () => ({ useReducedMotion: () => false }));
 
 vi.mock("@/components/thread-voice-player", () => ({
   ThreadVoicePlayer: ({ label }: { label: string }) => <div>{label}</div>,
@@ -176,6 +193,8 @@ describe("VoiceRecorderBox", () => {
     );
 
     expect(screen.getByText("Nahrávam")).toBeTruthy();
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("3");
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuemax")).toBe("60");
     expect(screen.getByText("Hotovo")).toBeTruthy();
     expect(onRecordingChange).toHaveBeenCalledWith(true);
     unmount();

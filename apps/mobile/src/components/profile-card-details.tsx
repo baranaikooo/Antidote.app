@@ -18,6 +18,7 @@ import {
   type FavoriteSong,
   type MatchCompatibility,
 } from "@antidote/shared";
+import { CompatibilitySummary } from "@/components/compatibility-summary";
 import { ResonanceAvatar } from "@/components/resonance-avatar";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
@@ -30,6 +31,7 @@ export function MatchCardIdentity({
   distanceKm,
   seed,
   verified = false,
+  prominent = false,
 }: {
   name: string;
   age: number;
@@ -37,6 +39,7 @@ export function MatchCardIdentity({
   distanceKm?: number;
   seed?: string;
   verified?: boolean;
+  prominent?: boolean;
 }) {
   const { palette } = useAppTheme();
   const details = [
@@ -45,13 +48,18 @@ export function MatchCardIdentity({
     distanceKm === undefined ? null : `${Math.round(distanceKm)} km`,
   ].filter(Boolean);
   return (
-    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
-      <ResonanceAvatar name={name} seed={seed || name} />
+    <View style={{ flexDirection: "row", alignItems: prominent ? "center" : "flex-end", gap: 12 }}>
+      <ResonanceAvatar name={name} seed={seed || name} size={prominent ? 72 : 48} />
       <View style={{ flex: 1, gap: 3 }}>
         <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <Text
             accessibilityRole="header"
-            style={{ color: palette.foreground, fontSize: 24, fontFamily: typography.title }}
+            style={{
+              color: palette.foreground,
+              fontSize: prominent ? 32 : 24,
+              flexShrink: 1,
+              fontFamily: typography.title,
+            }}
           >
             {name}
           </Text>
@@ -532,20 +540,9 @@ export function ProfileCardDetails({
   const canExpand = Boolean(reflection && excerpt !== reflection);
   const question = profilePromptQuestion(prompt);
   const map = opener ? compatibility?.priorities : undefined;
-  const chips = compatibility
-    ? [
-        ...compatibility.sharedPriorities.map((label) => ({
-          label: `Obaja: ${label}`,
-          shared: true,
-        })),
-        ...compatibility.candidateTopHighlights.map((label) => ({ label, shared: false })),
-        ...(compatibility.sameTrack
-          ? [{ label: "Rovnaká skladba", shared: true }]
-          : compatibility.sameArtist && compatibility.sharedArtistName
-            ? [{ label: `Obaja počúvate: ${compatibility.sharedArtistName}`, shared: true }]
-            : []),
-      ]
-    : [];
+  const hasCommonGround = compatibility && (
+    compatibility.sharedPriorities.length > 0 || compatibility.sameArtist || compatibility.sameTrack
+  );
   return (
     <>
       {(voiceIntroUrl || voiceIntroLoading) && (
@@ -562,13 +559,17 @@ export function ProfileCardDetails({
       {reflection && (
         <View style={{ flexGrow: opener ? 1 : 0, justifyContent: "center", paddingVertical: 8, gap: 8 }}>
           {question && (
-            <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>{question}</Text>
+            <Text
+              style={{ color: palette.mutedForeground, fontSize: 14, fontFamily: typography.emphasis }}
+            >
+              {question}
+            </Text>
           )}
           <Text
             style={{
               color: palette.foreground,
-              fontSize: 22,
-              lineHeight: 28,
+              fontSize: opener ? 26 : 22,
+              lineHeight: opener ? 33 : 28,
               fontFamily: typography.display,
             }}
           >
@@ -591,9 +592,9 @@ export function ProfileCardDetails({
           )}
         </View>
       )}
-      {Boolean(opener && (map || chips.length || favoriteSong)) && (
+      {Boolean(opener && (compatibility || favoriteSong)) && (
         <ProfileDisclosure
-          title={map ? "Mapa kompatibility" : "Viac o profile"}
+          title={hasCommonGround ? "Čo máme spoločné?" : map ? "Naše priority" : "Viac o profile"}
           open={detailOpen}
           onPress={() => {
             haptic("tap");
@@ -607,6 +608,7 @@ export function ProfileCardDetails({
       )}
       {(!opener || detailOpen) && (
         <>
+          {compatibility && <CompatibilitySummary compatibility={compatibility} />}
           {map && compatibility && (
             <View style={{ gap: 14 }}>
               <Text
@@ -678,22 +680,6 @@ export function ProfileCardDetails({
                     {candidate}
                   </Text>
                 </View>
-              ))}
-            </View>
-          )}
-          {!!chips.length && (
-            <View style={{ gap: 10 }}>
-              {chips.map(({ label, shared }) => (
-                <Text
-                  key={label}
-                  style={{
-                    color: shared ? palette.accentInk : palette.foreground,
-                    fontSize: 15,
-                    fontFamily: shared ? typography.strong : typography.body,
-                  }}
-                >
-                  {label}
-                </Text>
               ))}
             </View>
           )}

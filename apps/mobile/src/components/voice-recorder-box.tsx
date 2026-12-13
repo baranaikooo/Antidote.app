@@ -7,12 +7,14 @@ import {
 import { AudioLines, Mic, Send, Square, Trash2, X } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { ThreadVoicePlayer } from "@/components/thread-voice-player";
 import { useMicrophonePermission } from "@/lib/use-microphone-permission";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 
 type Props = {
+  questionMode?: boolean;
   maxSeconds?: number;
   initialUri?: string | null;
   initialDuration?: number;
@@ -45,6 +47,7 @@ function formatTime(seconds: number) {
 }
 
 export function VoiceRecorderBox({
+  questionMode = false,
   maxSeconds = 20,
   initialUri = null,
   initialDuration = 0,
@@ -60,6 +63,7 @@ export function VoiceRecorderBox({
 }: Props) {
   const { palette } = useAppTheme();
   const haptic = useHaptic();
+  const reduceMotion = useReducedMotion();
   const microphone = useMicrophonePermission();
   const recorder = useAudioRecorder(recorderOptions);
   const state = useAudioRecorderState(recorder, 120);
@@ -185,20 +189,25 @@ export function VoiceRecorderBox({
     justifyContent: "center",
     gap: 7,
     borderRadius: 16,
-    minHeight: 46,
+    minHeight: questionMode ? 52 : 46,
+    paddingVertical: 8,
     paddingHorizontal: 12,
   } as const;
 
   return (
     <View
-      style={{
-        backgroundColor: palette.surface,
-        borderRadius: 20,
-        borderCurve: "continuous",
-        borderBottomRightRadius: 6,
-        padding: 14,
-        gap: 10,
-      }}
+      style={
+        questionMode
+          ? { gap: 16 }
+          : {
+              backgroundColor: palette.surface,
+              borderRadius: 20,
+              borderCurve: "continuous",
+              borderBottomRightRadius: 6,
+              padding: 14,
+              gap: 10,
+            }
+      }
     >
       {(errorMsg || microphone.error) && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 13 }}>
@@ -265,7 +274,9 @@ export function VoiceRecorderBox({
                 <ActivityIndicator color={palette.accentForeground} />
               ) : (
                 <>
-                  <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
+                  <Text
+                    style={{ color: palette.accentForeground, fontWeight: "700", flexShrink: 1 }}
+                  >
                     {submitLabel}
                   </Text>
                   <Send size={16} color={palette.accentForeground} />
@@ -281,18 +292,33 @@ export function VoiceRecorderBox({
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
+              flexWrap: "wrap",
               gap: 8,
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
               <AudioLines size={22} color={palette.accentInk} />
-              <Text style={{ color: palette.accentInk, fontWeight: "700" }}>{recordingLabel}</Text>
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ color: palette.accentInk, fontWeight: "700" }}
+              >
+                {recordingLabel}
+              </Text>
             </View>
             <Text style={{ color: palette.foreground, fontVariant: ["tabular-nums"] }}>
               {formatTime(elapsed)} / {formatTime(maxSeconds)}
             </Text>
           </View>
           <View
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel="Čas nahrávania"
+            accessibilityValue={{
+              min: 0,
+              now: elapsed,
+              max: maxSeconds,
+              text: `${elapsed} z ${maxSeconds} sekúnd`,
+            }}
             style={{
               height: 4,
               borderRadius: 2,
@@ -308,29 +334,39 @@ export function VoiceRecorderBox({
               }}
             />
           </View>
-          <View
-            style={{
-              height: 36,
-              flexDirection: "row",
-              gap: 3,
-              alignItems: "center",
-              borderRadius: 14,
-              paddingHorizontal: 10,
-              backgroundColor: palette.muted,
-            }}
-          >
-            {Array.from({ length: 20 }, (_, index) => (
-              <View
-                key={index}
-                style={{
-                  flex: 1,
-                  height: 5 + Math.min(25, liveLevel * (30 - Math.abs(index - 9.5) * 2)),
-                  borderRadius: 5,
-                  backgroundColor: palette.accent,
-                }}
-              />
-            ))}
-          </View>
+          {!reduceMotion && (
+            <View
+              accessible={false}
+              style={{
+                height: questionMode ? 78 : 36,
+                flexDirection: "row",
+                gap: 3,
+                alignItems: "center",
+                borderRadius: 14,
+                paddingHorizontal: 10,
+                backgroundColor: questionMode ? "transparent" : palette.muted,
+              }}
+            >
+              {Array.from({ length: questionMode ? 37 : 20 }, (_, index) => {
+                const distance = Math.abs(index - 18);
+                const sample = distance === 0 ? liveLevel : (levels.current.at(-distance) ?? 0);
+                return (
+                  <View
+                    key={index}
+                    style={{
+                      flex: 1,
+                      height: questionMode
+                        ? 4 + Math.min(1, sample * 1.8) * (72 - distance * 3)
+                        : 5 + Math.min(25, liveLevel * (30 - Math.abs(index - 9.5) * 2)),
+                      borderRadius: 5,
+                      backgroundColor: palette.accentInk,
+                      opacity: questionMode ? 1 - distance * 0.035 : 1,
+                    }}
+                  />
+                );
+              })}
+            </View>
+          )}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Pressable
               accessibilityRole="button"
@@ -349,7 +385,9 @@ export function VoiceRecorderBox({
               onPress={() => void finishRecording(true)}
             >
               <Square size={14} color={palette.accentForeground} fill={palette.accentForeground} />
-              <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>Hotovo</Text>
+              <Text style={{ color: palette.accentForeground, fontWeight: "700", flexShrink: 1 }}>
+                Hotovo
+              </Text>
             </Pressable>
           </View>
         </>
