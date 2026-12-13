@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 
 export const pauseNotice =
   "Pozastavujem objavovanie nových ľudí. Chcem ti venovať viac času a lepšie ťa spoznať.";
+export const resumeNotice = "Obnovujem objavovanie nových ľudí.";
 
 export function useDiscoveryPause(userId: string | undefined, enabled = true) {
   const client = useQueryClient();
@@ -28,6 +29,7 @@ export function useDiscoveryPause(userId: string | undefined, enabled = true) {
     onSuccess: (paused) => {
       client.setQueryData(key, paused);
       void client.invalidateQueries({ queryKey: ["inbox", userId] });
+      void client.invalidateQueries({ queryKey: ["thread-messages"] });
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: key });
