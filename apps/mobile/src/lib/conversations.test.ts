@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { fetchUnlockedConversationVideos } from "./conversations";
+vi.mock("expo-secure-store", () => ({}));
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), sign: vi.fn() }));
 vi.mock("./supabase", () => ({
@@ -26,7 +27,7 @@ it("loads inbox covers with one lookup and one signing batch, matching by valida
       { path: "a/lead.mp4", signedUrl: "first" },
     ],
   });
-  expect(await fetchUnlockedConversationVideos(["one", "two"])).toEqual({ a: "first", b: "second" });
+  expect(await fetchUnlockedConversationVideos(["one", "two"], "viewer")).toEqual({ a: "first", b: "second" });
   expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("inbox_video_covers", {
     p_match_ids: ["one", "two"],
   });
@@ -35,6 +36,6 @@ it("loads inbox covers with one lookup and one signing batch, matching by valida
 
 it("does not sign anything for locked conversations", async () => {
   mocks.rpc.mockResolvedValue({ data: [] });
-  expect(await fetchUnlockedConversationVideos(["locked"])).toEqual({});
+  expect(await fetchUnlockedConversationVideos(["locked"], "viewer")).toEqual({});
   expect(mocks.sign).not.toHaveBeenCalled();
 });

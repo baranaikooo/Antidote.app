@@ -833,7 +833,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const videosQuery = useQuery({
     queryKey: ["shared-videos", matchId, partner?.id, userId],
     enabled: Boolean(active && status?.is_unlocked && partner?.id),
-    queryFn: () => fetchSharedProfileVideos(partner!.id),
+    queryFn: () => fetchSharedProfileVideos(partner!.id, userId),
     staleTime: 15 * 60_000,
     gcTime: 30 * 60_000,
   });

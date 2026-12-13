@@ -9,6 +9,7 @@ import {
   type ReportReason,
 } from "@antidote/shared/conversations";
 import { supabase } from "./supabase";
+import { playbackUrl } from "./video-cache";
 
 export {
   REFLECTION_MAX_LENGTH,
@@ -36,12 +37,14 @@ export function reportDiscoveredProfile(targetId: string, reason: ReportReason) 
   return reportDiscoveredProfileWithClient(supabase, targetId, reason);
 }
 
-export function fetchSharedProfileVideos(ownerId: string) {
-  return fetchSharedProfileVideosWithClient(supabase, ownerId);
+export async function fetchSharedProfileVideos(ownerId: string, viewerId: string) {
+  const urls = await fetchSharedProfileVideosWithClient(supabase, ownerId);
+  return Promise.all(urls.map((url) => playbackUrl(url, viewerId, 3600)));
 }
 
 export async function fetchUnlockedConversationVideos(
   matchIds: string[],
+  viewerId: string,
 ): Promise<Record<string, string>> {
   if (!matchIds.length) return {};
   const { data, error } = await supabase.rpc("inbox_video_covers", { p_match_ids: matchIds });
@@ -68,9 +71,9 @@ export async function fetchUnlockedConversationVideos(
   }
 
   const urlsByPartner: Record<string, string> = {};
-  for (const [partnerId, path] of valid) {
+  await Promise.all(valid.map(async ([partnerId, path]) => {
     const signedUrl = byPath.get(path);
-    if (signedUrl) urlsByPartner[partnerId] = signedUrl;
-  }
+    if (signedUrl) urlsByPartner[partnerId] = await playbackUrl(signedUrl, viewerId, 3600);
+  }));
   return urlsByPartner;
 }

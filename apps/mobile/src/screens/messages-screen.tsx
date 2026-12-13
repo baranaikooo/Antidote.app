@@ -19,11 +19,11 @@ import {
 } from "@/lib/conversation-inbox";
 import {
   fetchConversationPartners,
-  fetchUnlockedConversationVideos,
   type ConversationPartner,
 } from "@/lib/conversations";
 import { useDockScroll } from "@/lib/dock-scroll";
 import { useHaptic } from "@/lib/haptics";
+import { useInboxVideos } from "@/lib/inbox-videos";
 import { useAppTheme } from "@/lib/theme-context";
 
 const AnimatedInboxList = Animated.createAnimatedComponent(FlashList<InboxConversation>);
@@ -110,7 +110,6 @@ export function MessagesScreen() {
 
   const conversations = inboxQuery.data?.conversations ?? noConversations;
   const partnerIds = useMemo(() => conversations.map((c) => c.matchId).sort(), [conversations]);
-  const matchIds = useMemo(() => conversations.map((c) => c.id).sort(), [conversations]);
 
   const partnersQuery = useQuery({
     queryKey: ["inbox-partners", user?.id, partnerIds],
@@ -118,13 +117,7 @@ export function MessagesScreen() {
     queryFn: () => fetchConversationPartners(partnerIds),
     placeholderData: keepPreviousData,
   });
-  const unlockedVideosQuery = useQuery({
-    queryKey: ["inbox-unlocked-videos", user?.id, matchIds],
-    enabled: Boolean(user?.id && matchIds.length > 0),
-    queryFn: () => fetchUnlockedConversationVideos(matchIds),
-    staleTime: 15 * 60_000,
-    gcTime: 30 * 60_000,
-  });
+  const unlockedVideosQuery = useInboxVideos(user?.id, conversations);
   useFocusEffect(
     useCallback(() => {
       if (user?.id) {
@@ -139,7 +132,7 @@ export function MessagesScreen() {
       await Promise.all([
         inboxQuery.refetch(),
         partnerIds.length ? partnersQuery.refetch() : undefined,
-        matchIds.length ? unlockedVideosQuery.refetch() : undefined,
+        conversations.length ? unlockedVideosQuery.refetch() : undefined,
       ]);
     } finally {
       setRefreshing(false);

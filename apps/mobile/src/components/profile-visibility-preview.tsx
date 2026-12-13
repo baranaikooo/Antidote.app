@@ -98,7 +98,7 @@ export function ProfileVisibilityPreview({
       user.videoUrls,
       user.customization?.videoOrder,
     ],
-    queryFn: () => fetchSharedProfileVideos(user.id!),
+    queryFn: () => fetchSharedProfileVideos(user.id!, user.id!),
     enabled: Boolean(open && showConsented && user.id),
     staleTime: 60_000,
     gcTime: 4 * 60_000,

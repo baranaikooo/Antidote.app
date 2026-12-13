@@ -7,6 +7,8 @@ import { GlassDock } from "@/components/glass-dock";
 import { useAuth } from "@/lib/auth-context";
 import { fetchConversationInbox } from "@/lib/conversation-inbox";
 import { DockScrollContext } from "@/lib/dock-scroll";
+import { useInboxVideos } from "@/lib/inbox-videos";
+import { useWarmClip } from "@/lib/use-warm-clip";
 
 export default function TabsLayout() {
   const { user, profile, profileLoaded, profileLoadFailed, ready } = useAuth();
@@ -21,6 +23,12 @@ export default function TabsLayout() {
     queryFn: () => fetchConversationInbox(user!.id),
     refetchInterval: 20_000,
   });
+
+  const conversations = inboxQuery.data?.conversations;
+  const covers = useInboxVideos(user?.id, conversations);
+  const slots = profile?.customization?.videoOrder ?? [0, 1, 2, 3];
+  useWarmClip(slots.map((slot) => profile?.videoUrls?.[slot]).find(Boolean));
+  useWarmClip(conversations?.slice(0, 4).map((item) => covers.data?.[item.matchId]).find(Boolean));
 
   if (user && profileLoadFailed && !profileLoaded) return <Redirect href="/" />;
   if (!ready || !profileLoaded) return null;
