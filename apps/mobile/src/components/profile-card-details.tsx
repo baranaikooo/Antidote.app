@@ -18,7 +18,7 @@ import {
   type FavoriteSong,
   type MatchCompatibility,
 } from "@antidote/shared";
-import { ConnectionDNA } from "@/components/connection-dna";
+import { CompatibilitySummary } from "@/components/compatibility-summary";
 import { ResonanceAvatar } from "@/components/resonance-avatar";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
@@ -540,6 +540,9 @@ export function ProfileCardDetails({
   const canExpand = Boolean(reflection && excerpt !== reflection);
   const question = profilePromptQuestion(prompt);
   const map = opener ? compatibility?.priorities : undefined;
+  const hasCommonGround = compatibility && (
+    compatibility.sharedPriorities.length > 0 || compatibility.sameArtist || compatibility.sameTrack
+  );
   return (
     <>
       {(voiceIntroUrl || voiceIntroLoading) && (
@@ -591,7 +594,7 @@ export function ProfileCardDetails({
       )}
       {Boolean(opener && (compatibility || favoriteSong)) && (
         <ProfileDisclosure
-          title={compatibility ? "DNA spojenia" : "Viac o profile"}
+          title={hasCommonGround ? "Čo máme spoločné?" : map ? "Naše priority" : "Viac o profile"}
           open={detailOpen}
           onPress={() => {
             haptic("tap");
@@ -605,7 +608,7 @@ export function ProfileCardDetails({
       )}
       {(!opener || detailOpen) && (
         <>
-          {compatibility && <ConnectionDNA compatibility={compatibility} />}
+          {compatibility && <CompatibilitySummary compatibility={compatibility} />}
           {map && compatibility && (
             <View style={{ gap: 14 }}>
               <Text

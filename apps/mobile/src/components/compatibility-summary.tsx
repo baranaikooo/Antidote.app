@@ -3,7 +3,7 @@ import { Text } from "react-native";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
-export function ConnectionDNA({ compatibility }: { compatibility?: MatchCompatibility | null }) {
+export function CompatibilitySummary({ compatibility }: { compatibility?: MatchCompatibility | null }) {
   const { palette } = useAppTheme();
   if (!compatibility) return null;
 
@@ -19,7 +19,7 @@ export function ConnectionDNA({ compatibility }: { compatibility?: MatchCompatib
   const sentences: string[] = [];
   if (first && second) {
     sentences.push(
-      `Medzi vaše spoločné priority patria ${first.toLowerCase()} a ${second.toLowerCase()}.`,
+      `Pre vás oboch sú dôležité ${first.toLowerCase()} a ${second.toLowerCase()}.`,
     );
   } else if (first) {
     sentences.push(`${first} je pre vás oboch dôležitá.`);
@@ -31,8 +31,8 @@ export function ConnectionDNA({ compatibility }: { compatibility?: MatchCompatib
     ?.filter(({ viewer, candidate }) => viewer !== candidate)
     .sort((a, b) => Math.abs(b.viewer - b.candidate) - Math.abs(a.viewer - a.candidate))[0];
   if (difference) {
-    const side = difference.viewer > difference.candidate ? "u teba" : "v druhom profile";
-    sentences.push(`${difference.label} má väčšiu váhu ${side}.`);
+    const side = difference.viewer > difference.candidate ? "pre teba" : "pre druhú stranu";
+    sentences.push(`${difference.label} je dôležitejšia ${side}.`);
   }
   if (sameTrack) {
     sentences.push("Obaja ste si vybrali rovnakú skladbu.");

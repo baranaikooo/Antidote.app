@@ -2,7 +2,7 @@ import { computeMatchCompatibility, FEATURED_SONGS } from "@antidote/shared";
 import { render } from "@testing-library/react";
 import React from "react";
 import { expect, it, vi } from "vitest";
-import { ConnectionDNA } from "./connection-dna";
+import { CompatibilitySummary } from "./compatibility-summary";
 
 vi.mock("react-native", () => ({
   Text: ({ children }: React.PropsWithChildren) => <span>{children}</span>,
@@ -10,17 +10,17 @@ vi.mock("react-native", () => ({
 vi.mock("@/lib/theme-context", () => ({ useAppTheme: () => ({ palette: {} }) }));
 
 function summary(input: Parameters<typeof computeMatchCompatibility>[0]) {
-  return render(<ConnectionDNA compatibility={computeMatchCompatibility(input)} />).container
+  return render(<CompatibilitySummary compatibility={computeMatchCompatibility(input)} />).container
     .textContent;
 }
 
 it("identifies shared values and the direction of the largest difference", () => {
   expect(summary({ viewerPriorities: [3, 2, 2, 1, 2], candidatePriorities: [4, 0, 3, 2, 1] })).toBe(
-    "Medzi vaše spoločné priority patria rodina a stabilita. Kariéra má väčšiu váhu u teba.",
+    "Pre vás oboch sú dôležité rodina a stabilita. Kariéra je dôležitejšia pre teba.",
   );
   expect(
     summary({ viewerPriorities: [5, 5, 0, 0, 0], candidatePriorities: [3, 2, 5, 0, 0] }),
-  ).toContain("Stabilita má väčšiu váhu v druhom profile.");
+  ).toContain("Stabilita je dôležitejšia pre druhú stranu.");
 });
 
 it("does not invent differences or shared values with missing or identical answers", () => {
@@ -30,7 +30,7 @@ it("does not invent differences or shared values with missing or identical answe
     "Rodina je pre vás oboch dôležitá.",
   );
   expect(summary({ viewerPriorities: [5, 5, 0, 0, 0], candidatePriorities: [5, 5, 0, 0, 0] })).toBe(
-    "Medzi vaše spoločné priority patria rodina a kariéra.",
+    "Pre vás oboch sú dôležité rodina a kariéra.",
   );
 });
 
