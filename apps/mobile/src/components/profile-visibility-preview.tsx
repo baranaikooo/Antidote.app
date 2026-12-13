@@ -13,11 +13,14 @@ import {
 import { StoryMomentsCard } from "@/components/story-moments-card";
 import { fetchSharedProfileVideos } from "@/lib/conversations";
 import { useHaptic } from "@/lib/haptics";
+import { SNIPPET_BUFFER, toCachedVideoSource } from "@/lib/snippet-video-limits";
 import { useAppTheme } from "@/lib/theme-context";
 
 export function ProfileClip({ url, label }: { url: string; label: string }) {
   const { palette } = useAppTheme();
-  const player = useVideoPlayer(url);
+  const player = useVideoPlayer(toCachedVideoSource(url), (clip) => {
+    clip.bufferOptions = SNIPPET_BUFFER;
+  });
   useFocusEffect(
     useCallback(() => {
       return () => player.pause();

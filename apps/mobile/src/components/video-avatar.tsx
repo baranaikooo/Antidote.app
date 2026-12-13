@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { ResonanceAvatar } from "@/components/resonance-avatar";
 import {
+  SNIPPET_BUFFER,
   SNIPPET_SECONDS,
   stableVideoKey,
   toCachedVideoSource,
@@ -26,6 +27,7 @@ function LoopingAvatarVideo({ url, paused = false }: { url: string; paused?: boo
   }, [loadedUrl, url]);
 
   const player = useVideoPlayer(toCachedVideoSource(loadedUrl), (clip) => {
+    clip.bufferOptions = SNIPPET_BUFFER;
     clip.loop = true;
     clip.muted = true;
     clip.timeUpdateEventInterval = 0.5;

@@ -1,4 +1,9 @@
 export const SNIPPET_SECONDS = 3;
+// Start short clips early while buffering the rest of the loop.
+export const SNIPPET_BUFFER = {
+  minBufferForPlayback: 0.35,
+  preferredForwardBufferDuration: SNIPPET_SECONDS,
+};
 export const SNIPPET_MAX_BYTES = 30 * 1024 * 1024;
 export const SNIPPET_SIZE_MESSAGE = "Video je príliš veľké. Maximálny limit je 30 MB.";
 

@@ -121,8 +121,7 @@ export function MessagesScreen() {
   const unlockedVideosQuery = useQuery({
     queryKey: ["inbox-unlocked-videos", user?.id, matchIds],
     enabled: Boolean(user?.id && matchIds.length > 0),
-    queryFn: () => fetchUnlockedConversationVideos(matchIds, user!.id),
-    placeholderData: keepPreviousData,
+    queryFn: () => fetchUnlockedConversationVideos(matchIds),
     staleTime: 15 * 60_000,
     gcTime: 30 * 60_000,
   });

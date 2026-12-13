@@ -534,42 +534,33 @@ export async function fetchUserProfile(
 ): Promise<(UserProfile & { birthDate?: string }) | null> {
   if (!userId) return null;
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", userId)
-    .maybeSingle();
+  const [{ data, error }, { data: snippetsData }] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+    supabase
+      .from("media_snippets")
+      .select("slot_index, video_url")
+      .eq("user_id", userId)
+      .order("slot_index", { ascending: true }),
+  ]);
 
   if (error) throw error;
   if (!data?.age) return null;
 
-  const { data: snippetsData } = await supabase
-    .from("media_snippets")
-    .select("slot_index, video_url")
-    .eq("user_id", userId)
-    .order("slot_index", { ascending: true });
-
   const videoUrls = ["", "", "", ""];
-  if (snippetsData?.length) {
-    const validSnippets = snippetsData.filter(
-      (snippet) => snippet.slot_index >= 1 && snippet.slot_index <= 4,
-    );
-    const signedUrls = await getSignedMediaUrls(
-      "media-snippets",
-      validSnippets.map((snippet) => snippet.video_url),
-    );
-    validSnippets.forEach((snippet, i) => {
-      videoUrls[snippet.slot_index - 1] = signedUrls[i] ?? "";
-    });
-  }
-
+  const validSnippets = (snippetsData ?? []).filter(
+    (snippet) => snippet.slot_index >= 1 && snippet.slot_index <= 4,
+  );
   const voiceIntroPath =
     typeof data.voice_intro_path === "string" && data.voice_intro_path.trim()
       ? data.voice_intro_path.trim()
       : null;
-  const voiceIntroUrl = voiceIntroPath
-    ? await getSignedMediaUrl("voice-intros", voiceIntroPath)
-    : null;
+  const [signedUrls, voiceIntroUrl] = await Promise.all([
+    getSignedMediaUrls("media-snippets", validSnippets.map((snippet) => snippet.video_url)),
+    voiceIntroPath ? getSignedMediaUrl("voice-intros", voiceIntroPath) : null,
+  ]);
+  validSnippets.forEach((snippet, i) => {
+    videoUrls[snippet.slot_index - 1] = signedUrls[i] ?? "";
+  });
   const voiceIntroDuration =
     typeof data.voice_intro_duration === "number" && data.voice_intro_duration > 0
       ? data.voice_intro_duration
