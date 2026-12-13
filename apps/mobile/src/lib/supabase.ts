@@ -18,6 +18,7 @@ import { chatImageFormat } from "./chat-image-format";
 import { secureAuthStorage } from "./storage";
 import { SNIPPET_MAX_BYTES, SNIPPET_SIZE_MESSAGE } from "./snippet-video-limits";
 import { createUuid } from "./uuid";
+import { playbackUrl } from "./video-cache";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -262,7 +263,7 @@ export async function saveSnippetVideo(userId: string, slotIndex: number, uri: s
     if (uploadError) throw new Error(uploadError.message);
     const { data: signed, error: signError } = await bucket.createSignedUrl(path, 60 * 60 * 24 * 7);
     if (signError) throw new Error(signError.message);
-    const url = signed.signedUrl;
+    const url = await playbackUrl(signed.signedUrl, userId, 60 * 60 * 24 * 7);
     const { data, error } = previous
       ? await supabase
           .from("media_snippets")
@@ -555,7 +556,8 @@ export async function fetchUserProfile(
       ? data.voice_intro_path.trim()
       : null;
   const [signedUrls, voiceIntroUrl] = await Promise.all([
-    getSignedMediaUrls("media-snippets", validSnippets.map((snippet) => snippet.video_url)),
+    getSignedMediaUrls("media-snippets", validSnippets.map((snippet) => snippet.video_url))
+      .then((urls) => Promise.all(urls.map((url) => playbackUrl(url, userId, 60 * 60 * 24 * 7)))),
     voiceIntroPath ? getSignedMediaUrl("voice-intros", voiceIntroPath) : null,
   ]);
   validSnippets.forEach((snippet, i) => {

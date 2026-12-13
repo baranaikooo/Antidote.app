@@ -1,6 +1,5 @@
-import { typography } from "@/typography";
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useAppTheme } from "@/lib/theme-context";
 
@@ -15,23 +14,22 @@ export function AntidoteLogo({
   const width = Math.round((size * 76) / 72);
 
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel="ANTIDOTE"
+      style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+    >
       <Svg width={width} height={size} viewBox="0 0 76 72">
         <Path d="M8 62 28.5 10H36L20.5 62Z" fill={palette.foreground} />
         <Path d="M40 10h7.5L68 62H55.5Z" fill={palette.foreground} />
         <Circle cx={38} cy={48} r={4.5} fill={palette.accent} />
       </Svg>
       {showWordmark && (
-        <Text
-          style={{
-            color: palette.foreground,
-            fontSize: 20,
-            fontFamily: typography.title,
-            letterSpacing: -0.9,
-          }}
-        >
-          ANTIDOTE
-        </Text>
+        // Outline of the bundled Bricolage Grotesque 800 wordmark. No font swap during startup.
+        <Svg width={96} height={18} viewBox="0 2 96 18">
+          <Path fill={palette.foreground} d="M4.80 18L1.28 18L5.76 4.80L10.48 4.80L14.96 18L11.44 18L8.28 7.32L7.96 7.32L4.80 18ZM12.78 15.52L3.94 15.52L3.94 13.36L12.78 13.36L12.78 15.52ZM18.86 18L15.72 18L15.72 4.80L19.90 4.80L25.56 13.66L25.80 13.66L25.60 4.80L28.74 4.80L28.74 18L24.96 18L18.90 8.64L18.68 8.64L18.86 18ZM36.64 18L33.40 18L33.40 4.80L36.64 4.80L36.64 18ZM40.52 7.48L29.56 7.48L29.56 4.80L40.52 4.80L40.52 7.48ZM44.58 18L41.30 18L41.30 4.80L44.58 4.80L44.58 18ZM51.88 18L47.96 18L47.96 15.40L51.78 15.40Q52.82 15.40 53.52 14.96Q54.22 14.52 54.57 13.64Q54.92 12.76 54.92 11.44L54.92 11.44Q54.92 10.38 54.70 9.62Q54.48 8.86 54.05 8.37Q53.62 7.88 52.95 7.64Q52.28 7.40 51.38 7.40L51.38 7.40L47.96 7.40L47.96 4.80L51.26 4.80Q53.72 4.80 55.28 5.58Q56.84 6.36 57.56 7.81Q58.28 9.26 58.28 11.28L58.28 11.28Q58.28 12.84 57.91 13.98Q57.54 15.12 56.90 15.89Q56.26 16.66 55.43 17.13Q54.60 17.60 53.69 17.80Q52.78 18 51.88 18L51.88 18ZM49.68 18L46.46 18L46.46 4.80L49.68 4.80L49.68 18ZM65.48 18.28L65.48 18.28Q64.04 18.28 62.88 17.84Q61.72 17.40 60.89 16.54Q60.06 15.68 59.62 14.41Q59.18 13.14 59.18 11.46L59.18 11.46Q59.18 9.10 60.01 7.57Q60.84 6.04 62.30 5.28Q63.76 4.52 65.60 4.52L65.60 4.52Q67.02 4.52 68.18 4.96Q69.34 5.40 70.17 6.26Q71.00 7.12 71.45 8.41Q71.90 9.70 71.90 11.38L71.90 11.38Q71.90 13.12 71.43 14.41Q70.96 15.70 70.11 16.56Q69.26 17.42 68.08 17.85Q66.90 18.28 65.48 18.28ZM65.58 15.76L65.58 15.76Q66.56 15.76 67.23 15.27Q67.90 14.78 68.25 13.85Q68.60 12.92 68.60 11.58L68.60 11.58Q68.60 10.16 68.24 9.17Q67.88 8.18 67.19 7.67Q66.50 7.16 65.50 7.16L65.50 7.16Q64.54 7.16 63.87 7.65Q63.20 8.14 62.84 9.09Q62.48 10.04 62.48 11.42L62.48 11.42Q62.48 12.46 62.69 13.27Q62.90 14.08 63.28 14.63Q63.66 15.18 64.25 15.47Q64.84 15.76 65.58 15.76ZM79.28 18L76.04 18L76.04 4.80L79.28 4.80L79.28 18ZM83.16 7.48L72.20 7.48L72.20 4.80L83.16 4.80L83.16 7.48ZM87.18 18L83.94 18L83.94 4.80L87.18 4.80L87.18 18ZM94.42 18L86.28 18L86.28 15.40L94.42 15.40L94.42 18ZM93.40 12.52L86.28 12.52L86.28 10.18L93.40 10.18L93.40 12.52ZM94.36 7.38L86.28 7.38L86.28 4.80L94.36 4.80L94.36 7.38Z" />
+        </Svg>
       )}
     </View>
   );
