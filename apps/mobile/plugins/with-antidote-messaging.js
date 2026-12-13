@@ -30,7 +30,11 @@ module.exports = function withAntidoteMessaging(config) {
     app.service.push(
       { $: { "android:name": expoService, "tools:node": "remove" } },
       {
-        $: { "android:name": antidoteService, "android:exported": "false" },
+        $: {
+          "android:name": antidoteService,
+          "android:exported": "false",
+          "tools:ignore": "Instantiatable",
+        },
         "intent-filter": [
           { action: [{ $: { "android:name": "com.google.firebase.MESSAGING_EVENT" } }] },
         ],
