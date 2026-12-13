@@ -35,7 +35,12 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { MotionPressable } from "@/components/motion-pressable";
 import { swipeDirection } from "@/lib/discover-swipe";
 import { useHaptic } from "@/lib/haptics";
-import { SNIPPET_SECONDS, stableVideoKey, toCachedVideoSource } from "@/lib/snippet-video-limits";
+import {
+  SNIPPET_BUFFER,
+  SNIPPET_SECONDS,
+  stableVideoKey,
+  toCachedVideoSource,
+} from "@/lib/snippet-video-limits";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
@@ -181,6 +186,7 @@ function StoryVideoSurface({
   }, [loadedUrl, url]);
 
   const player = useVideoPlayer(toCachedVideoSource(loadedUrl), (clip) => {
+    clip.bufferOptions = SNIPPET_BUFFER;
     clip.loop = true;
     clip.muted = muted;
     clip.timeUpdateEventInterval = 0.05;

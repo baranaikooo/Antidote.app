@@ -64,6 +64,7 @@ import { useDockScroll } from "@/lib/dock-scroll";
 import { saveFavoriteSong } from "@/lib/favorite-song";
 import { useHaptic } from "@/lib/haptics";
 import { pickSnippetVideo } from "@/lib/snippet-video";
+import { SNIPPET_BUFFER, toCachedVideoSource } from "@/lib/snippet-video-limits";
 import {
   deleteSnippetVideo,
   getSignedMediaUrl,
@@ -1361,7 +1362,8 @@ function ProfileAvatarVideo({
 }) {
   const reduceMotion = useReducedMotion();
   const [focused, setFocused] = useState(true);
-  const player = useVideoPlayer(url, (clip) => {
+  const player = useVideoPlayer(toCachedVideoSource(url), (clip) => {
+    clip.bufferOptions = SNIPPET_BUFFER;
     clip.muted = true;
     clip.loop = true;
   });
