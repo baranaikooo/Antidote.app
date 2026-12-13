@@ -14,9 +14,11 @@ vi.mock("@/lib/theme-context", () => ({ useAppTheme: () => ({ palette: {} }) }))
 vi.mock("@/lib/storage", () => ({ readLocalVoiceDraft: () => null }));
 vi.mock("@/lib/supabase", () => ({}));
 vi.mock("@/lib/uuid", () => ({}));
-vi.mock("@/components/voice-pair", () => ({}));
-vi.mock("@/components/voice-recorder-box", () => ({}));
-vi.mock("lucide-react-native", () => ({ ChevronDown: () => null }));
+vi.mock("@/components/voice-pair", () => ({ VoicePair: () => null }));
+vi.mock("@/components/voice-recorder-box", () => ({
+  VoiceRecorderBox: ({ autoStart }: { autoStart: boolean }) => (autoStart ? "Nahrávam" : "Náhľad"),
+}));
+vi.mock("lucide-react-native", () => ({ ChevronDown: () => null, Mic: () => null }));
 vi.mock("react-native", () => ({
   Text: ({ children }: React.PropsWithChildren) => <span>{children}</span>,
   View: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
@@ -38,12 +40,12 @@ const question = {
   own_voice_path: "mine",
 };
 
-function showQuestion(partner: string | null) {
+function showQuestion(partner: string | null, own: string | null = "mine") {
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
       <ThreadSharedQuestion
-        question={{ ...question, partner_voice_path: partner }}
+        question={{ ...question, own_voice_path: own, partner_voice_path: partner }}
         matchId="match"
         userId="user"
         name="Eva"
@@ -55,6 +57,15 @@ function showQuestion(partner: string | null) {
   );
   return client;
 }
+
+it("explains the gate and keeps the prompt visible while recording", () => {
+  showQuestion("theirs", null);
+  expect(screen.getByText(/Chat a nahrávky/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Nahrať odpoveď"));
+  expect(screen.getByText(question.question)).toBeTruthy();
+  expect(screen.getByText("Nahrávam")).toBeTruthy();
+  expect(screen.queryByText("Prehrať · Eva")).toBeNull();
+});
 
 it("offers playback and withdrawal directly while waiting", async () => {
   withdraw.mockResolvedValue({ ...question, own_voice_path: null });

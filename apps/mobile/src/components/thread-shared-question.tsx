@@ -24,6 +24,7 @@ export function ThreadAction({
   onPress,
   disabled,
   primary,
+  fullWidth,
   destructive,
   icon,
   row,
@@ -32,6 +33,7 @@ export function ThreadAction({
   onPress: () => void;
   disabled?: boolean;
   primary?: boolean;
+  fullWidth?: boolean;
   destructive?: boolean;
   icon?: React.ReactNode;
   row?: boolean;
@@ -44,8 +46,8 @@ export function ThreadAction({
       disabled={disabled}
       onPress={onPress}
       style={{
-        minHeight: row ? 50 : 44,
-        alignSelf: row ? "stretch" : "flex-start",
+        minHeight: fullWidth ? 56 : row ? 50 : 44,
+        alignSelf: row || fullWidth ? "stretch" : "flex-start",
         alignItems: "center",
         justifyContent: row ? "flex-start" : "center",
         flexDirection: "row",
@@ -148,6 +150,7 @@ export function ThreadSharedQuestion({
   const answerId = useRef<string | null>(draft?.id ?? null);
   const own = question.own_voice_path;
   const partner = question.partner_voice_path;
+  const prompt = question.voice_required && !own;
   const legacyPartnerAnswer = question.partner_answer;
   const showEditor = question.required || editing;
   const recorderVisible =
@@ -204,26 +207,49 @@ export function ThreadSharedQuestion({
 
   return (
     <View
-      style={{
-        backgroundColor: palette.surface,
-        borderRadius: 24,
-        borderCurve: "continuous",
-        borderBottomLeftRadius: 6,
-        padding: 18,
-        gap: 12,
-      }}
+      style={
+        prompt
+          ? {
+              width: "100%",
+              maxWidth: 420,
+              alignSelf: "center",
+              paddingHorizontal: 8,
+              gap: 20,
+            }
+          : {
+              backgroundColor: palette.surface,
+              borderRadius: 24,
+              borderCurve: "continuous",
+              borderBottomLeftRadius: 6,
+              padding: 18,
+              gap: 12,
+            }
+      }
     >
-      {question.voice_required && !own && !recording && <VoicePair width={110} />}
-      <Text style={{ color: palette.accentInk, fontSize: 13, fontFamily: typography.strong }}>
+      {prompt && !recording && (
+        <View style={{ alignSelf: "center" }}>
+          <VoicePair width={132} />
+        </View>
+      )}
+      <Text
+        style={{
+          color: palette.accentInk,
+          fontSize: 14,
+          fontFamily: typography.strong,
+          textAlign: prompt ? "center" : "left",
+        }}
+      >
         Spoločná otázka
       </Text>
       <Text
+        accessibilityRole="header"
         selectable
         style={{
           color: palette.foreground,
-          fontSize: 24,
+          fontSize: prompt ? 32 : 24,
           fontFamily: typography.title,
-          lineHeight: 29,
+          lineHeight: prompt ? 38 : 29,
+          textAlign: prompt ? "center" : "left",
         }}
       >
         {question.question}
@@ -285,6 +311,7 @@ export function ThreadSharedQuestion({
           </>
         ) : recording ? (
           <VoiceRecorderBox
+            questionMode
             maxSeconds={QUESTION_VOICE_MAX_SECONDS}
             initialUri={draft ? draft.uri : undefined}
             initialDuration={draft ? draft.duration : undefined}
@@ -343,18 +370,29 @@ export function ThreadSharedQuestion({
           />
         ) : (
           <>
-            <Text style={{ color: palette.mutedForeground, lineHeight: 20 }}>
-              Na odpoveď máš {QUESTION_VOICE_MAX_SECONDS} sekúnd. Nahrávky si vypočujete, keď
-              odpoviete obaja.
+            <Text
+              style={{
+                color: palette.mutedForeground,
+                fontFamily: typography.body,
+                fontSize: 16,
+                lineHeight: 23,
+                textAlign: "center",
+              }}
+            >
+              {draft
+                ? "Tvoja nahrávka je uložená v zariadení."
+                : `Na odpoveď máš ${QUESTION_VOICE_MAX_SECONDS} sekúnd.`}
+              {"\n"}Chat a nahrávky sa sprístupnia, keď odpoviete obaja.
             </Text>
             <ThreadAction
-              label="Nahrať odpoveď"
+              label={draft ? "Pokračovať v odpovedi" : "Nahrať odpoveď"}
+              fullWidth
               primary
               onPress={() => {
                 onRecorderVisibility?.(true);
                 setRecording(true);
               }}
-              icon={<Mic size={17} color={palette.accentForeground} />}
+              icon={<Mic size={21} color={palette.accentForeground} />}
             />
           </>
         )

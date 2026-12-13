@@ -407,6 +407,7 @@ export function DiscoverScreen() {
     flexDirection: "row" as const,
     gap: 6,
   };
+  const arrowButton = { ...button, backgroundColor: palette.surface, width: 44, paddingHorizontal: 0 };
   const accentButton = { ...button, backgroundColor: palette.accent, minHeight: 50 };
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
@@ -548,25 +549,38 @@ export function DiscoverScreen() {
                   accessibilityLabel="Predchádzajúci profil"
                   disabled={!canGoBack}
                   onPress={() => selectProfile(activeIndex - 1)}
-                  style={{ ...button, opacity: canGoBack ? 1 : 0.45 }}
+                  style={{ ...arrowButton, opacity: canGoBack ? 1 : 0.45 }}
                 >
                   <ChevronLeft size={18} color={palette.foreground} />
-                  <Text style={{ color: palette.foreground }}>Predošlý</Text>
                 </MotionPressable>
-                <Text
-                  accessibilityLabel={`Profil ${activeIndex + 1} z ${candidates.length}, ${current.name}`}
-                  style={{ color: palette.mutedForeground }}
-                >
-                  {activeIndex + 1} / {candidates.length}
-                </Text>
+                <View style={{ flex: 1, alignItems: "center", gap: 7 }}>
+                  <Text
+                    accessibilityLabel={`Profil ${activeIndex + 1} z ${candidates.length}, ${current.name}`}
+                    style={{ color: palette.foreground, fontFamily: typography.emphasis, textAlign: "center" }}
+                  >
+                    Dnešný výber · {activeIndex + 1} z {candidates.length}
+                  </Text>
+                  <View style={{ flexDirection: "row", gap: 4 }}>
+                    {candidates.map(({ id }, position) => (
+                      <View
+                        key={id}
+                        style={{
+                          width: 24,
+                          height: 4,
+                          borderRadius: 2,
+                          backgroundColor: position === activeIndex ? palette.accent : palette.border,
+                        }}
+                      />
+                    ))}
+                  </View>
+                </View>
                 <MotionPressable
                   accessibilityRole="button"
                   accessibilityLabel="Ďalší profil"
                   disabled={!canGoForward}
                   onPress={() => selectProfile(activeIndex + 1)}
-                  style={{ ...button, opacity: canGoForward ? 1 : 0.45 }}
+                  style={{ ...arrowButton, opacity: canGoForward ? 1 : 0.45 }}
                 >
-                  <Text style={{ color: palette.foreground }}>Ďalší</Text>
                   <ChevronRight size={18} color={palette.foreground} />
                 </MotionPressable>
               </View>
@@ -580,10 +594,11 @@ export function DiscoverScreen() {
                 <Animated.View
                   style={[{ ...panel, flexGrow: 1, overflow: "hidden" }, dragStyle]}
                 >
-                  <View style={{ padding: 18, gap: 12 }}>
+                  <View style={{ padding: 20, gap: 18 }}>
                     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
                       <View style={{ flex: 1 }}>
                         <MatchCardIdentity
+                          prominent
                           name={current.name}
                           age={current.age}
                           city={current.city}
@@ -604,9 +619,9 @@ export function DiscoverScreen() {
                           setReportTarget(current);
                         }}
                         style={{
-                          width: 40,
-                          height: 40,
-                          borderRadius: 20,
+                          width: 44,
+                          height: 44,
+                          borderRadius: 22,
                           alignItems: "center",
                           justifyContent: "center",
                           backgroundColor: palette.muted,
@@ -618,9 +633,9 @@ export function DiscoverScreen() {
                     {reason && (
                       <View
                         style={{
-                          backgroundColor: palette.muted,
-                          borderRadius: 16,
-                          padding: 14,
+                          borderTopWidth: 1,
+                          borderTopColor: palette.border,
+                          paddingTop: 14,
                           flexDirection: "row",
                           alignItems: "center",
                           gap: 8,
@@ -641,7 +656,7 @@ export function DiscoverScreen() {
                       </View>
                     )}
                   </View>
-                  <View style={{ flexGrow: 1, padding: 16, paddingTop: 4, gap: 12 }}>
+                  <View style={{ flexGrow: 1, padding: 20, paddingTop: 0, gap: 14 }}>
                     <ProfileCardDetails
                       answer={current.shared_reflection}
                       prompt={current.featured_prompt}
@@ -661,6 +676,8 @@ export function DiscoverScreen() {
                             style={{
                               color: palette.accentForeground,
                               fontFamily: typography.strong,
+                              flexShrink: 1,
+                              textAlign: "center",
                               fontSize: 16,
                             }}
                           >

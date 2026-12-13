@@ -294,7 +294,7 @@ describe("DiscoverScreen", () => {
     renderDiscover();
 
     await screen.findByText("Adam");
-    expect(screen.getByText("1 / 3")).toBeTruthy();
+    expect(screen.getByText("Dnešný výber · 1 z 3")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Ďalší profil"));
     fireEvent.click(screen.getByLabelText("Ďalší profil"));
     expect(screen.getByText("Cyril")).toBeTruthy();
@@ -328,7 +328,7 @@ describe("DiscoverScreen", () => {
     await screen.findByText("Adam");
     fireEvent.click(screen.getByLabelText("Ďalší profil"));
     fireEvent.click(screen.getByLabelText("Ďalší profil"));
-    expect(screen.getByText("3 / 3")).toBeTruthy();
+    expect(screen.getByText("Dnešný výber · 3 z 3")).toBeTruthy();
     expect(screen.getByText("Dnes máš na výber najviac 3 ľudí. Ďalší sa ukážu zajtra.")).toBeTruthy();
     expect(screen.queryByText("Dávid")).toBeNull();
   });

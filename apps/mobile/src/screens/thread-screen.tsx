@@ -1425,7 +1425,12 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       ) : !chatUnlocked ? (
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: 16, paddingBottom: 16 + insets.bottom }}
+          contentContainerStyle={{
+            padding: 16,
+            paddingBottom: 16 + insets.bottom,
+            flexGrow: 1,
+            justifyContent: question?.voice_required ? "center" : "flex-start",
+          }}
         >
           {sharedQuestion}
         </ScrollView>

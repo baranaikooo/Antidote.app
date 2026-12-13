@@ -87,11 +87,11 @@ it("shows both priority distributions, including zeros, only when expanded", () 
     candidatePriorities: [4, 0, 3, 2, 1],
   });
   render(<ProfileCardDetails compatibility={compatibility} opener={<span>Otvoriť otázku</span>} />);
-  expect(screen.getByText("Mapa kompatibility").compareDocumentPosition(
+  expect(screen.getByText("DNA spojenia").compareDocumentPosition(
     screen.getByText("Otvoriť otázku"),
   ) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.queryByText("Kariéra")).toBeNull();
-  fireEvent.click(screen.getByText("Mapa kompatibility"));
+  fireEvent.click(screen.getByText("DNA spojenia"));
   expect(screen.getByText("Zhoda priorít · 70 %")).toBeTruthy();
   expect(screen.getByLabelText("Kariéra. Ty 2 z 5, druhý profil 0 z 5")).toBeTruthy();
 });
