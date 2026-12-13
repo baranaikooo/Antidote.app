@@ -21,9 +21,9 @@ const OPTIONS = [
 
 const entering = FadeInUp.duration(270).reduceMotion(ReduceMotion.System);
 
-function ChoiceDrawing({ travel }: { travel: boolean }) {
+function ChoiceDrawing({ travel, compact }: { travel: boolean; compact: boolean }) {
   return (
-    <Svg width="100%" height={108} viewBox="0 0 154 112" accessible={false}>
+    <Svg width="100%" height={compact ? 76 : 108} viewBox="0 0 154 112" accessible={false}>
       <G
         stroke={illustration.ink}
         strokeWidth={3}
@@ -84,7 +84,9 @@ export function LandingScreen() {
   const { signInWithGoogle, signInWithApple, signingIn, authError } = useAuth();
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
+  const compact = width < 360 || height < 700;
+  const stackChoices = width < 300 || fontScale > 1.2;
   const [choice, setChoice] = useState<(typeof OPTIONS)[number]["value"] | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [returning, setReturning] = useState(false);
@@ -128,7 +130,19 @@ export function LandingScreen() {
         <View
           style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
         >
-          <AntidoteLogo size={32} />
+          <View>
+            <AntidoteLogo size={32} />
+            <Text
+              style={{
+                marginLeft: 44,
+                color: palette.accentInk,
+                fontFamily: typography.emphasis,
+                fontSize: 15,
+              }}
+            >
+              Be in control.
+            </Text>
+          </View>
           <MotionPressable
             onPress={() => {
               haptic("tap");
@@ -137,8 +151,8 @@ export function LandingScreen() {
             accessibilityLabel={isDark ? "Prepnúť na svetlý vzhľad" : "Prepnúť na tmavý vzhľad"}
             accessibilityRole="button"
             style={{
-              width: 46,
-              height: 46,
+              width: 48,
+              height: 48,
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -169,11 +183,11 @@ export function LandingScreen() {
             <Text
               style={{ color: palette.mutedForeground, fontFamily: typography.body, fontSize: 17 }}
             >
-              Skús si vybrať jednu možnosť.
+              Vyber si na skúšku. Odpoveď sa neuloží.
             </Text>
           </View>
           <View
-            style={{ flexDirection: "row", gap: 12 }}
+            style={{ flexDirection: stackChoices ? "column" : "row", gap: 12 }}
             accessibilityRole="radiogroup"
             accessibilityLabel="Vyber si odpoveď"
           >
@@ -191,8 +205,8 @@ export function LandingScreen() {
                   accessibilityLabel={label}
                   accessibilityState={{ checked: selected }}
                   style={{
-                    flex: 1,
-                    paddingVertical: 20,
+                    flex: stackChoices ? undefined : 1,
+                    paddingVertical: compact ? 12 : 20,
                     paddingHorizontal: 8,
                     gap: 10,
                     borderRadius: 28,
@@ -202,11 +216,11 @@ export function LandingScreen() {
                     opacity: choice && !selected ? 0.7 : 1,
                   }}
                 >
-                  <ChoiceDrawing travel={travel} />
+                  <ChoiceDrawing travel={travel} compact={compact} />
                   <Text
                     style={{
                       color: illustration.ink,
-                      fontSize: 19,
+                      fontSize: compact ? 16 : 19,
                       textAlign: "center",
                       fontFamily: typography.title,
                     }}

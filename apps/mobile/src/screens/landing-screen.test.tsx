@@ -120,7 +120,8 @@ describe("LandingScreen", () => {
   it("shows trial framing and reveals Google sign-in after picking a card", () => {
     render(<LandingScreen />);
 
-    expect(screen.getByText("Skús si vybrať jednu možnosť.")).toBeTruthy();
+    expect(screen.getByText("Be in control.")).toBeTruthy();
+    expect(screen.getByText("Vyber si na skúšku. Odpoveď sa neuloží.")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Cestovania"));
 
     expect(screen.getByText("Spoznaj ľudí cez spoločné otázky a hlas.")).toBeTruthy();
