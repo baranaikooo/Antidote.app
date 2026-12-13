@@ -10,6 +10,7 @@ vi.mock("@supabase/supabase-js", () => ({
 vi.mock("expo-apple-authentication", () => ({}));
 vi.mock("expo-web-browser", () => ({ maybeCompleteAuthSession: vi.fn() }));
 vi.mock("expo-file-system", () => ({}));
+vi.mock("expo-secure-store", () => ({}));
 vi.mock("./storage", () => ({ secureAuthStorage: {} }));
 
 describe("native OAuth return", () => {
