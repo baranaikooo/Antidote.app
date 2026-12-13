@@ -1,7 +1,7 @@
 import { Redirect } from "expo-router";
 import React from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { VoicePair } from "@/components/voice-pair";
+import { AntidoteLogo } from "@/components/antidote-logo";
 import { useAuth } from "@/lib/auth-context";
 import { useAppTheme } from "@/lib/theme-context";
 
@@ -20,10 +20,10 @@ export default function IndexGate() {
           gap: 20,
         }}
       >
-        <VoicePair />
+        <AntidoteLogo size={40} />
         {profileLoadFailed ? (
           <>
-            <Text selectable style={{ color: palette.foreground }}>
+            <Text selectable accessibilityRole="alert" style={{ color: palette.foreground }}>
               Profil sa nepodarilo načítať.
             </Text>
             <Pressable
@@ -43,7 +43,7 @@ export default function IndexGate() {
             </Pressable>
           </>
         ) : (
-          <ActivityIndicator color={palette.accent} />
+          <ActivityIndicator accessibilityLabel="Načítava sa" color={palette.accent} />
         )}
       </View>
     );

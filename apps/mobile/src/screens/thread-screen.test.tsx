@@ -583,6 +583,7 @@ describe("ThreadScreen", () => {
     fireEvent.click(screen.getByLabelText("Zavrieť"));
     fireEvent.click(screen.getByLabelText("Pozastaviť objavovanie"));
     expect(await screen.findByText(/Pozastavujem objavovanie nových ľudí/)).toBeTruthy();
+    expect(screen.getByText(/Aj po obnovení/)).toBeTruthy();
     expect(screen.queryByText(/Skryješ svoj profil z odporúčaní/)).toBeNull();
     mocks.rpc.mockResolvedValue({ data: true, error: null });
     fireEvent.click(screen.getByText("Pozastaviť a oznámiť"));
@@ -593,12 +594,24 @@ describe("ThreadScreen", () => {
 
   it("shows where to resume discovery when the pause shortcut is opened while already paused", async () => {
     mocks.question.partner_voice_path = "user-2/match-1_b";
-    mocks.rpc.mockResolvedValue({ data: true, error: null });
+    mocks.rpc.mockImplementation(async (name: string) => ({
+      data: name === "discovery_paused", error: null,
+    }));
     renderThread();
     fireEvent.click(await screen.findByLabelText("Pozastaviť objavovanie"));
     expect(await screen.findByText("Objavovanie obnovíš v Spojeniach.")).toBeTruthy();
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("mutual_discovery_pause", { p_match_id: "match-1" }));
+    expect(screen.queryByText("Obaja ste pozastavili objavovanie.")).toBeNull();
     expect(screen.queryByText("Pozastaviť a oznámiť")).toBeNull();
     expect(mocks.rpc).not.toHaveBeenCalledWith("set_discovery_pause", expect.anything());
+  });
+
+  it("shows a mutual pause only when confirmed for this conversation", async () => {
+    mocks.question.partner_voice_path = "user-2/match-1_b";
+    mocks.rpc.mockResolvedValue({ data: true, error: null });
+    renderThread();
+    expect(await screen.findByText("Obaja ste pozastavili objavovanie.")).toBeTruthy();
+    expect(mocks.rpc).toHaveBeenCalledWith("mutual_discovery_pause", { p_match_id: "match-1" });
   });
 
   it("reserves the waveform width for both directions, including old audio with unknown duration", async () => {
