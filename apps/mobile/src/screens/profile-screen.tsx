@@ -36,7 +36,6 @@ import {
   PRIORITY_CATEGORIES,
   PROFILE_PROMPTS,
   REFLECTION_MAX_LENGTH,
-  computeMatchCompatibility,
   featuredProfileAnswer,
   orderProfileVideoSlots,
   readProfileCustomization,
@@ -48,13 +47,11 @@ import { MotionPressable } from "@/components/motion-pressable";
 import { MusicSheet } from "@/components/music-sheet";
 import {
   formatMediaTime,
-  MatchCardIdentity,
-  ProfileCardDetails,
   ProfileDisclosure,
   VoiceIntroPlayer,
 } from "@/components/profile-card-details";
 import { ProfileAction, ProfileSheet } from "@/components/profile-sheet";
-import { ProfileVideoGrid } from "@/components/profile-visibility-preview";
+import { ProfileVisibilityPreview } from "@/components/profile-visibility-preview";
 import { ResonanceAvatar } from "@/components/resonance-avatar";
 import { StoryMomentsCard } from "@/components/story-moments-card";
 import { VideoRecorderModal } from "@/components/video-recorder-modal";
@@ -107,12 +104,17 @@ const mediaTile = {
   gap: 16,
   justifyContent: "space-between",
 } as const;
-const mediaLabel = { color: "#563c40", fontSize: 13, fontFamily: typography.emphasis };
-const mediaTitle = { color: illustration.ink, fontSize: 18, fontFamily: typography.title };
 
 function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUserProfile }) {
   const onDockScroll = useDockScroll("profile");
   const { palette, isDark, toggleTheme } = useAppTheme();
+  const mediaInk = isDark ? palette.foreground : illustration.ink;
+  const mediaLabel = {
+    color: isDark ? palette.mutedForeground : "#563c40",
+    fontSize: 13,
+    fontFamily: typography.emphasis,
+  };
+  const mediaTitle = { color: mediaInk, fontSize: 18, fontFamily: typography.title };
   const { setProfile } = useAuth();
   const updateOwnProfile = useCallback(
     (update: (current: AuthUserProfile) => AuthUserProfile) => {
@@ -147,7 +149,6 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const [sheetVisible, setSheetVisible] = useState(false);
   const [editorMode, setEditorMode] = useState<"edit" | "preview">("edit");
   const [editorSection, setEditorSection] = useState<"questions" | "moments">("questions");
-  const [consented, setConsented] = useState(false);
   const [otherAnswersOpen, setOtherAnswersOpen] = useState(false);
   const [recorderSlot, setRecorderSlot] = useState<number | null>(null);
   const [mediaBusy, setMediaBusy] = useState(false);
@@ -299,7 +300,6 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   ) {
     if (!saveQueue.current.pending && !saveQueue.current.running) setDraft(savedCustomization);
     setEditorMode(nextMode);
-    setConsented(false);
     setEditorSection(section);
     setMediaError("");
     openSheet("editor");
@@ -533,9 +533,19 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               {
                 label: isDark ? "Svetlý režim" : "Tmavý režim",
                 icon: isDark ? Sun : Moon,
-                action: toggleTheme,
+                action: () => {
+                  haptic("tap");
+                  toggleTheme();
+                },
               },
-              { label: "Nastavenia", icon: Settings, action: () => router.push("/settings") },
+              {
+                label: "Nastavenia",
+                icon: Settings,
+                action: () => {
+                  haptic("tap");
+                  router.push("/settings");
+                },
+              },
               { label: "Upraviť profil", icon: Pencil, action: () => openEditor("edit") },
             ] as const
           ).map(({ label, icon: Icon, action }) => (
@@ -543,10 +553,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               key={label}
               accessibilityRole="button"
               accessibilityLabel={label}
-              onPress={() => {
-                haptic("tap");
-                action();
-              }}
+              onPress={action}
               style={{
                 width: 44,
                 height: 44,
@@ -751,6 +758,14 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
           </View>
         </View>
 
+        <ProfileAction
+          label="Ako ma vidia ostatní?"
+          onPress={() => openEditor("preview")}
+          style={{ backgroundColor: palette.surface, minHeight: 48 }}
+        >
+          <Eye size={19} color={palette.accentInk} />
+        </ProfileAction>
+
         {momentsExpanded && (
           <Animated.View
             entering={
@@ -782,10 +797,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               ? `Odpovedať na otázku: ${nextUnanswered.question}`
               : "Upraviť profilové otázky"
           }
-          onPress={() => {
-            haptic("tap");
-            openEditor("edit", "questions");
-          }}
+          onPress={() => openEditor("edit", "questions")}
           style={{
             backgroundColor: palette.resonanceGlow,
             borderRadius: 22,
@@ -905,11 +917,11 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 onPress={() => openSheet("voice")}
                 style={{
                   ...mediaTile,
-                  backgroundColor: illustration.mint,
+                  backgroundColor: isDark ? palette.muted : illustration.mint,
                   borderBottomLeftRadius: 6,
                 }}
               >
-                <Mic size={26} color={illustration.ink} />
+                <Mic size={26} color={isDark ? palette.sage : mediaInk} />
                 <View style={{ gap: 4 }}>
                   <Text style={mediaLabel}>Hlasová vizitka</Text>
                   <Text style={mediaTitle}>
@@ -927,7 +939,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 onPress={() => openSheet("music")}
                 style={{
                   ...mediaTile,
-                  backgroundColor: illustration.peach,
+                  backgroundColor: isDark ? palette.secondary : illustration.peach,
                   borderBottomRightRadius: 6,
                 }}
               >
@@ -938,7 +950,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                     contentFit="cover"
                   />
                 ) : (
-                  <Music size={26} color={illustration.ink} />
+                  <Music size={26} color={isDark ? palette.accentInk : mediaInk} />
                 )}
                 <View style={{ gap: 4 }}>
                   <Text style={mediaLabel}>Spotify</Text>
@@ -972,34 +984,8 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   textAlign: "center",
                 }}
               >
-                Tvoja karta v Antidote
+                Tvoje výsledky
               </Text>
-              <MotionPressable
-                accessibilityRole="button"
-                accessibilityLabel="Zobraziť náhľad karty"
-                onPress={() => openEditor("preview")}
-                style={{
-                  backgroundColor: palette.foreground,
-                  borderRadius: 999,
-                  minHeight: 46,
-                  paddingHorizontal: 16,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 8,
-                }}
-              >
-                <Eye size={17} color={palette.background} />
-                <Text
-                  style={{
-                    color: palette.background,
-                    fontSize: 15,
-                    fontFamily: typography.strong,
-                  }}
-                >
-                  Zobraziť náhľad
-                </Text>
-              </MotionPressable>
               <View
                 style={{
                   paddingVertical: 8,
@@ -1182,7 +1168,16 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
       {sheet === "editor" && recorderSlot === null && (
         <ProfileSheet
-          title="Tvoj profil"
+          title={editorMode === "preview" ? "Ako ma vidia ostatní?" : "Tvoj profil"}
+          fullHeight
+          scrollKey={editorMode}
+          stickyHeader={modeButtons(["Upraviť", "Náhľad"], editorMode === "preview" ? 1 : 0, (index) => {
+            const next = index === 1 ? "preview" : "edit";
+            if (next === editorMode) return;
+            haptic("tap");
+            if (next === "preview") void flush();
+            setEditorMode(next);
+          })}
           visible={sheetVisible}
           onClosed={clearSheet}
           onClose={() => {
@@ -1192,11 +1187,6 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
           closeDisabled={mediaBusy}
         >
           {saveFeedback}
-          {modeButtons(["Upraviť", "Náhľad"], editorMode === "preview" ? 1 : 0, (index) => {
-            haptic("tap");
-            if (index === 1) void flush();
-            setEditorMode(index === 1 ? "preview" : "edit");
-          })}
           {editorMode === "edit" ? (
             editorSection === "moments" ? (
               <>
@@ -1210,50 +1200,15 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               </>
             )
           ) : (
-            <>
-              {modeButtons(["V Spojeniach", "Po súhlase"], consented ? 1 : 0, (index) => {
-                haptic("tap");
-                setConsented(index === 1);
-              })}
-              {consented ? (
-                <View style={{ gap: 10 }}>
-                  <Text style={mutedText}>
-                    Tvoje videá sa v rozhovore zobrazia, keď so zdieľaním súhlasíte obaja.
-                  </Text>
-                  <ProfileVideoGrid
-                    videos={filled.map((slot) => videos[slot])}
-                    name={profile.name}
-                    age={profile.age}
-                    prompt={featuredProfileAnswer(draft)}
-                  />
-                </View>
-              ) : (
-                <View style={panel}>
-                  <MatchCardIdentity
-                    name={profile.name}
-                    age={profile.age}
-                    city={profile.city}
-                    seed={ownerId}
-                  />
-                  <ProfileCardDetails
-                    answer={featuredProfileAnswer(draft)}
-                    prompt={draft.featuredPrompt}
-                    favoriteSong={profile.favoriteSong}
-                    voiceIntroUrl={resolvedVoiceIntroUrl}
-                    voiceIntroDuration={profile.voiceIntroDuration}
-                    voiceIntroLoading={voiceFallbackQuery.isLoading}
-                    compatibility={computeMatchCompatibility({
-                      viewerPriorities: profile.priorityDistribution,
-                      viewerTopPriority: profile.topPriority,
-                      candidatePriorities: profile.priorityDistribution,
-                      candidateTopPriority: profile.topPriority,
-                      viewerSong: profile.favoriteSong,
-                      candidateSong: profile.favoriteSong,
-                    })}
-                  />
-                </View>
-              )}
-            </>
+            <ProfileVisibilityPreview
+              ownerId={ownerId}
+              profile={profile}
+              answer={featuredProfileAnswer(draft)}
+              prompt={draft.featuredPrompt}
+              videos={filled.map((slot) => videos[slot])}
+              voiceIntroUrl={resolvedVoiceIntroUrl}
+              voiceIntroLoading={voiceFallbackQuery.isLoading}
+            />
           )}
         </ProfileSheet>
       )}

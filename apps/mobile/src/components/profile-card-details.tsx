@@ -12,6 +12,7 @@ import {
 } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
+import Animated, { FadeInUp, ReduceMotion } from "react-native-reanimated";
 import { useFocusEffect } from "expo-router";
 import {
   profilePromptQuestion,
@@ -19,6 +20,7 @@ import {
   type MatchCompatibility,
 } from "@antidote/shared";
 import { CompatibilitySummary } from "@/components/compatibility-summary";
+import { MotionPressable } from "@/components/motion-pressable";
 import { ResonanceAvatar } from "@/components/resonance-avatar";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
@@ -103,7 +105,7 @@ export function ProfileDisclosure({
   const { palette } = useAppTheme();
   const Icon = open ? ChevronUp : ChevronDown;
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
       onPress={onPress}
@@ -119,7 +121,7 @@ export function ProfileDisclosure({
         {title}
       </Text>
       <Icon size={18} color={palette.mutedForeground} />
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -511,6 +513,19 @@ export function ProfileSong({
   );
 }
 
+const detailsEntrance = FadeInUp.duration(170)
+  .withInitialValues({ opacity: 0.4, transform: [{ translateY: -8 }] })
+  .reduceMotion(ReduceMotion.System);
+
+function ProfileDetailsReveal({ children, expanded }: { children: ReactNode; expanded: boolean }) {
+  if (!expanded) return <>{children}</>;
+  return (
+    <Animated.View entering={detailsEntrance} style={{ gap: 14 }}>
+      {children}
+    </Animated.View>
+  );
+}
+
 export function ProfileCardDetails({
   answer,
   prompt,
@@ -597,7 +612,7 @@ export function ProfileCardDetails({
           title={hasCommonGround ? "Čo máme spoločné?" : map ? "Naše priority" : "Viac o profile"}
           open={detailOpen}
           onPress={() => {
-            haptic("tap");
+            haptic("tick");
             if (detailOpen) {
               pause.current.song?.();
               delete pause.current.song;
@@ -607,7 +622,7 @@ export function ProfileCardDetails({
         />
       )}
       {(!opener || detailOpen) && (
-        <>
+        <ProfileDetailsReveal expanded={detailOpen}>
           {compatibility && <CompatibilitySummary compatibility={compatibility} />}
           {map && compatibility && (
             <View style={{ gap: 14 }}>
@@ -692,7 +707,7 @@ export function ProfileCardDetails({
               }}
             />
           )}
-        </>
+        </ProfileDetailsReveal>
       )}
       {opener && <View style={{ marginTop: "auto" }}>{opener}</View>}
     </>

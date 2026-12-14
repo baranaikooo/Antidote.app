@@ -6,6 +6,7 @@ import { DiscoverScreen } from "./discover-screen";
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
+  haptic: vi.fn(),
   push: vi.fn(),
   profile: {
     id: "user-1",
@@ -56,7 +57,10 @@ vi.mock("lucide-react-native", () => {
 });
 vi.mock("react-native", () => {
   const View = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
-  const Text = ({ children }: { children?: React.ReactNode }) => <span>{children}</span>;
+  const Text = ({ children, accessibilityLabel, accessibilityLiveRegion }: React.PropsWithChildren<{
+    accessibilityLabel?: string;
+    accessibilityLiveRegion?: "polite";
+  }>) => <span aria-label={accessibilityLabel} aria-live={accessibilityLiveRegion}>{children}</span>;
   const ScrollView = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
   return {
     useWindowDimensions: () => ({ fontScale: 1 }),
@@ -86,14 +90,23 @@ vi.mock("react-native-reanimated", () => ({
     ScrollView: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
     View: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   },
-  FadeInLeft: { duration: () => ({ reduceMotion: () => ({}) }) },
-  FadeInRight: { duration: () => ({ reduceMotion: () => ({}) }) },
+  Easing: { bezier: vi.fn() },
+  FadeInLeft: entrance(),
+  FadeInRight: entrance(),
   ReduceMotion: { System: "system" },
   useAnimatedStyle: () => ({}),
   useReducedMotion: () => false,
   useSharedValue: (v: number) => ({ get: () => v, set: vi.fn() }),
   withSpring: (v: number) => v,
 }));
+function entrance() {
+  return {
+    duration: vi.fn().mockReturnThis(),
+    withInitialValues: vi.fn().mockReturnThis(),
+    easing: vi.fn().mockReturnThis(),
+    reduceMotion: vi.fn().mockReturnThis(),
+  };
+}
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -150,7 +163,7 @@ vi.mock("@/lib/conversations", () => ({
   fetchConversationPartners: () => Promise.resolve([]),
   reportDiscoveredProfile: vi.fn(),
 }));
-vi.mock("@/lib/haptics", () => ({ useHaptic: () => vi.fn() }));
+vi.mock("@/lib/haptics", () => ({ useHaptic: () => mocks.haptic }));
 vi.mock("@/lib/startup-permissions", () => ({
   useRefreshLocation: () => mocks.refreshLocation,
 }));
@@ -195,6 +208,7 @@ function renderDiscover() {
 describe("DiscoverScreen", () => {
   beforeEach(() => {
     mocks.navigate.mockReset();
+    mocks.haptic.mockReset();
     mocks.push.mockReset();
     mocks.profile.radiusKm = 250;
     mocks.profile.orientation = "bi";
@@ -296,7 +310,9 @@ describe("DiscoverScreen", () => {
     await screen.findByText("Adam");
     expect(screen.getByText("Dnešný výber · 1 z 3")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Ďalší profil"));
+    expect(screen.getByLabelText("Profil 2 z 3, Boris").getAttribute("aria-live")).toBe("polite");
     fireEvent.click(screen.getByLabelText("Ďalší profil"));
+    expect(mocks.haptic.mock.calls).toEqual([["tick"], ["tick"]]);
     expect(screen.getByText("Cyril")).toBeTruthy();
     expect(screen.getByText("Tu sa končí dnešný výber.")).toBeTruthy();
   });
