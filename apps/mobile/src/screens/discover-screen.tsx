@@ -28,6 +28,7 @@ import {
 } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
+  Easing,
   FadeInLeft,
   FadeInRight,
   ReduceMotion,
@@ -70,8 +71,15 @@ const WORLDWIDE_RADIUS = 500;
 const MIN_SEARCH_RADIUS = 5;
 const SEARCH_RADIUS_STEP = 5;
 const DAILY_PROFILE_LIMIT = 3;
-const cardEntranceRight = FadeInRight.duration(150).reduceMotion(ReduceMotion.System);
-const cardEntranceLeft = FadeInLeft.duration(150).reduceMotion(ReduceMotion.System);
+const cardEase = Easing.bezier(0.23, 1, 0.32, 1);
+const cardEntranceRight = FadeInRight.duration(210)
+  .withInitialValues({ opacity: 0.5, transform: [{ translateX: 24 }] })
+  .easing(cardEase)
+  .reduceMotion(ReduceMotion.System);
+const cardEntranceLeft = FadeInLeft.duration(210)
+  .withInitialValues({ opacity: 0.5, transform: [{ translateX: -24 }] })
+  .easing(cardEase)
+  .reduceMotion(ReduceMotion.System);
 const SEARCH_TARGETS = [
   { value: "male", label: "Mužov" },
   { value: "female", label: "Ženy" },
@@ -101,7 +109,10 @@ export function DiscoverScreen() {
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
   const dragX = useSharedValue(0);
-  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateX: dragX.get() }] }));
+  const dragStyle = useAnimatedStyle(() => {
+    const distance = dragX.get();
+    return { transform: [{ translateX: distance }, { scale: 1 - Math.abs(distance) * 0.0005 }] };
+  });
   const savedRadius = normalizeSearchRadius(profile?.radiusKm ?? WORLDWIDE_RADIUS);
   const savedOrientation = profile?.orientation ?? "bi";
   const savedVerifiedOnly = Boolean(profile?.verifiedOnly);
@@ -191,7 +202,7 @@ export function DiscoverScreen() {
 
   function selectProfile(position: number) {
     if (position === activeIndex || position < 0 || position >= candidates.length) return;
-    haptic("tap");
+    haptic("tick");
     setOpenError(false);
     setForward(position > activeIndex);
     setIndex(position);
@@ -555,6 +566,7 @@ export function DiscoverScreen() {
                 </MotionPressable>
                 <View style={{ flex: 1, alignItems: "center", gap: 7 }}>
                   <Text
+                    accessibilityLiveRegion="polite"
                     accessibilityLabel={`Profil ${activeIndex + 1} z ${candidates.length}, ${current.name}`}
                     style={{ color: palette.foreground, fontFamily: typography.emphasis, textAlign: "center" }}
                   >
@@ -588,7 +600,7 @@ export function DiscoverScreen() {
             <Animated.View
               key={current.id}
               style={{ flexGrow: 1 }}
-              entering={forward ? cardEntranceRight : cardEntranceLeft}
+              entering={reduceMotion ? undefined : forward ? cardEntranceRight : cardEntranceLeft}
             >
               <GestureDetector gesture={swipe} touchAction="pan-y">
                 <Animated.View

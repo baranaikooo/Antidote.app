@@ -66,22 +66,28 @@ async function loadVerification(action: "status" | "start" | "withdraw") {
   return data;
 }
 
+const verificationKey = (userId: string) => ["didit-live", userId];
+
+export function useLivenessStatus(userId: string) {
+  return useQuery({
+    queryKey: verificationKey(userId),
+    retry: false,
+    gcTime: 0,
+    queryFn: () => loadVerification("status"),
+  });
+}
+
 export function ProfileLivenessVerification({ userId }: { userId: string }) {
   const { palette } = useAppTheme();
   const haptic = useHaptic();
-  const queryKey = ["didit-live", userId];
+  const queryKey = verificationKey(userId);
   const queryClient = useQueryClient();
   const [consent, setConsent] = useState(false);
   const [confirmWithdrawal, setConfirmWithdrawal] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
   const [opening, setOpening] = useState(false);
   const browserOpen = useRef(false);
-  const status = useQuery({
-    queryKey,
-    retry: false,
-    gcTime: 0,
-    queryFn: () => loadVerification("status"),
-  });
+  const status = useLivenessStatus(userId);
   const { refetch } = status;
   const finishVerification = useCallback(() => {
     if (!browserOpen.current) return;

@@ -1,189 +1,96 @@
-import { useEvent } from "expo";
-import { useFocusEffect } from "expo-router";
-import { useVideoPlayer, VideoView } from "expo-video";
-import { useQuery } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import type { UserProfile } from "@antidote/shared";
-import {
-  formatMediaTime,
-  MatchCardIdentity,
-  ProfileDisclosure,
-} from "@/components/profile-card-details";
+import type { ProfilePrompt, UserProfile } from "@antidote/shared";
+import { Eye, Lock } from "lucide-react-native";
+import { useState } from "react";
+import { Text, View } from "react-native";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+import { useLivenessStatus } from "@/components/didit-verification";
+import { MatchCardIdentity, ProfileCardDetails } from "@/components/profile-card-details";
+import { ProfileAction } from "@/components/profile-sheet";
 import { StoryMomentsCard } from "@/components/story-moments-card";
-import { fetchSharedProfileVideos } from "@/lib/conversations";
 import { useHaptic } from "@/lib/haptics";
-import { SNIPPET_BUFFER, toCachedVideoSource } from "@/lib/snippet-video-limits";
 import { useAppTheme } from "@/lib/theme-context";
+import { typography } from "@/typography";
 
-export function ProfileClip({ url, label }: { url: string; label: string }) {
-  const { palette } = useAppTheme();
-  const player = useVideoPlayer(toCachedVideoSource(url), (clip) => {
-    clip.bufferOptions = SNIPPET_BUFFER;
-  });
-  useFocusEffect(
-    useCallback(() => {
-      return () => player.pause();
-    }, [player]),
-  );
-  const metadata = useEvent(player, "sourceLoad");
-  const status = useEvent(player, "statusChange");
-  const duration = metadata?.duration ?? player.duration;
-  return (
-    <View style={{ gap: 4 }}>
-      <View
-        accessibilityLabel={label}
-        style={{
-          borderRadius: 18,
-          borderCurve: "continuous",
-          overflow: "hidden",
-          backgroundColor: "#151214",
-          aspectRatio: 4 / 5,
-        }}
-      >
-        <VideoView
-          player={player}
-          nativeControls
-          surfaceType="textureView"
-          style={{ width: "100%", height: "100%" }}
-        />
-      </View>
-      {status?.status === "error" ? (
-        <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-          Video sa nepodarilo načítať.
-        </Text>
-      ) : Number.isFinite(duration) && duration > 0 ? (
-        <Text
-          style={{ color: palette.mutedForeground, fontSize: 12, fontVariant: ["tabular-nums"] }}
-        >
-          {formatMediaTime(duration)}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-export function ProfileVideoGrid({
-  videos,
-  name,
-  age,
-  prompt,
-}: {
-  videos: string[];
-  name?: string | null;
-  age?: number | null;
-  prompt?: string | null;
-}) {
-  return <StoryMomentsCard videos={videos} name={name} age={age} prompt={prompt} />;
-}
+const reveal = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 
 export function ProfileVisibilityPreview({
-  user,
-  initiallyOpen = false,
+  ownerId,
+  profile,
+  answer,
+  prompt,
+  videos,
+  voiceIntroUrl,
+  voiceIntroLoading,
 }: {
-  user: Pick<
-    UserProfile,
-    "id" | "name" | "age" | "city" | "videoUrls" | "customization" | "sharedReflection"
-  >;
-  initiallyOpen?: boolean;
+  ownerId: string;
+  profile: Pick<UserProfile, "name" | "age" | "city" | "favoriteSong" | "voiceIntroDuration">;
+  answer?: string | null;
+  prompt?: ProfilePrompt | null;
+  videos: string[];
+  voiceIntroUrl?: string | null;
+  voiceIntroLoading?: boolean;
 }) {
   const { palette } = useAppTheme();
   const haptic = useHaptic();
-  const [open, setOpen] = useState(initiallyOpen);
-  const [showConsented, setShowConsented] = useState(false);
-  const videos = useQuery({
-    queryKey: [
-      "profile-visibility-videos",
-      user.id,
-      user.videoUrls,
-      user.customization?.videoOrder,
-    ],
-    queryFn: () => fetchSharedProfileVideos(user.id!, user.id!),
-    enabled: Boolean(open && showConsented && user.id),
-    staleTime: 60_000,
-    gcTime: 4 * 60_000,
-  });
+  const verification = useLivenessStatus(ownerId);
+  const [showVideos, setShowVideos] = useState(false);
+  const showing = showVideos && videos.length > 0;
+  const caption = { color: palette.mutedForeground, fontSize: 14, lineHeight: 20 };
+  const heading = { color: palette.foreground, fontFamily: typography.title, fontSize: 19 };
+
   return (
-    <View
-      style={{
-        borderRadius: 24,
-        borderCurve: "continuous",
-        backgroundColor: palette.surface,
-        paddingHorizontal: 14,
-        paddingVertical: 6,
-      }}
-    >
-      <ProfileDisclosure
-        title="Takto ťa uvidia ostatní"
-        open={open}
-        onPress={() => {
-          haptic("tap");
-          setOpen(!open);
-        }}
-      />
-      {open && (
-        <View style={{ gap: 12, paddingBottom: 8 }}>
-          <View style={{ flexDirection: "row", gap: 6 }}>
-            {["Karta v Spojeniach", "Po vzájomnom súhlase"].map((label, index) => {
-              const selected = showConsented === Boolean(index);
-              return (
-                <Pressable
-                  key={label}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() => {
-                    haptic("tap");
-                    setShowConsented(Boolean(index));
-                  }}
-                  style={{
-                    flex: 1,
-                    minHeight: 44,
-                    padding: 8,
-                    justifyContent: "center",
-                    borderRadius: 14,
-                    backgroundColor: selected ? palette.foreground : palette.muted,
-                  }}
-                >
-                  <Text
-                    style={{
-                      textAlign: "center",
-                      color: selected ? palette.background : palette.foreground,
-                      fontWeight: "700",
-                    }}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+    <Animated.View key={showing ? "videos" : "card"} entering={reveal} style={{ gap: 14 }}>
+      {showing ? (
+        <>
+          <Text accessibilityRole="header" style={heading}>Po vzájomnom súhlase</Text>
+          <Text style={caption}>Toto je len ukážka. Videá tým s nikým nezdieľaš.</Text>
+          <StoryMomentsCard videos={videos} name={profile.name} age={profile.age} prompt={answer} />
+        </>
+      ) : (
+        <>
+          <Text accessibilityRole="header" style={heading}>V Spojeniach</Text>
+          <View style={{ backgroundColor: palette.background, padding: 18, borderRadius: 24, gap: 14 }}>
+            <MatchCardIdentity
+              prominent
+              name={profile.name}
+              age={profile.age}
+              city={profile.city}
+              seed={ownerId}
+              verified={verification.data?.state === "verified"}
+            />
+            <ProfileCardDetails
+              answer={answer}
+              prompt={prompt}
+              favoriteSong={profile.favoriteSong}
+              voiceIntroUrl={voiceIntroUrl}
+              voiceIntroDuration={profile.voiceIntroDuration}
+              voiceIntroLoading={voiceIntroLoading}
+            />
           </View>
-          {showConsented ? (
-            <View style={{ gap: 10 }}>
-              <Text style={{ color: palette.mutedForeground }}>
-                Tvoje videá sa v rozhovore zobrazia, keď so zdieľaním súhlasíte obaja.
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Lock size={20} color={palette.accentInk} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={heading}>Videá</Text>
+              <Text style={caption}>
+                {videos.length
+                  ? "Na karte ich nevidno. V rozhovore sa ukážu, až keď obaja súhlasíte."
+                  : "Zatiaľ nemáš žiadne videá."}
               </Text>
-              {videos.isLoading ? (
-                <ActivityIndicator accessibilityLabel="Načítavam videá" color={palette.accent} />
-              ) : videos.isError ? (
-                <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                  Náhľad videí sa nepodarilo načítať.
-                </Text>
-              ) : (
-                <ProfileVideoGrid
-                  videos={videos.data ?? []}
-                  name={user.name}
-                  age={user.age}
-                  prompt={user.sharedReflection}
-                />
-              )}
             </View>
-          ) : (
-            <View style={{ borderRadius: 20, backgroundColor: palette.muted, padding: 14, gap: 10 }}>
-              <MatchCardIdentity name={user.name} age={user.age} city={user.city} />
-            </View>
-          )}
-        </View>
+          </View>
+        </>
       )}
-    </View>
+      {videos.length > 0 && (
+        <ProfileAction
+          label={showing ? "Späť na kartu" : "Náhľad po súhlase"}
+          onPress={() => {
+            haptic("tap");
+            setShowVideos(!showing);
+          }}
+        >
+          <Eye size={18} color={palette.foreground} />
+        </ProfileAction>
+      )}
+    </Animated.View>
   );
 }

@@ -89,6 +89,7 @@ export function ProfileSheet({
   onClosed,
   closeDisabled = false,
   fullHeight = false,
+  scrollKey,
   stickyHeader,
   children,
 }: {
@@ -98,6 +99,7 @@ export function ProfileSheet({
   onClosed: () => void;
   closeDisabled?: boolean;
   fullHeight?: boolean;
+  scrollKey?: string;
   stickyHeader?: ReactNode;
   children: ReactNode;
 }) {
@@ -177,6 +179,7 @@ export function ProfileSheet({
           </View>
         )}
         <ScrollView
+          key={scrollKey}
           style={fullHeight ? { flex: 1 } : undefined}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"

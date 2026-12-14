@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
   const replace = vi.fn();
   const seekTo = vi.fn();
   return {
+    haptic: vi.fn(),
     setAudioModeAsync: vi.fn(),
     play,
     pause,
@@ -42,6 +43,14 @@ vi.mock("react-native", () => ({
     <div aria-label={accessibilityLabel}>{children}</div>
   ),
 }));
+vi.mock("@/components/motion-pressable", async () => ({
+  MotionPressable: (await import("react-native")).Pressable,
+}));
+vi.mock("react-native-reanimated", () => ({
+  default: { View: ({ children }: React.PropsWithChildren) => <div>{children}</div> },
+  FadeInUp: { duration: () => ({ withInitialValues: () => ({ reduceMotion: () => ({}) }) }) },
+  ReduceMotion: { System: "system" },
+}));
 vi.mock("lucide-react-native", () => ({
   ChevronDown: () => null,
   ChevronUp: () => null,
@@ -63,7 +72,7 @@ vi.mock("expo-audio", () => ({
 }));
 vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("expo-router", () => ({ useFocusEffect: () => {} }));
-vi.mock("@/lib/haptics", () => ({ useHaptic: () => () => {} }));
+vi.mock("@/lib/haptics", () => ({ useHaptic: () => mocks.haptic }));
 vi.mock("@/lib/theme-context", () => ({ useAppTheme: () => ({ palette: {} }) }));
 vi.mock("@/components/resonance-avatar", () => ({ ResonanceAvatar: () => null }));
 
@@ -94,6 +103,9 @@ it("shows both priority distributions, including zeros, only when expanded", () 
   fireEvent.click(screen.getByText("Čo máme spoločné?"));
   expect(screen.getByText("Zhoda priorít · 70 %")).toBeTruthy();
   expect(screen.getByLabelText("Kariéra. Ty 2 z 5, druhý profil 0 z 5")).toBeTruthy();
+  fireEvent.click(screen.getByText("Čo máme spoločné?"));
+  expect(screen.queryByText("Kariéra")).toBeNull();
+  expect(mocks.haptic.mock.calls).toEqual([["tick"], ["tick"]]);
 });
 
 it("does not imply shared values when only one profile has answers", () => {
