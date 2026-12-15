@@ -2,7 +2,7 @@ import React from "react";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { computeMatchCompatibility } from "@antidote/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ProfileCardDetails, useProfileAudio } from "./profile-card-details";
+import { ProfileName, ProfileCardDetails, useProfileAudio } from "./profile-card-details";
 
 const mocks = vi.hoisted(() => {
   const play = vi.fn();
@@ -182,4 +182,16 @@ describe("useProfileAudio", () => {
     expect(mocks.replace).not.toHaveBeenCalled();
     expect(mocks.play).toHaveBeenCalledTimes(1);
   });
+});
+
+it("keeps the owner's name and age visible and updates the badge when verification changes", () => {
+  const name = "Daniela, 30";
+  const { rerender } = render(<ProfileName name={name} verified={false} />);
+  expect(screen.getByText(name)).toBeTruthy();
+  expect(screen.queryByLabelText("Overený profil")).toBeNull();
+  rerender(<ProfileName name={name} verified />);
+  expect(screen.getByLabelText("Overený profil")).toBeTruthy();
+  rerender(<ProfileName name={name} verified={false} />);
+  expect(screen.queryByLabelText("Overený profil")).toBeNull();
+  expect(screen.getByText(name)).toBeTruthy();
 });

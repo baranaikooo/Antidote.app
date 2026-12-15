@@ -26,6 +26,53 @@ import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
+export function ProfileName({
+  name,
+  verified,
+  fontSize = 30,
+}: {
+  name: string;
+  verified: boolean;
+  fontSize?: number;
+}) {
+  const { palette } = useAppTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+      <Text
+        accessibilityRole="header"
+        style={{
+          color: palette.foreground,
+          fontSize,
+          flexShrink: 1,
+          fontFamily: typography.title,
+        }}
+      >
+        {name}
+      </Text>
+      {verified && (
+        <View
+          accessible
+          accessibilityLabel="Overený profil"
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 4,
+            backgroundColor: palette.resonanceGlow,
+            borderRadius: 999,
+            paddingHorizontal: 8,
+            paddingVertical: 3,
+          }}
+        >
+          <ShieldCheck size={13} color={palette.accentInk} />
+          <Text style={{ color: palette.accentInk, fontSize: 11, fontWeight: "700" }}>
+            Overený
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 export function MatchCardIdentity({
   name,
   age,
@@ -53,38 +100,7 @@ export function MatchCardIdentity({
     <View style={{ flexDirection: "row", alignItems: prominent ? "center" : "flex-end", gap: 12 }}>
       <ResonanceAvatar name={name} seed={seed || name} size={prominent ? 72 : 48} />
       <View style={{ flex: 1, gap: 3 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <Text
-            accessibilityRole="header"
-            style={{
-              color: palette.foreground,
-              fontSize: prominent ? 32 : 24,
-              flexShrink: 1,
-              fontFamily: typography.title,
-            }}
-          >
-            {name}
-          </Text>
-          {verified && (
-            <View
-              accessibilityLabel="Overený profil"
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 4,
-                backgroundColor: palette.resonanceGlow,
-                borderRadius: 999,
-                paddingHorizontal: 8,
-                paddingVertical: 3,
-              }}
-            >
-              <ShieldCheck size={13} color={palette.accentInk} />
-              <Text style={{ color: palette.accentInk, fontSize: 11, fontWeight: "700" }}>
-                Overený
-              </Text>
-            </View>
-          )}
-        </View>
+        <ProfileName name={name} verified={verified} fontSize={prominent ? 32 : 24} />
         {!!details.length && (
           <Text style={{ color: palette.mutedForeground }}>{details.join(" · ")}</Text>
         )}
