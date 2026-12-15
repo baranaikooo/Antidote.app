@@ -296,8 +296,8 @@ export function DiscoverScreen() {
 
   async function enableLocation() {
     if (locating) return;
-    haptic("tap");
     if (locationBlocked) {
+      haptic("tap");
       setLocationError(false);
       try {
         await Linking.openSettings();
@@ -940,7 +940,8 @@ export function DiscoverScreen() {
                   accessibilityState={{ selected }}
                   disabled={savingFilters}
                   onPress={() => {
-                    haptic("tap");
+                    if (selected) return;
+                    haptic("tick");
                     setDraftOrientation(orientation);
                   }}
                   style={{
@@ -985,7 +986,7 @@ export function DiscoverScreen() {
               value={draftVerifiedOnly}
               disabled={savingFilters}
               onValueChange={(value) => {
-                haptic("tap");
+                haptic("tick");
                 setDraftVerifiedOnly(value);
               }}
             />

@@ -407,7 +407,7 @@ export function StoryMomentsCard({
   const goPrev = useCallback(() => {
     if (!items.length) return;
     if (activeIndex > 0) {
-      haptic("tap");
+      haptic("tick");
       setRawIndex(activeIndex - 1);
       return;
     }
@@ -417,7 +417,7 @@ export function StoryMomentsCard({
       return;
     }
     if (items.length > 1) {
-      haptic("tap");
+      haptic("tick");
       setRawIndex(items.length - 1);
     }
   }, [activeIndex, haptic, items.length, onPrevProfile]);
@@ -425,7 +425,7 @@ export function StoryMomentsCard({
   const goNext = useCallback(() => {
     if (!items.length) return;
     if (activeIndex < items.length - 1) {
-      haptic("tap");
+      haptic("tick");
       setRawIndex(activeIndex + 1);
       return;
     }
@@ -435,7 +435,7 @@ export function StoryMomentsCard({
       return;
     }
     if (items.length > 1) {
-      haptic("tap");
+      haptic("tick");
       setRawIndex(0);
     }
   }, [activeIndex, haptic, items.length, onNextProfile]);
@@ -825,7 +825,6 @@ export function StoryMomentsCard({
                 hitSlop={6}
                 onPress={() => {
                   if (isLead || busy) return;
-                  haptic("tap");
                   onSetLead(activeItem.slot);
                   setRawIndex(0);
                 }}
@@ -1026,7 +1025,7 @@ export function StoryMomentsCard({
                 accessibilityState={{ selected: !muted }}
                 hitSlop={8}
                 onPress={() => {
-                  haptic("tap");
+                  haptic("tick");
                   setMuted((prev) => !prev);
                 }}
                 style={{

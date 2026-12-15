@@ -183,17 +183,19 @@ export function VideoRecorderModal({
   const stopRecording = () => {
     if (phase !== "recording") return;
     cameraRef.current?.stopRecording();
+    haptic("tap");
   };
 
   const acceptClip = async () => {
     if (slotIndex === null || !recordedUri || phase === "saving") return;
-    haptic("success");
     setPhase("saving");
     setErrorMsg(null);
     try {
       await onCapture(slotIndex, recordedUri);
+      haptic("success");
       onClose();
     } catch (err) {
+      haptic("error");
       setPhase("review");
       setErrorMsg(err instanceof Error ? err.message : "Video sa nepodarilo uložiť.");
     }

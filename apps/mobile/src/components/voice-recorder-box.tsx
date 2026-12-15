@@ -136,6 +136,7 @@ export function VoiceRecorderBox({
       await recorder.prepareToRecordAsync();
       if (mounted.current) recorder.record();
     } catch {
+      haptic("error");
       setErrorMsg("Nahrávanie sa nepodarilo spustiť. Skús to znova.");
       await setAudioModeAsync(playbackMode).catch(() => {});
       recordingMode.current = false;
@@ -155,6 +156,7 @@ export function VoiceRecorderBox({
         Math.min(maxSeconds, Math.round(recorder.getStatus().durationMillis / 1000)),
       );
       await recorder.stop();
+      if (mounted.current) haptic(keep ? "tap" : "warning");
       if (mounted.current && keep && recorder.uri) {
         setUri(recorder.uri);
         setDuration(length);
@@ -166,6 +168,7 @@ export function VoiceRecorderBox({
         }
       }
     } catch {
+      haptic("error");
       setErrorMsg("Nahrávanie sa prerušilo. Skús to znova.");
     } finally {
       await setAudioModeAsync(playbackMode).catch(() => {});

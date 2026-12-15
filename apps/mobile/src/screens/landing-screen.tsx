@@ -145,7 +145,7 @@ export function LandingScreen() {
           </View>
           <MotionPressable
             onPress={() => {
-              haptic("tap");
+              haptic("tick");
               toggleTheme();
             }}
             accessibilityLabel={isDark ? "Prepnúť na svetlý vzhľad" : "Prepnúť na tmavý vzhľad"}
@@ -198,7 +198,8 @@ export function LandingScreen() {
                 <MotionPressable
                   key={value}
                   onPress={() => {
-                    haptic("medium");
+                    if (selected) return;
+                    haptic("tick");
                     setChoice(value);
                   }}
                   accessibilityRole="radio"

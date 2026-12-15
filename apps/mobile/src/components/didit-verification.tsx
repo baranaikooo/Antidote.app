@@ -222,7 +222,7 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
               accessibilityLabel="Súhlas so spracovaním selfie a biometrickou analýzou"
               value={consent}
               onValueChange={(next) => {
-                haptic("tap");
+                haptic("tick");
                 setConsent(next);
               }}
               disabled={busy}

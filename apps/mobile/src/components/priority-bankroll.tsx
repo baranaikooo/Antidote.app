@@ -61,7 +61,7 @@ export function PriorityBankroll({
   function adjust(id: Category, step: -1 | 1) {
     const next = tokens[id] + step;
     if (next < 0 || next > 5 || (step === 1 && remaining === 0)) return;
-    haptic("tap");
+    haptic("tick");
     update({ ...tokens, [id]: next });
   }
 

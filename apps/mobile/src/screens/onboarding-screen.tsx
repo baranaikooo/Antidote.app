@@ -409,8 +409,8 @@ export function OnboardingScreen({ userId }: { userId: string }) {
     if (profileStep === 2 && age === null) return warn("Zadaj dátum narodenia.");
     if (profileStep === 3 && (age === null || age < 18 || age > 99))
       return warn("Skontroluj dátum narodenia. Zadaný vek musí byť od 18 do 99 rokov.");
-    haptic("tap");
     if (profileStep < 4) {
+      haptic("tap");
       update({ profileStep: profileStep + 1 });
       return;
     }
@@ -709,7 +709,8 @@ export function OnboardingScreen({ userId }: { userId: string }) {
               accessibilityRole="radio"
               accessibilityState={{ checked: selected === value }}
               onPress={() => {
-                haptic("tap");
+                if (selected === value) return;
+                haptic("tick");
                 onSelect(value);
               }}
               style={{
@@ -1151,7 +1152,8 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                         accessibilityRole="radio"
                         accessibilityState={{ checked: chosen }}
                         onPress={() => {
-                          haptic("tap");
+                          if (chosen) return;
+                          haptic("tick");
                           setMirrorChoice(index);
                         }}
                         style={{

@@ -180,7 +180,7 @@ export function GlassDock({
                   canPreventDefault: true,
                 });
                 if (!active && !event.defaultPrevented) {
-                  haptic("tap");
+                  haptic("tick");
                   navigateToTab(route.key);
                 }
               }}
