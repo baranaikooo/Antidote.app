@@ -42,12 +42,13 @@ import {
   type ProfileCustomization,
   type ProfilePrompt,
 } from "@antidote/shared";
-import { ProfileLivenessVerification } from "@/components/didit-verification";
+import { ProfileLivenessVerification, useLivenessStatus } from "@/components/didit-verification";
 import { MotionPressable } from "@/components/motion-pressable";
 import { MusicSheet } from "@/components/music-sheet";
 import {
   formatMediaTime,
   ProfileDisclosure,
+  ProfileName,
   VoiceIntroPlayer,
 } from "@/components/profile-card-details";
 import { ProfileAction, ProfileSheet } from "@/components/profile-sheet";
@@ -107,6 +108,7 @@ const mediaTile = {
 
 function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUserProfile }) {
   const onDockScroll = useDockScroll("profile");
+  const verification = useLivenessStatus(ownerId);
   const { palette, isDark, toggleTheme } = useAppTheme();
   const mediaInk = isDark ? palette.foreground : illustration.ink;
   const mediaLabel = {
@@ -683,18 +685,10 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
           </MotionPressable>
 
           <View style={{ flex: 1, gap: 8 }}>
-            <Text
-              accessibilityRole="header"
-              style={{
-                color: palette.foreground,
-                fontSize: 30,
-                fontFamily: typography.title,
-                letterSpacing: -0.4,
-              }}
-            >
-              {profile.name}
-              {profile.age > 0 ? `, ${profile.age}` : ""}
-            </Text>
+            <ProfileName
+              name={profile.age > 0 ? `${profile.name}, ${profile.age}` : profile.name}
+              verified={verification.data?.state === "verified"}
+            />
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               <View
                 style={{
