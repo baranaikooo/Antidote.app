@@ -222,7 +222,8 @@ export function MessagesScreen() {
               accessibilityRole="button"
               accessibilityState={{ selected: !unreadOnly }}
               onPress={() => {
-                haptic("tap");
+                if (!unreadOnly) return;
+                haptic("tick");
                 setUnreadOnly(false);
               }}
               style={{
@@ -247,7 +248,8 @@ export function MessagesScreen() {
               accessibilityRole="button"
               accessibilityState={{ selected: unreadOnly }}
               onPress={() => {
-                haptic("tap");
+                if (unreadOnly) return;
+                haptic("tick");
                 setUnreadOnly(true);
               }}
               style={{
@@ -352,7 +354,7 @@ export function MessagesScreen() {
           <MotionPressable
             accessibilityRole="button"
             onPress={() => {
-              haptic("tap");
+              haptic("tick");
               setUnreadOnly(false);
             }}
             style={{

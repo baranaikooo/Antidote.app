@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   error: null as string | null,
 }));
 
+vi.mock("@/lib/haptics", () => ({ useHaptic: () => vi.fn() }));
 vi.mock("expo-audio", () => ({
   getRecordingPermissionsAsync: vi.fn().mockResolvedValue({ granted: false }),
   setAudioModeAsync: mocks.setAudioMode,

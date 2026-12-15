@@ -12,6 +12,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "
 import { kv } from "@/lib/storage";
 import { signChatVoice } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
+import { useHaptic } from "@/lib/haptics";
 
 const WAVEFORM_BAR_COUNT = 28;
 const STATUS_INTERVAL_MS = 100;
@@ -109,6 +110,7 @@ export function ThreadVoicePlayer({
   onReload,
 }: Props) {
   const { palette } = useAppTheme();
+  const haptic = useHaptic();
   const [initialSource] = useState(url);
   const loadedSource = useRef(initialSource);
   const player = useAudioPlayer(initialSource, { updateInterval: STATUS_INTERVAL_MS });
@@ -219,6 +221,7 @@ export function ThreadVoicePlayer({
 
   async function playAt(seconds?: number) {
     if (pendingPlay.current || onActivate(id) === false) return;
+    if (seconds === undefined) haptic("tap");
     const request = {};
     pendingPlay.current = request;
     setFailed(false);
@@ -241,7 +244,10 @@ export function ThreadVoicePlayer({
       if (speed !== 1) player.setPlaybackRate(speed);
       player.play();
     } catch {
-      if (pendingPlay.current === request) setFailed(true);
+      if (pendingPlay.current === request) {
+        haptic("error");
+        setFailed(true);
+      }
     } finally {
       if (pendingPlay.current === request) pendingPlay.current = null;
     }
@@ -285,8 +291,10 @@ export function ThreadVoicePlayer({
           accessibilityRole="button"
           accessibilityLabel={playing ? `Pozastaviť · ${label}` : `Prehrať · ${label}`}
           onPress={() => {
-            if (playing) player.pause();
-            else void playAt();
+            if (playing) {
+              haptic("tap");
+              player.pause();
+            } else void playAt();
           }}
           style={{
             width: 44,
@@ -340,6 +348,7 @@ export function ThreadVoicePlayer({
             onPress={() => {
               const next: 1 | 1.25 | 1.5 = speed === 1 ? 1.25 : speed === 1.25 ? 1.5 : 1;
               player.setPlaybackRate(next);
+              haptic("tick");
               setSpeed(next);
             }}
             style={{

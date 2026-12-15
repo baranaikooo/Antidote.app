@@ -277,7 +277,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
   function setLeadMoment(slot: number) {
     if (!videos[slot] || filled[0] === slot) return;
-    haptic("tap");
+    haptic("tick");
     schedule({
       ...draft,
       videoOrder: [slot, ...draft.videoOrder.filter((current) => current !== slot)],
@@ -353,7 +353,6 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 nextVideos[slot] = "";
                 return { ...current, videoUrls: nextVideos };
               });
-              haptic("tap");
             } catch {
               haptic("error");
               setMediaError("Video sa nepodarilo odstrániť z profilu.");
@@ -536,7 +535,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 label: isDark ? "Svetlý režim" : "Tmavý režim",
                 icon: isDark ? Sun : Moon,
                 action: () => {
-                  haptic("tap");
+                  haptic("tick");
                   toggleTheme();
                 },
               },
@@ -861,7 +860,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 accessibilityState={{ selected }}
                 onPress={() => {
                   if (activeTab === tabKey) return;
-                  haptic("tap");
+                  haptic("tick");
                   setActiveTab(tabKey);
                 }}
                 style={{
@@ -1168,7 +1167,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
           stickyHeader={modeButtons(["Upraviť", "Náhľad"], editorMode === "preview" ? 1 : 0, (index) => {
             const next = index === 1 ? "preview" : "edit";
             if (next === editorMode) return;
-            haptic("tap");
+            haptic("tick");
             if (next === "preview") void flush();
             setEditorMode(next);
           })}

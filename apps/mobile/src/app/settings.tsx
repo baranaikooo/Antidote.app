@@ -107,7 +107,9 @@ function Choices<T extends string>({
         {options.map(([choice, name]) => (
           <Pressable
             key={choice}
-            onPress={() => onChange(choice)}
+            onPress={() => {
+              if (value !== choice) onChange(choice);
+            }}
             accessibilityRole="radio"
             accessibilityState={{ checked: choice === value, disabled }}
             disabled={disabled}
@@ -243,8 +245,8 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
 
   const enableDeviceNotifications = async () => {
     if (pushBusy) return;
-    haptic("tap");
     if (deviceStatus && !deviceStatus.canAskAgain && !deviceStatus.granted) {
+      haptic("tap");
       await Linking.openSettings().catch(() => {
         setNotice("Otvor nastavenia zariadenia a povoľ upozornenia pre Antidote.");
       });
@@ -271,7 +273,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
 
   const togglePushOption = (key: keyof PushNotificationOptions, nextValue: boolean) => {
     if (!togglesInteractive) return;
-    haptic("tap");
+    haptic("tick");
     const current =
       queryClient.getQueryData<PushNotificationOptions | null>(["push-options", userId]) ?? null;
     if (pendingPushSavesRef.current === 0) {
@@ -288,9 +290,6 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
       try {
         await updatePushNotificationOptions(userId, updated);
         confirmedPushRef.current = updated;
-        if (pendingPushSavesRef.current === 1) {
-          haptic("success");
-        }
       } catch (error) {
         if (pendingPushSavesRef.current === 1) {
           queryClient.setQueryData(["push-options", userId], confirmedPushRef.current);
@@ -320,8 +319,6 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
             ? "Tvoj profil je dočasne skrytý."
             : "Ostatní už znova vidia tvoj profil.",
         );
-      } else if (!change.haptic_profile) {
-        haptic("success");
       }
     },
     onError: () => {
@@ -455,7 +452,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
           value={mode}
           options={THEME_CHOICES}
           onChange={(next) => {
-            haptic("tap");
+            haptic("tick");
             setMode(next);
             void supabase.auth.updateUser({ data: { theme: next } }).catch(() => {});
           }}
@@ -486,7 +483,6 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
           detail={profile.coords ? "Dostupná" : "Nezistená"}
           disabled={locate.isPending}
           onPress={() => {
-            haptic("tap");
             locate.mutate();
           }}
         />
@@ -496,7 +492,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
           options={GEO_CHOICES}
           disabled={save.isPending}
           onChange={(geo_density) => {
-            haptic("tap");
+            haptic("tick");
             save.mutate({ geo_density });
           }}
         />
@@ -745,7 +741,6 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
             detail={frozen ? "Zapnuté" : "Vypnuté"}
             disabled={save.isPending}
             onPress={() => {
-              haptic("warning");
               save.mutate({ status: frozen ? "ACTIVE" : "FROZEN" });
             }}
           />

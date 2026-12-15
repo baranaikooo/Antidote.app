@@ -607,6 +607,7 @@ describe("ThreadScreen", () => {
       fireEvent.click(screen.getByText(label));
     }
     expect(mocks.haptic).toHaveBeenCalledTimes(6);
+    expect(mocks.haptic.mock.calls.every(([kind]) => kind === "tick")).toBe(true);
     expect(mocks.rpc).not.toHaveBeenCalledWith(
       "guess_game",
       expect.objectContaining({ p_action: "submit" }),

@@ -213,7 +213,14 @@ function Answers({
   );
 }
 
-function Results({ game, name, me, myId, partnerId }: Players & { game: Game }) {
+function Results({
+  game,
+  name,
+  me,
+  myId,
+  partnerId,
+  seen,
+}: Players & { game: Game; seen: boolean }) {
   const { palette } = useAppTheme();
   const haptic = useHaptic();
   const turn = useSharedValue(0);
@@ -222,8 +229,8 @@ function Results({ game, name, me, myId, partnerId }: Players & { game: Game }) 
   const matches = [0, 2, 4].some((i) => own[i] === other[i]);
   useEffect(() => {
     turn.set(withTiming(1, { duration: 360, reduceMotion: ReduceMotion.System }));
-    haptic(matches ? "success" : "medium");
-  }, [turn, haptic, matches]);
+    if (!seen) haptic(matches ? "success" : "medium");
+  }, [turn, haptic, matches, seen]);
   const reveal = useAnimatedStyle(() => ({
     transform: [{ perspective: 900 }, { rotateY: (1 - turn.get()) * 80 + "deg" }],
   }));
@@ -351,7 +358,7 @@ function Choices({
                   key={bits.length + label}
                   accessibilityRole="button"
                   onPress={() => {
-                    haptic();
+                    haptic("tick");
                     setBits(bits + i);
                   }}
                   style={{
@@ -463,7 +470,7 @@ export function GamePanel({
       )}
       {result ? (
         <>
-          <Results game={game} {...players} />
+          <Results game={game} seen={seen} {...players} />
           <ThreadAction label="Späť do rozhovoru" primary fullWidth onPress={close} />
         </>
       ) : phase === "play" ? (

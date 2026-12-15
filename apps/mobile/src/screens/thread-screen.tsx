@@ -901,6 +901,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     async (attempt: SendAttempt) => {
       if (!chatUnlocked || sendingTextIds.current.has(attempt.id)) return;
       sendingTextIds.current.add(attempt.id);
+      haptic("tap");
       setFailedSends((previous) => {
         if (!previous[attempt.id]) return previous;
         const next = { ...previous };
@@ -935,7 +936,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       } catch {
         setFailedSends((previous) => ({ ...previous, [attempt.id]: attempt }));
         refreshHistory();
-        haptic("warning");
+        haptic("error");
       } finally {
         sendingTextIds.current.delete(attempt.id);
       }
@@ -969,11 +970,10 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         },
       ]);
       broadcastActivity(null);
-      haptic("tap");
       if (!atLatest) requestAnimationFrame(jumpToLatest);
       void deliverTextOrGif(attempt);
     },
-    [atLatest, broadcastActivity, chatUnlocked, deliverTextOrGif, haptic, jumpToLatest, reply],
+    [atLatest, broadcastActivity, chatUnlocked, deliverTextOrGif, jumpToLatest, reply],
   );
 
   const sendPhoto = useCallback(async () => {
@@ -990,6 +990,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       });
       const uri = picked.assets?.[0]?.uri;
       if (picked.canceled || !uri) return;
+      haptic("tap");
       localUri = uri;
       const pendingId = createUuid();
       id = pendingId;
@@ -1027,7 +1028,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       if (reply?.messageId) setReply((current) => (current === reply ? null : current));
       refreshHistory();
       void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
-      haptic("success");
     } catch (err) {
       if (id) {
         setSentMessages((previous) => previous.filter((message) => message.id !== id));
@@ -1035,7 +1035,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         refreshHistory();
       }
       setPhotoError(err instanceof Error ? err.message : "Fotku sa nepodarilo odoslať.");
-      haptic("warning");
+      haptic("error");
     } finally {
       sendLock.current = false;
       setUploadingPhotoId(null);
@@ -1049,7 +1049,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       setActionState(null);
       try {
         await toggleMessageReaction(message.id, userId, emoji, mine);
-        haptic("tap");
+        haptic("tick");
         refreshReactions(message.id);
       } catch {
         haptic("error");
@@ -1062,6 +1062,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     async (uri: string, duration: number) => {
       if (!chatUnlocked || sendLock.current) return;
       sendLock.current = true;
+      haptic("tap");
       setSending(true);
       setVoiceFailed(false);
       if (!atLatest) jumpToLatest();
@@ -1086,10 +1087,9 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         }
         refreshHistory();
         void queryClient.invalidateQueries({ queryKey: ["inbox", userId] });
-        haptic("success");
       } catch {
         setVoiceFailed(true);
-        haptic("warning");
+        haptic("error");
       } finally {
         sendLock.current = false;
         setSending(false);
@@ -1193,7 +1193,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
 
   const handleLongPressMessage = useCallback(
     (message: ChatMessage, rect: MessageAnchorRect | null, photo?: ImageSource) => {
-      haptic("tap");
+      haptic("medium");
       setActionState({ message, rect, photo });
     },
     [haptic],

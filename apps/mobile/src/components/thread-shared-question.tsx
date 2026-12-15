@@ -188,7 +188,7 @@ export function ThreadSharedQuestion({
       haptic("success");
     } catch {
       setError(fallback);
-      haptic("warning");
+      haptic("error");
     } finally {
       pendingRef.current = false;
       setPending(false);
