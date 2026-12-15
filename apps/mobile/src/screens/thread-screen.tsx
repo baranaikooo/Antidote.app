@@ -105,6 +105,8 @@ import {
   type ThreadMessage,
 } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
+import { GameNotice, GamePanel } from "@/components/guess-game";
+import { useGuessGame } from "@/lib/guess-game";
 import { mergeThreadMessages, useThreadMessages, useThreadPresence } from "@/lib/thread-messages";
 import { createUuid } from "@/lib/uuid";
 
@@ -124,7 +126,7 @@ function joinsBubble(a: ThreadMessage, b?: ThreadMessage) {
     Math.abs(a.ts - b.ts) < groupWindowMs && isSameDay(a.ts, b.ts),
   );
 }
-type OptionPanel = "menu" | "confirm" | "report" | "topics" | "questions" | "pause";
+type OptionPanel = "menu" | "confirm" | "report" | "topics" | "questions" | "pause" | "game";
 
 const headerActionStyle = {
   width: 48,
@@ -692,11 +694,15 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const initialComposerHeight = 64 + Math.max(10, insets.bottom);
   const [composerHeight, setComposerHeight] = useState(initialComposerHeight);
 
-  function openThreadTool(panel: "topics" | "pause") {
+  function openThreadTool(panel: "topics" | "pause" | "game") {
     void KeyboardController.dismiss();
     setPlayingId(null);
     setQuestionTooLong(false);
     if (panel === "pause") pause.change.reset();
+    if (panel === "game") {
+      setOptionPanel(panel);
+      return;
+    }
     const key = panel === "pause" ? pauseIntroKey : `reson:chat-tool-seen:${userId}:topics`;
     const firstUse = !kv.get(key);
     if (firstUse && panel === "topics") kv.set(key, "1");
@@ -828,6 +834,18 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     queryFn: () => hasConversationPilotResponse(matchId),
   });
   const partner = matchRowQuery.data;
+  const gameControls = useGuessGame(matchId, userId, isFocused && chatUnlocked);
+  const seenKey = "guess-seen:" + userId + ":" + matchId;
+  const [seenRound, setSeenRound] = useState(() => Number(kv.get(seenKey)));
+  const gameSeen = gameControls.game?.round === seenRound;
+  function closePanel() {
+    if (optionPanel === "game" && gameControls.game?.phase === "done") {
+      setSeenRound(gameControls.game.round);
+      kv.set(seenKey, String(gameControls.game.round));
+    }
+    setChoiceFailed(false);
+    setOptionPanel(null);
+  }
   const reflection = partner?.shared_reflection?.trim();
   const introduction = partner && introductionFor(profile?.topPriority, partner);
   const videosQuery = useQuery({
@@ -1573,93 +1591,108 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                 </View>
               ) : null
             }
-            ListHeaderComponent={
-              partnerActivity ||
-              !status.is_unlocked ||
-              (pilotFeedbackQuery.data === false && !feedbackSkipped) ? (
-                <View style={{ gap: 10, marginTop: messages.length > 0 ? 6 : 12 }}>
-                  {partnerActivity && <PartnerTypingBubble kind={partnerActivity} />}
-                  {!status.is_unlocked && (
-                    <View
-                      style={{
-                        backgroundColor: palette.surface,
-                        borderRadius: 20,
-                        borderCurve: "continuous",
-                        padding: 15,
-                        gap: 8,
-                      }}
-                    >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                        <Eye size={16} color={palette.accentInk} />
-                        <Text style={{ color: palette.foreground, fontWeight: "700" }}>
-                          Zdieľanie videí z profilu
-                        </Text>
-                      </View>
-                      <Text style={{ color: palette.mutedForeground }}>
-                        {status.consent_pending
-                          ? "Súhlas uložený. Čakáme na rozhodnutie druhej osoby."
-                          : "Videá sa sprístupnia, keď s tým budete obaja súhlasiť."}
-                      </Text>
-                      <ThreadAction
-                        label={
-                          status.consent_pending ? "Odvolať súhlas" : "Súhlasím so zdieľaním videí"
-                        }
-                        primary={!status.consent_pending}
-                        disabled={choicePending}
-                        onPress={() => void handleChoice(status.consent_pending ? "withdraw" : "share")}
-                      />
-                      {choiceFailed && !optionPanel && (
-                        <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                          Voľbu sa nepodarilo uložiť. Skús to znova.
-                        </Text>
-                      )}
-                    </View>
-                  )}
-                  {pilotFeedbackQuery.data === false && !feedbackSkipped && (
-                    <View
-                      style={{
-                        backgroundColor: palette.surface,
-                        borderRadius: 20,
-                        padding: 15,
-                        gap: 8,
-                      }}
-                    >
-                      <Text style={{ color: palette.foreground, fontWeight: "700" }}>
-                        Chcel/a by si v tomto rozhovore pokračovať?
-                      </Text>
-                      <Text style={{ color: palette.mutedForeground }}>
-                        Odpoveď je dobrovoľná. Druhá osoba ju neuvidí.
-                      </Text>
-                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                        <ThreadAction
-                          disabled={feedbackPending}
-                          label="Áno"
-                          onPress={() => void submitFeedback(true)}
-                        />
-                        <ThreadAction
-                          disabled={feedbackPending}
-                          label="Nie"
-                          onPress={() => void submitFeedback(false)}
-                        />
-                        <ThreadAction
-                          disabled={feedbackPending}
-                          label="Preskočiť"
-                          onPress={() => {
-                            kv.set(feedbackKey, "1");
-                            setFeedbackSkipped(true);
+              ListHeaderComponent={
+                <>
+                  <GameNotice
+                    controls={gameControls}
+                    seen={gameSeen}
+                    quiet={
+                      !partnerActivity &&
+                      (!messages.length || Date.now() - messages[messages.length - 1].ts >= 180000)
+                    }
+                    open={() => openThreadTool("game")}
+                  />
+                  {partnerActivity ||
+                  !status.is_unlocked ||
+                  (pilotFeedbackQuery.data === false && !feedbackSkipped) ? (
+                    <View style={{ gap: 10, marginTop: messages.length > 0 ? 6 : 12 }}>
+                      {partnerActivity && <PartnerTypingBubble kind={partnerActivity} />}
+                      {!status.is_unlocked && (
+                        <View
+                          style={{
+                            backgroundColor: palette.surface,
+                            borderRadius: 20,
+                            borderCurve: "continuous",
+                            padding: 15,
+                            gap: 8,
                           }}
-                        />
-                      </View>
-                      {feedbackFailed && (
-                        <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                          Odpoveď sa nepodarilo uložiť. Skús to znova.
-                        </Text>
+                        >
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                            <Eye size={16} color={palette.accentInk} />
+                            <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                              Zdieľanie videí z profilu
+                            </Text>
+                          </View>
+                          <Text style={{ color: palette.mutedForeground }}>
+                            {status.consent_pending
+                              ? "Súhlas uložený. Čakáme na rozhodnutie druhej osoby."
+                              : "Videá sa sprístupnia, keď s tým budete obaja súhlasiť."}
+                          </Text>
+                          <ThreadAction
+                            label={
+                              status.consent_pending
+                                ? "Odvolať súhlas"
+                                : "Súhlasím so zdieľaním videí"
+                            }
+                            primary={!status.consent_pending}
+                            disabled={choicePending}
+                            onPress={() =>
+                              void handleChoice(status.consent_pending ? "withdraw" : "share")
+                            }
+                          />
+                          {choiceFailed && !optionPanel && (
+                            <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+                              Voľbu sa nepodarilo uložiť. Skús to znova.
+                            </Text>
+                          )}
+                        </View>
+                      )}
+                      {pilotFeedbackQuery.data === false && !feedbackSkipped && (
+                        <View
+                          style={{
+                            backgroundColor: palette.surface,
+                            borderRadius: 20,
+                            padding: 15,
+                            gap: 8,
+                          }}
+                        >
+                          <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                            Chcel/a by si v tomto rozhovore pokračovať?
+                          </Text>
+                          <Text style={{ color: palette.mutedForeground }}>
+                            Odpoveď je dobrovoľná. Druhá osoba ju neuvidí.
+                          </Text>
+                          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                            <ThreadAction
+                              disabled={feedbackPending}
+                              label="Áno"
+                              onPress={() => void submitFeedback(true)}
+                            />
+                            <ThreadAction
+                              disabled={feedbackPending}
+                              label="Nie"
+                              onPress={() => void submitFeedback(false)}
+                            />
+                            <ThreadAction
+                              disabled={feedbackPending}
+                              label="Preskočiť"
+                              onPress={() => {
+                                kv.set(feedbackKey, "1");
+                                setFeedbackSkipped(true);
+                              }}
+                            />
+                          </View>
+                          {feedbackFailed && (
+                            <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
+                              Odpoveď sa nepodarilo uložiť. Skús to znova.
+                            </Text>
+                          )}
+                        </View>
                       )}
                     </View>
-                  )}
-                </View>
-              ) : null
-            }
+                  ) : null}
+                </>
+              }
               renderItem={renderMessage}
             />
           </KeyboardGestureArea>
@@ -1708,11 +1741,12 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
 
       {active && optionPanel && (
         <ThreadModal
-          compact={optionPanel !== "report"}
+          compact={optionPanel !== "report" && optionPanel !== "game"}
           title={
             {
               menu: "Možnosti rozhovoru",
               topics: "Konverzačný pomocník",
+              game: "Odhadni ma",
               questions: topic.title,
               pause: pause.status.data ? "Objavovanie je pozastavené" : "Daj priestor jednému spojeniu",
               confirm: "Ukončiť tento rozhovor?",
@@ -1720,18 +1754,27 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             }[optionPanel]
           }
           onBack={
-            optionPanel === "menu" || optionPanel === "topics" || optionPanel === "pause"
+            optionPanel === "menu" || optionPanel === "topics" || optionPanel === "pause" || optionPanel === "game"
               ? undefined
               : () => {
                   setChoiceFailed(false);
                   setOptionPanel(optionPanel === "questions" ? "topics" : "menu");
                 }
           }
-          onClose={() => {
-            setChoiceFailed(false);
-            setOptionPanel(null);
-          }}
+          onClose={closePanel}
         >
+          {optionPanel === "game" && chatUnlocked && (
+            <GamePanel
+              key={gameControls.game?.round}
+              controls={gameControls}
+              name={partner?.name ?? "Druhá osoba"}
+              me={profile?.name ?? "Ty"}
+              seen={gameSeen}
+              myId={userId}
+              partnerId={partner?.id ?? matchId}
+              close={closePanel}
+            />
+          )}
           {optionPanel === "menu" && (
             <>
               <ThreadAction
@@ -1751,6 +1794,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           )}
           {optionPanel === "topics" && chatUnlocked && (
             <>
+              <ThreadAction label="Odhadni ma" row onPress={() => openThreadTool("game")} />
               {showToolIntro && (
                 <Text style={{ color: palette.mutedForeground }}>
                   Vyber tému a pridaj otázku do rozpísanej správy. Pred odoslaním ju môžeš upraviť.

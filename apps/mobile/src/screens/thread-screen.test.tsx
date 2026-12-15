@@ -8,6 +8,7 @@ import type { ThreadMessage } from "@/lib/supabase";
 import { ThreadScreen } from "./thread-screen";
 
 const mocks = vi.hoisted(() => ({
+  haptic: vi.fn(),
   rpc: vi.fn(),
   storage: new Map<string, string>(),
   status: {
@@ -287,6 +288,9 @@ vi.mock("react-native-reanimated", () => {
   };
 });
 vi.mock("react-native-svg", () => ({
+  G: () => null,
+  Circle: () => null,
+  Path: () => null,
   default: () => null,
   Defs: () => null,
   LinearGradient: () => null,
@@ -413,7 +417,7 @@ vi.mock("@/lib/conversations", () => ({
   readConversationStatus: () => mocks.readConversationStatus(),
   setConversationChoice: (...args: unknown[]) => mocks.setConversationChoice(...args),
 }));
-vi.mock("@/lib/haptics", () => ({ useHaptic: () => vi.fn() }));
+vi.mock("@/lib/haptics", () => ({ useHaptic: () => mocks.haptic }));
 vi.mock("@/lib/shared-question", () => ({
   readSharedQuestion: () => mocks.readSharedQuestion(),
 }));
@@ -550,7 +554,72 @@ describe("ThreadScreen", () => {
     expect(screen.getByText("Ukončiť rozhovor")).toBeTruthy();
     expect(screen.getByTestId("sheet").style.maxHeight).toBe("55%");
     expect(screen.queryByLabelText("Konverzačný pomocník")).toBeNull();
+    expect(mocks.rpc).not.toHaveBeenCalledWith("guess_game", expect.anything());
     expect(screen.queryByLabelText("Pozastaviť objavovanie")).toBeNull();
+  });
+
+  it("offers a quiet game in the thread and sends an invitation only after confirmation", async () => {
+    mocks.question.partner_voice_path = "user-2/match-1_b";
+    mocks.rpc.mockImplementation(async (name: string, args: { p_action: string }) => ({
+      data:
+        name === "guess_game"
+          ? {
+              round: args.p_action === "invite" ? 1 : 0,
+              phase: args.p_action === "invite" ? "sent" : "idle",
+              suggest: args.p_action === "read",
+            }
+          : false,
+      error: null,
+    }));
+    renderThread();
+    fireEvent.click(await screen.findByText("Odhadni ma"));
+    expect(mocks.rpc).not.toHaveBeenCalledWith(
+      "guess_game",
+      expect.objectContaining({ p_action: "invite" }),
+    );
+    fireEvent.click(screen.getByText("Poslať pozvánku"));
+    await screen.findByText("Hra sa začne po prijatí pozvánky.");
+    expect(mocks.saveChatMessage).not.toHaveBeenCalled();
+  });
+
+  it("plays at the recipient's pace, confirms six choices and reveals the other tips", async () => {
+    mocks.question.partner_voice_path = "user-2/match-1_b";
+    mocks.rpc.mockImplementation(async (name: string, args: { p_action: string }) => ({
+      data:
+        name === "guess_game"
+          ? {
+              round: 1,
+              tier: 0,
+              suggest: false,
+              ...(args.p_action === "submit"
+                ? { phase: "done", own: "011010", other: "010011" }
+                : { phase: args.p_action === "accept" ? "play" : "invited" }),
+            }
+          : false,
+      error: null,
+    }));
+    renderThread();
+    fireEvent.click(await screen.findByText("Pozvánka do hry"));
+    fireEvent.click(screen.getByText("Prijať pozvánku"));
+    await screen.findByText("Na hory");
+    mocks.haptic.mockClear();
+    for (const label of ["Na hory", "Do mesta", "Zmrzlinu", "Hranolky", "Navigáciu", "Hudbu"]) {
+      fireEvent.click(screen.getByText(label));
+    }
+    expect(mocks.haptic).toHaveBeenCalledTimes(6);
+    expect(mocks.rpc).not.toHaveBeenCalledWith(
+      "guess_game",
+      expect.objectContaining({ p_action: "submit" }),
+    );
+    fireEvent.click(screen.getByText("Odoslať odpovede"));
+    await screen.findByText("Späť do rozhovoru");
+    expect(mocks.rpc).toHaveBeenCalledWith("guess_game", {
+      p_action: "submit",
+      p_match_id: "match-1",
+      p_round: 1,
+      p_picks: "011010",
+    });
+    expect(mocks.haptic).toHaveBeenCalledWith("success");
   });
 
   it("appends an editable question without sending anything", async () => {
