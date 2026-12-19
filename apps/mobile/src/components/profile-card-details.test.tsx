@@ -1,6 +1,6 @@
 import React from "react";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { computeMatchCompatibility } from "@antidote/shared";
+import { computeMatchCompatibility, formatProfileDilemma } from "@antidote/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileName, ProfileCardDetails, useProfileAudio } from "./profile-card-details";
 
@@ -53,6 +53,7 @@ vi.mock("react-native-reanimated", () => ({
   ReduceMotion: { System: "system" },
 }));
 vi.mock("lucide-react-native", () => ({
+  Check: () => null,
   ChevronDown: () => null,
   ChevronUp: () => null,
   Disc3: () => null,
@@ -195,4 +196,31 @@ it("keeps the owner's name and age visible and updates the badge when verificati
   rerender(<ProfileName name={name} verified={false} />);
   expect(screen.queryByLabelText("Overený profil")).toBeNull();
   expect(screen.getByText(name)).toBeTruthy();
+});
+
+it("lets viewers guess a custom A vs. B dilemma and reveals the pick", () => {
+  const encoded = formatProfileDilemma({
+    optionA: "Nočný vlak bez cieľa",
+    optionB: "Prázdne mesto ráno",
+    pick: "B",
+  });
+  expect(encoded).toBe("A vs. B: Nočný vlak bez cieľa | Prázdne mesto ráno [B]");
+  render(<ProfileCardDetails answer={encoded} opener={<span>Otvoriť otázku</span>} />);
+  expect(screen.getByText("Tipni si, čo si vybral/a")).toBeTruthy();
+  fireEvent.click(screen.getByText("Nočný vlak bez cieľa"));
+  expect(screen.getByText(/Prekvapenie · vybral\/a si druhú voľbu/)).toBeTruthy();
+  expect(screen.getByText("Jeho/jej voľba")).toBeTruthy();
+  expect(mocks.haptic).toHaveBeenCalledWith("tick");
+});
+
+it("confirms a matching dilemma guess with success feedback", () => {
+  const encoded = formatProfileDilemma({
+    optionA: "Káva v daždi",
+    optionB: "Ticho doma",
+    pick: "A",
+  });
+  render(<ProfileCardDetails answer={encoded} opener={<span>Otvoriť otázku</span>} />);
+  fireEvent.click(screen.getByText("Káva v daždi"));
+  expect(screen.getByText(/Trafil\/a si · obaja prvá voľba/)).toBeTruthy();
+  expect(mocks.haptic).toHaveBeenCalledWith("success");
 });

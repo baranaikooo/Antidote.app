@@ -32,13 +32,19 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Circle } from "react-native-svg";
 import {
+  DILEMMA_MAX_OPTION_LENGTH,
+  DILEMMA_PROMPT_ID,
+  DILEMMA_STARTERS,
   PRIORITY_CATEGORIES,
   PROFILE_PROMPTS,
   REFLECTION_MAX_LENGTH,
   featuredProfileAnswer,
+  formatProfileDilemma,
   orderProfileVideoSlots,
   readProfileCustomization,
+  readProfileDilemma,
   type ProfileCustomization,
   type ProfilePrompt,
 } from "@antidote/shared";
@@ -47,6 +53,7 @@ import { ProfileLivenessVerification, useLivenessStatus } from "@/components/did
 import { MotionPressable } from "@/components/motion-pressable";
 import { MusicSheet } from "@/components/music-sheet";
 import {
+  DilemmaCard,
   formatMediaTime,
   ProfileDisclosure,
   ProfileName,
@@ -177,9 +184,13 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const leadVideoUrl = filled[0] !== undefined ? videos[filled[0]] : undefined;
   const showAvatarVideo = Boolean(leadVideoUrl && failedAvatarVideoUrl !== leadVideoUrl);
   const answered = PROFILE_PROMPTS.filter(({ id }) => draft.answers[id]?.trim());
-  const nextUnanswered = PROFILE_PROMPTS.find(({ id }) => !draft.answers[id]?.trim());
+  const dilemma = readProfileDilemma(draft);
+  const [dilemmaA, setDilemmaA] = useState(dilemma?.optionA ?? "");
+  const [dilemmaB, setDilemmaB] = useState(dilemma?.optionB ?? "");
+  const [dilemmaPick, setDilemmaPick] = useState<"A" | "B">(dilemma?.pick ?? "A");
+  const [legacyAnswersOpen, setLegacyAnswersOpen] = useState(false);
   const lead = answered.find(({ id }) => id === draft.featuredPrompt) ?? answered[0];
-  const rest = answered.filter(({ id }) => id !== lead?.id);
+  const rest = answered.filter(({ id }) => id !== lead?.id && id !== DILEMMA_PROMPT_ID);
   const introExists = Boolean(profile.voiceIntroPath || profile.voiceIntroUrl);
   const voiceFallbackQuery = useQuery({
     queryKey: ["own-voice-intro-url", ownerId, profile.voiceIntroPath],
@@ -191,15 +202,18 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const attachment = ATTACHMENT_LABELS[profile.attachmentStyle ?? "Secure"] ?? "Bezpečný";
   const cognitiveDepth = Math.round((profile.cognitiveDepth ?? 0.55) * 100);
   const priority = PRIORITY_CATEGORIES.find(({ id }) => id === profile.topPriority)?.label;
-  const missingPillar = !introExists
-    ? { label: "Chýba hlasová vizitka", action: () => openSheet("voice") }
-    : filled.length === 0
-      ? { label: "Chýba prvý videomoment", action: () => setMomentsExpanded(true) }
-      : answered.length === 0
-        ? { label: "Chýba odpoveď na profilovú otázku", action: () => openEditor("edit", "questions") }
-        : !profile.favoriteSong
-          ? { label: "Chýba obľúbená skladba", action: () => openSheet("music") }
-          : null;
+  const completedPillars = [
+    Boolean(profile.topPriority),
+    answered.length > 0,
+    introExists,
+    filled.length > 0,
+    Boolean(profile.favoriteSong),
+  ].filter(Boolean).length;
+  const completeness = completedPillars * 20;
+  const avatarRingSize = 98;
+  const avatarStroke = 3.5;
+  const avatarRadius = (avatarRingSize - avatarStroke) / 2;
+  const avatarCircumference = 2 * Math.PI * avatarRadius;
   const panel = {
     backgroundColor: palette.surface,
     borderRadius: Radius.lg,
@@ -282,6 +296,28 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
     setSaveStatus("pending");
   }
 
+  function updateDilemma(optionA: string, optionB: string, pick: "A" | "B") {
+    setDilemmaA(optionA);
+    setDilemmaB(optionB);
+    setDilemmaPick(pick);
+    const encoded = formatProfileDilemma({ optionA, optionB, pick });
+    if (encoded) {
+      schedule({
+        ...draft,
+        answers: { ...draft.answers, [DILEMMA_PROMPT_ID]: encoded },
+        featuredPrompt: DILEMMA_PROMPT_ID,
+      });
+    } else if (!optionA.trim() && !optionB.trim() && draft.answers[DILEMMA_PROMPT_ID]) {
+      const nextAnswers = { ...draft.answers };
+      delete nextAnswers[DILEMMA_PROMPT_ID];
+      const nextFeatured =
+        draft.featuredPrompt === DILEMMA_PROMPT_ID
+          ? (PROFILE_PROMPTS.find(({ id }) => nextAnswers[id]?.trim())?.id ?? null)
+          : draft.featuredPrompt;
+      schedule({ ...draft, answers: nextAnswers, featuredPrompt: nextFeatured });
+    }
+  }
+
   function editAnswer(id: ProfilePrompt, text: string) {
     if (text.trim() === (draft.answers[id]?.trim() ?? "")) {
       setDraft({ ...draft, answers: { ...draft.answers, [id]: text } });
@@ -320,7 +356,13 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
     nextMode: "edit" | "preview",
     section: "questions" | "moments" = "questions",
   ) {
-    if (!saveQueue.current.pending && !saveQueue.current.running) setDraft(savedCustomization);
+    if (!saveQueue.current.pending && !saveQueue.current.running) {
+      setDraft(savedCustomization);
+      const savedDilemma = readProfileDilemma(savedCustomization);
+      setDilemmaA(savedDilemma?.optionA ?? "");
+      setDilemmaB(savedDilemma?.optionB ?? "");
+      setDilemmaPick(savedDilemma?.pick ?? "A");
+    }
     setEditorMode(nextMode);
     setEditorSection(section);
     setMediaError("");
@@ -435,26 +477,106 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const questions = (
     <View style={panel}>
       <Text accessibilityRole="header" style={sectionHeading}>
-        Profilové otázky
+        Vlastná dilema A vs. B
       </Text>
       <Text style={mutedText}>
-        Odpovede sa ukladajú automaticky. Keď upravíš neprázdnu odpoveď, zobrazí sa na tvojej karte
-        v Spojeniach.
+        Zlož si jednu dvojvoľbu a označ svoju odpoveď. Druhý človek v Spojeniach bude hádať, čo si
+        si vybral/a. Ukladá sa automaticky.
       </Text>
-      {PROFILE_PROMPTS.map(({ id, question }) => (
-        <View key={id} style={{ gap: 5 }}>
-          <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>{question}</Text>
-          <TextInput
-            value={draft.answers[id] ?? ""}
-            accessibilityLabel={question}
-            onChangeText={(text) => editAnswer(id, text)}
-            onBlur={() => void flush()}
-            multiline
-            maxLength={REFLECTION_MAX_LENGTH}
-            style={{ ...inputStyle, minHeight: 80, textAlignVertical: "top" }}
-          />
+      <View style={{ gap: 6 }}>
+        <Text style={{ color: palette.mutedForeground, fontSize: 13, fontFamily: typography.emphasis }}>
+          Rýchle inšpirácie
+        </Text>
+        <View style={{ gap: 6 }}>
+          {DILEMMA_STARTERS.map((starter) => (
+            <Pressable
+              key={starter.optionA}
+              accessibilityRole="button"
+              onPress={() => {
+                haptic("tick");
+                updateDilemma(starter.optionA, starter.optionB, dilemmaPick);
+              }}
+              style={{
+                minHeight: 44,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: Radius.md,
+                backgroundColor: palette.muted,
+                justifyContent: "center",
+              }}
+            >
+              <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: typography.emphasis }}>
+                {starter.optionA} · {starter.optionB}
+              </Text>
+            </Pressable>
+          ))}
         </View>
-      ))}
+      </View>
+      <View style={{ gap: 6 }}>
+        <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Možnosť A</Text>
+        <TextInput
+          value={dilemmaA}
+          accessibilityLabel="Možnosť A"
+          placeholder="Napr. Nočný vlak bez cieľa"
+          placeholderTextColor={palette.mutedForeground}
+          onChangeText={(text) => updateDilemma(text, dilemmaB, dilemmaPick)}
+          onBlur={() => void flush()}
+          maxLength={DILEMMA_MAX_OPTION_LENGTH}
+          style={inputStyle}
+        />
+      </View>
+      <View style={{ gap: 6 }}>
+        <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Možnosť B</Text>
+        <TextInput
+          value={dilemmaB}
+          accessibilityLabel="Možnosť B"
+          placeholder="Napr. Prázdne mesto ráno"
+          placeholderTextColor={palette.mutedForeground}
+          onChangeText={(text) => updateDilemma(dilemmaA, text, dilemmaPick)}
+          onBlur={() => void flush()}
+          maxLength={DILEMMA_MAX_OPTION_LENGTH}
+          style={inputStyle}
+        />
+      </View>
+      <View style={{ gap: 6 }}>
+        <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Moja voľba</Text>
+        {modeButtons(["A", "B"], dilemmaPick === "A" ? 0 : 1, (index) => {
+          haptic("tick");
+          updateDilemma(dilemmaA, dilemmaB, index === 0 ? "A" : "B");
+        })}
+      </View>
+      {dilemma && (
+        <ProfileAction
+          label="Odstrániť dilemu"
+          onPress={() => {
+            haptic("tap");
+            updateDilemma("", "", "A");
+          }}
+        />
+      )}
+      <ProfileDisclosure
+        title="Textové odpovede (voliteľné)"
+        open={legacyAnswersOpen}
+        onPress={() => {
+          haptic("tick");
+          setLegacyAnswersOpen(!legacyAnswersOpen);
+        }}
+      />
+      {legacyAnswersOpen &&
+        PROFILE_PROMPTS.filter(({ id }) => id !== DILEMMA_PROMPT_ID).map(({ id, question }) => (
+          <View key={id} style={{ gap: 5 }}>
+            <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>{question}</Text>
+            <TextInput
+              value={draft.answers[id] ?? ""}
+              accessibilityLabel={question}
+              onChangeText={(text) => editAnswer(id, text)}
+              onBlur={() => void flush()}
+              multiline
+              maxLength={REFLECTION_MAX_LENGTH}
+              style={{ ...inputStyle, minHeight: 80, textAlignVertical: "top" }}
+            />
+          </View>
+        ))}
     </View>
   );
   const renderMomentsPanel = (onCollapse?: () => void) => (
@@ -590,30 +712,119 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 4 }}>
-          <View
+          <MotionPressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              momentsExpanded ? "Skryť videomomenty" : "Rozbaliť sekciu s videomomentami"
+            }
+            accessibilityState={{ expanded: momentsExpanded }}
+            onPress={() => {
+              haptic("tap");
+              setMomentsExpanded((open) => !open);
+            }}
             style={{
-              width: 84,
-              height: 84,
-              borderRadius: Radius.pill,
-              overflow: "hidden",
-              borderWidth: 2,
-              borderColor: missingPillar ? palette.border : palette.sage,
-              backgroundColor: palette.muted,
+              width: avatarRingSize,
+              height: avatarRingSize,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            {showAvatarVideo && leadVideoUrl ? (
-              <ProfileAvatarVideo
-                key={leadVideoUrl}
-                url={leadVideoUrl}
-                paused={momentsExpanded || sheet !== null || recorderSlot !== null}
-                onError={() => setFailedAvatarVideoUrl(leadVideoUrl)}
+            <Svg
+              width={avatarRingSize}
+              height={avatarRingSize}
+              style={{ position: "absolute", top: 0, left: 0 }}
+            >
+              <Circle
+                cx={avatarRingSize / 2}
+                cy={avatarRingSize / 2}
+                r={avatarRadius}
+                stroke={palette.border}
+                strokeWidth={avatarStroke}
+                fill="none"
               />
-            ) : (
-              <ResonanceAvatar name={profile.name} seed={ownerId} size={80} />
-            )}
-          </View>
+              <Circle
+                cx={avatarRingSize / 2}
+                cy={avatarRingSize / 2}
+                r={avatarRadius}
+                stroke={completeness === 100 ? palette.sage : palette.foreground}
+                strokeWidth={avatarStroke}
+                strokeDasharray={`${avatarCircumference} ${avatarCircumference}`}
+                strokeDashoffset={avatarCircumference * (1 - completeness / 100)}
+                strokeLinecap="round"
+                fill="none"
+                rotation={-90}
+                origin={`${avatarRingSize / 2}, ${avatarRingSize / 2}`}
+              />
+            </Svg>
+            <View
+              style={{
+                width: 84,
+                height: 84,
+                borderRadius: 42,
+                overflow: "hidden",
+                backgroundColor: palette.muted,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {showAvatarVideo && leadVideoUrl ? (
+                <ProfileAvatarVideo
+                  key={leadVideoUrl}
+                  url={leadVideoUrl}
+                  paused={momentsExpanded || sheet !== null || recorderSlot !== null}
+                  onError={() => setFailedAvatarVideoUrl(leadVideoUrl)}
+                />
+              ) : (
+                <ResonanceAvatar name={profile.name} seed={ownerId} size={84} />
+              )}
+            </View>
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: 2,
+                right: 2,
+                width: 26,
+                height: 26,
+                borderRadius: 13,
+                backgroundColor: momentsExpanded ? palette.foreground : palette.surface,
+                borderWidth: 1,
+                borderColor: momentsExpanded ? palette.foreground : palette.border,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {momentsExpanded ? (
+                <ChevronUp size={14} color={palette.background} />
+              ) : (
+                <Film size={13} color={palette.foreground} />
+              )}
+            </View>
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                bottom: -6,
+                backgroundColor: palette.foreground,
+                borderRadius: Radius.pill,
+                paddingHorizontal: 9,
+                paddingVertical: 2,
+                borderWidth: 2,
+                borderColor: palette.background,
+              }}
+            >
+              <Text
+                style={{
+                  color: palette.background,
+                  fontSize: 11,
+                  fontFamily: typography.strong,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {completeness} %
+              </Text>
+            </View>
+          </MotionPressable>
 
           <View style={{ flex: 1, gap: 8 }}>
             <ProfileName
@@ -683,29 +894,6 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
           </View>
         </View>
 
-        {missingPillar && (
-          <MotionPressable
-            accessibilityRole="button"
-            onPress={() => {
-              haptic("tap");
-              missingPillar.action();
-            }}
-            style={{
-              minHeight: 44,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-              paddingVertical: 4,
-            }}
-          >
-            <Text style={{ color: palette.accentInk, fontSize: 14, fontFamily: typography.emphasis }}>
-              {missingPillar.label}
-            </Text>
-            <ChevronRight size={16} color={palette.accentInk} />
-          </MotionPressable>
-        )}
-
         <ProfileAction
           label="Ako ma vidia ostatní?"
           onPress={() => openEditor("preview")}
@@ -745,11 +933,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
         <MotionPressable
           accessibilityRole="button"
-          accessibilityLabel={
-            nextUnanswered
-              ? `Odpovedať na otázku: ${nextUnanswered.question}`
-              : "Upraviť profilové otázky"
-          }
+          accessibilityLabel={dilemma ? "Upraviť vlastnú dilemu" : "Vytvoriť vlastnú dilemu"}
           onPress={() => openEditor("edit", "questions")}
           style={{
             backgroundColor: palette.surface,
@@ -769,7 +953,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             style={{
               width: 38,
               height: 38,
-              borderRadius: 19,
+              borderRadius: Radius.pill,
               backgroundColor: palette.muted,
               alignItems: "center",
               justifyContent: "center",
@@ -786,16 +970,10 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 fontFamily: typography.emphasis,
               }}
             >
-              {nextUnanswered
-                ? nextUnanswered.question
-                : lead
-                  ? lead.question
-                  : "Doplň profilovú otázku"}
+              {dilemma ? `${dilemma.optionA} vs. ${dilemma.optionB}` : "Nastav si vlastnú dilemu A vs. B"}
             </Text>
             <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
-              {nextUnanswered
-                ? "Odpovedz pre lepšie spojenia"
-                : `${answered.length} z ${PROFILE_PROMPTS.length} otázok · Upraviť`}
+              {dilemma ? "Upraviť svoju dvojvoľbu" : "Druhý človek bude hádať tvoju voľbu"}
             </Text>
           </View>
           <ChevronRight size={18} color={palette.mutedForeground} />
@@ -1037,50 +1215,50 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
             <View style={openSection}>
               {sectionTitle(
-                "Profilové otázky",
-                "Upraviť",
+                "Vlastná dilema",
+                dilemma ? "Upraviť" : "Vytvoriť",
                 () => openEditor("edit", "questions"),
                 <Pencil size={16} color={palette.foreground} />,
               )}
-              {lead ? (
-                <>
-                  <View
-                    style={{
-                      padding: 12,
-                      borderRadius: Radius.md,
-                      backgroundColor: palette.muted,
-                      gap: 5,
-                    }}
-                  >
-                    <Text style={mutedText}>{lead.question}</Text>
-                    <Text style={{ color: palette.foreground, fontSize: 15, lineHeight: 22 }}>
-                      „{draft.answers[lead.id]}“
-                    </Text>
-                    <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
-                      {lead.id === draft.featuredPrompt ? "V Spojeniach" : "Len pre teba"}
-                    </Text>
-                  </View>
-                  {!!rest.length && (
-                    <ProfileDisclosure
-                      title={`Ďalšie odpovede (${rest.length})`}
-                      open={otherAnswersOpen}
-                      onPress={() => {
-                        haptic("tap");
-                        setOtherAnswersOpen(!otherAnswersOpen);
-                      }}
-                    />
-                  )}
-                  {otherAnswersOpen &&
-                    rest.map(({ id, question }) => (
-                      <View key={id} style={{ gap: 3 }}>
-                        <Text style={mutedText}>{question}</Text>
-                        <Text style={{ color: palette.foreground }}>{draft.answers[id]}</Text>
-                      </View>
-                    ))}
-                </>
+              {dilemma ? (
+                <DilemmaCard dilemma={dilemma} />
               ) : (
-                <Text style={mutedText}>Zatiaľ nemáš vyplnené profilové otázky.</Text>
+                <Text style={mutedText}>
+                  Zlož si vlastnú voľbu A vs. B. V Spojeniach si ostatní tipnú, čo si si vybral/a.
+                </Text>
               )}
+              {!dilemma && lead && (
+                <View
+                  style={{
+                    padding: 12,
+                    borderRadius: Radius.md,
+                    backgroundColor: palette.muted,
+                    gap: 5,
+                  }}
+                >
+                  <Text style={mutedText}>{lead.question}</Text>
+                  <Text style={{ color: palette.foreground, fontSize: 15, lineHeight: 22 }}>
+                    „{draft.answers[lead.id]}“
+                  </Text>
+                </View>
+              )}
+              {!!rest.length && (
+                <ProfileDisclosure
+                  title={`Predchádzajúce odpovede (${rest.length})`}
+                  open={otherAnswersOpen}
+                  onPress={() => {
+                    haptic("tap");
+                    setOtherAnswersOpen(!otherAnswersOpen);
+                  }}
+                />
+              )}
+              {otherAnswersOpen &&
+                rest.map(({ id, question }) => (
+                  <View key={id} style={{ gap: 3 }}>
+                    <Text style={mutedText}>{question}</Text>
+                    <Text style={{ color: palette.foreground }}>{draft.answers[id]}</Text>
+                  </View>
+                ))}
             </View>
           </View>
         ) : (
