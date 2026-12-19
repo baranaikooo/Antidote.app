@@ -308,6 +308,7 @@ vi.mock("@antidote/shared", () => ({
   REPORT_REASONS: { spam: "Spam" },
   isKlipyGif: () => false,
   matchFeaturedGifs: () => [],
+  visibleProfileReflection: (raw?: string | null) => raw?.trim() || null,
 }));
 vi.mock("@antidote/shared/match-intro", () => ({
   introductionFor: () => null,
