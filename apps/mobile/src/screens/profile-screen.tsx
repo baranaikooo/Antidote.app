@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  Clock,
   Compass,
   Eye,
   Film,
@@ -56,8 +57,6 @@ import {
   formatMediaTime,
   ProfileDisclosure,
   ProfileName,
-  VoiceIntroPlayer,
-  WeeklyNoteCard,
 } from "@/components/profile-card-details";
 import { ProfileAction, ProfileSheet } from "@/components/profile-sheet";
 import { ProfileVisibilityPreview } from "@/components/profile-visibility-preview";
@@ -110,11 +109,12 @@ export function ProfileScreen() {
 
 const mediaTile = {
   flex: 1,
-  padding: 16,
+  minWidth: 0,
+  padding: 12,
   minHeight: 124,
   borderRadius: Radius.lg,
   borderCurve: "continuous" as const,
-  gap: 14,
+  gap: 10,
   justifyContent: "space-between",
 } as const;
 
@@ -125,10 +125,16 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const mediaInk = palette.foreground;
   const mediaLabel = {
     color: palette.mutedForeground,
-    fontSize: 13,
+    fontSize: 12,
+    lineHeight: 15,
     fontFamily: typography.emphasis,
   };
-  const mediaTitle = { color: mediaInk, fontSize: 17, fontFamily: typography.title };
+  const mediaTitle = {
+    color: mediaInk,
+    fontSize: 14,
+    lineHeight: 18,
+    fontFamily: typography.title,
+  };
   const { setProfile } = useAuth();
   const updateOwnProfile = useCallback(
     (update: (current: AuthUserProfile) => AuthUserProfile) => {
@@ -424,22 +430,6 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
       },
     ]);
   }
-
-  const sectionTitle = (
-    title: string,
-    label: string,
-    onPress: () => void,
-    icon?: React.ReactNode,
-  ) => (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <Text accessibilityRole="header" style={{ ...sectionHeading, flex: 1 }}>
-        {title}
-      </Text>
-      <ProfileAction label={label} onPress={onPress}>
-        {icon}
-      </ProfileAction>
-    </View>
-  );
 
   const modeButtons = (labels: string[], selected: number, onSelect: (index: number) => void) => (
     <View style={{ flexDirection: "row", gap: 6 }}>
@@ -971,7 +961,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
         {activeTab === "overview" ? (
           <View style={{ gap: 14 }}>
-            <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={{ flexDirection: "row", gap: 8 }}>
               <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Hlasová vizitka"
@@ -985,25 +975,76 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               >
                 <View
                   style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 12,
+                    width: 36,
+                    height: 36,
+                    borderRadius: 11,
                     backgroundColor: palette.muted,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <Mic size={20} color={palette.accentInk} strokeWidth={1.9} />
+                  <Mic size={18} color={palette.accentInk} strokeWidth={1.9} />
                 </View>
-                <View style={{ gap: 3 }}>
-                  <Text style={mediaLabel}>Hlasová vizitka</Text>
-                  <Text style={{ ...mediaTitle, fontVariant: ["tabular-nums"] }}>
+                <View style={{ gap: 2 }}>
+                  <Text numberOfLines={2} style={mediaLabel}>
+                    Hlasová vizitka
+                  </Text>
+                  <Text numberOfLines={1} style={{ ...mediaTitle, fontVariant: ["tabular-nums"] }}>
                     {introExists
                       ? profile.voiceIntroDuration
                         ? formatMediaTime(profile.voiceIntroDuration)
                         : "Zmeniť"
-                      : "Nahrať (10 s)"}
+                      : "Nahrať"}
                   </Text>
+                </View>
+              </MotionPressable>
+              <MotionPressable
+                accessibilityRole="button"
+                accessibilityLabel={activeWeeklyNote ? "Upraviť týždennú stopu" : "Pridať týždennú stopu"}
+                onPress={() => openEditor("edit", "questions")}
+                style={{
+                  ...mediaTile,
+                  backgroundColor: palette.surface,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                }}
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 11,
+                    backgroundColor: palette.muted,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Clock size={18} color={palette.accentInk} strokeWidth={1.9} />
+                </View>
+                <View style={{ gap: 2 }}>
+                  <Text numberOfLines={2} style={mediaLabel}>
+                    Týždenná stopa
+                  </Text>
+                  <Text numberOfLines={2} style={mediaTitle}>
+                    {activeWeeklyNote
+                      ? activeWeeklyNote.text
+                      : weeklyNote?.expired
+                        ? "Vypršala"
+                        : "Pridať"}
+                  </Text>
+                  {activeWeeklyNote && (
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        ...mediaLabel,
+                        fontSize: 11,
+                        lineHeight: 14,
+                        fontVariant: ["tabular-nums"],
+                      }}
+                    >
+                      {weeklyNoteExpiryLabel(activeWeeklyNote.daysLeft)}
+                    </Text>
+                  )}
                 </View>
               </MotionPressable>
               <MotionPressable
@@ -1020,30 +1061,35 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 {profile.favoriteSong?.artworkUrl ? (
                   <Image
                     source={{ uri: profile.favoriteSong.artworkUrl }}
-                    style={{ width: 40, height: 40, borderRadius: Radius.sm }}
+                    style={{ width: 36, height: 36, borderRadius: Radius.sm }}
                     contentFit="cover"
                   />
                 ) : (
                   <View
                     style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 12,
+                      width: 36,
+                      height: 36,
+                      borderRadius: 11,
                       backgroundColor: palette.muted,
                       alignItems: "center",
                       justifyContent: "center",
                     }}
                   >
-                    <Music size={20} color={palette.accentInk} strokeWidth={1.9} />
+                    <Music size={18} color={palette.accentInk} strokeWidth={1.9} />
                   </View>
                 )}
-                <View style={{ gap: 3 }}>
-                  <Text style={mediaLabel}>Spotify</Text>
-                  <Text numberOfLines={profile.favoriteSong ? 2 : undefined} style={mediaTitle}>
-                    {profile.favoriteSong?.title ?? "Vybrať skladbu"}
+                <View style={{ gap: 2 }}>
+                  <Text numberOfLines={1} style={mediaLabel}>
+                    Spotify
+                  </Text>
+                  <Text numberOfLines={2} style={mediaTitle}>
+                    {profile.favoriteSong?.title ?? "Vybrať"}
                   </Text>
                   {profile.favoriteSong && (
-                    <Text numberOfLines={1} style={mediaLabel}>
+                    <Text
+                      numberOfLines={1}
+                      style={{ ...mediaLabel, fontSize: 11, lineHeight: 14 }}
+                    >
                       {profile.favoriteSong.artist}
                     </Text>
                   )}
@@ -1120,77 +1166,42 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               </MotionPressable>
             </View>
 
-            {introExists && (
-              <View style={panel}>
-                {sectionTitle(
-                  "Hlasová vizitka",
-                  "Zmeniť",
-                  () => openSheet("voice"),
-                  <Mic size={16} color={palette.foreground} />,
+            {((!activeWeeklyNote && lead) || rest.length > 0) && (
+              <View style={openSection}>
+                {!activeWeeklyNote && lead && (
+                  <View
+                    style={{
+                      padding: 12,
+                      borderRadius: Radius.md,
+                      backgroundColor: palette.muted,
+                      gap: 5,
+                    }}
+                  >
+                    <Text style={mutedText}>{lead.question}</Text>
+                    <Text style={{ color: palette.foreground, fontSize: 15, lineHeight: 22 }}>
+                      „{draft.answers[lead.id]}“
+                    </Text>
+                  </View>
                 )}
-                <VoiceIntroPlayer
-                  key={profile.voiceIntroPath ?? resolvedVoiceIntroUrl ?? "voice-intro"}
-                  url={resolvedVoiceIntroUrl}
-                  duration={profile.voiceIntroDuration}
-                  loading={voiceFallbackQuery.isLoading}
-                  title="Tvoj hlas na karte"
-                  beforePlay={() => pause.current.song?.()}
-                  registerPause={(fn) => {
-                    pause.current.voice = fn;
-                  }}
-                />
+                {!!rest.length && (
+                  <ProfileDisclosure
+                    title={`Predchádzajúce odpovede (${rest.length})`}
+                    open={otherAnswersOpen}
+                    onPress={() => {
+                      haptic("tap");
+                      setOtherAnswersOpen(!otherAnswersOpen);
+                    }}
+                  />
+                )}
+                {otherAnswersOpen &&
+                  rest.map(({ id, question }) => (
+                    <View key={id} style={{ gap: 3 }}>
+                      <Text style={mutedText}>{question}</Text>
+                      <Text style={{ color: palette.foreground }}>{draft.answers[id]}</Text>
+                    </View>
+                  ))}
               </View>
             )}
-
-            <View style={openSection}>
-              {sectionTitle(
-                "Týždenná stopa",
-                activeWeeklyNote ? "Upraviť" : "Pridať",
-                () => openEditor("edit", "questions"),
-                <Pencil size={16} color={palette.foreground} />,
-              )}
-              {activeWeeklyNote ? (
-                <WeeklyNoteCard note={activeWeeklyNote} />
-              ) : (
-                <Text style={mutedText}>
-                  {weeklyNote?.expired
-                    ? "Tvoja posledná stopa po 7 dňoch vypršala a ostatní ju už nevidia. Pridaj novú."
-                    : "Jedna aktuálna veta o tom, čo tento týždeň riešiš alebo zažívaš. Po 7 dňoch zmizne."}
-                </Text>
-              )}
-              {!activeWeeklyNote && lead && (
-                <View
-                  style={{
-                    padding: 12,
-                    borderRadius: Radius.md,
-                    backgroundColor: palette.muted,
-                    gap: 5,
-                  }}
-                >
-                  <Text style={mutedText}>{lead.question}</Text>
-                  <Text style={{ color: palette.foreground, fontSize: 15, lineHeight: 22 }}>
-                    „{draft.answers[lead.id]}“
-                  </Text>
-                </View>
-              )}
-              {!!rest.length && (
-                <ProfileDisclosure
-                  title={`Predchádzajúce odpovede (${rest.length})`}
-                  open={otherAnswersOpen}
-                  onPress={() => {
-                    haptic("tap");
-                    setOtherAnswersOpen(!otherAnswersOpen);
-                  }}
-                />
-              )}
-              {otherAnswersOpen &&
-                rest.map(({ id, question }) => (
-                  <View key={id} style={{ gap: 3 }}>
-                    <Text style={mutedText}>{question}</Text>
-                    <Text style={{ color: palette.foreground }}>{draft.answers[id]}</Text>
-                  </View>
-                ))}
-            </View>
           </View>
         ) : (
           <View style={{ gap: 14 }}>
