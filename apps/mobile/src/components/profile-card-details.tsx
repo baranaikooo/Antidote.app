@@ -57,14 +57,14 @@ export function ProfileName({
             flexDirection: "row",
             alignItems: "center",
             gap: 4,
-            backgroundColor: palette.resonanceGlow,
+            backgroundColor: palette.muted,
             borderRadius: 999,
             paddingHorizontal: 8,
             paddingVertical: 3,
           }}
         >
-          <ShieldCheck size={13} color={palette.accentInk} />
-          <Text style={{ color: palette.accentInk, fontSize: 11, fontWeight: "700" }}>
+          <ShieldCheck size={12} color={palette.accentInk} strokeWidth={2.2} />
+          <Text style={{ color: palette.accentInk, fontSize: 12, lineHeight: 15, fontFamily: typography.strong }}>
             Overený
           </Text>
         </View>
@@ -133,7 +133,7 @@ export function ProfileDisclosure({
         gap: 8,
       }}
     >
-      <Text style={{ flex: 1, color: palette.foreground, fontSize: 15, fontWeight: "700" }}>
+      <Text style={{ flex: 1, color: palette.foreground, fontSize: 15, fontFamily: typography.strong }}>
         {title}
       </Text>
       <Icon size={18} color={palette.mutedForeground} />
@@ -266,9 +266,9 @@ export function VoiceIntroPlayer({
     <View
       style={{
         backgroundColor: palette.muted,
-        borderWidth: 1,
-        borderColor: playing ? palette.accent : palette.border,
-        borderRadius: 18,
+        borderWidth: playing ? 1 : 0,
+        borderColor: palette.accent,
+        borderRadius: 16,
         borderCurve: "continuous",
         padding: 12,
         flexDirection: "row",
@@ -309,15 +309,14 @@ export function VoiceIntroPlayer({
             gap: 6,
           }}
         >
-          <Mic size={13} color={palette.accentInk} />
+          <Mic size={14} color={palette.accentInk} strokeWidth={2} />
           <Text
             numberOfLines={1}
             style={{
               flex: 1,
-              color: palette.accentInk,
-              fontSize: 12,
-              fontWeight: "800",
-              textTransform: "uppercase",
+              color: palette.foreground,
+              fontSize: 13,
+              fontFamily: typography.emphasis,
             }}
           >
             {title}
@@ -616,7 +615,7 @@ export function ProfileCardDetails({
               }}
               style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
             >
-              <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
+              <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
                 {expanded ? "Zobraziť menej" : "Čítať ďalej"}
               </Text>
             </Pressable>
@@ -664,7 +663,7 @@ export function ProfileCardDetails({
                   accessibilityLabel={`${label}. Ty ${viewer} z 5, druhý profil ${candidate} z 5`}
                   style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
                 >
-                  <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
+                  <Text style={{ color: palette.accentInk, fontFamily: typography.strong, minWidth: 14, fontVariant: ["tabular-nums"] }}>
                     {viewer}
                   </Text>
                   <View
@@ -707,7 +706,7 @@ export function ProfileCardDetails({
                       }}
                     />
                   </View>
-                  <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
+                  <Text style={{ color: palette.foreground, fontFamily: typography.strong, minWidth: 14, textAlign: "right", fontVariant: ["tabular-nums"] }}>
                     {candidate}
                   </Text>
                 </View>

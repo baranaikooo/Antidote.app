@@ -12,6 +12,7 @@ import {
 import { readSharedQuestion } from "@/lib/shared-question";
 import { supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
+import { typography } from "@/typography";
 
 export function ForegroundMessageAlert({ userId }: { userId: string }) {
   const { palette } = useAppTheme();
@@ -161,7 +162,7 @@ export function ForegroundMessageAlert({ userId }: { userId: string }) {
       <Text
         accessibilityLiveRegion="polite"
         accessibilityRole="alert"
-        style={{ color: palette.foreground, fontWeight: "700", flex: 1, paddingVertical: 8 }}
+        style={{ color: palette.foreground, fontFamily: typography.strong, flex: 1, paddingVertical: 8 }}
       >
         {alertText}
       </Text>
@@ -174,7 +175,7 @@ export function ForegroundMessageAlert({ userId }: { userId: string }) {
         }}
         style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: "center" }}
       >
-        <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
+        <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
           {alertMatchId ? "Otvoriť" : "Správy"}
         </Text>
       </Pressable>

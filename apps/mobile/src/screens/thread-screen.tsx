@@ -10,12 +10,12 @@ import {
   Eye,
   Flag,
   MessageCircleOff,
+  MessageSquareText,
   Mic,
   MoreVertical,
   Pause,
   Reply,
   ShieldCheck,
-  Sparkles,
   X,
 } from "lucide-react-native";
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -220,7 +220,7 @@ function PartnerTypingBubble({ kind }: { kind: "typing" | "recording" }) {
       {kind === "recording" ? (
         <>
           <Mic size={14} color={palette.accentInk} />
-          <Text style={{ color: palette.accentInk, fontSize: 13, fontWeight: "600" }}>
+          <Text style={{ color: palette.accentInk, fontSize: 13, fontFamily: typography.emphasis }}>
             Nahráva hlasovku…
           </Text>
         </>
@@ -358,8 +358,9 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
           style={{
             color: accentBubble ? palette.accentForeground : palette.mutedForeground,
             fontSize: 12,
-            borderLeftWidth: 1,
-            borderColor: accentBubble ? palette.accentForeground : palette.border,
+            opacity: accentBubble ? 0.85 : 1,
+            borderLeftWidth: accentBubble ? 2 : 1,
+            borderColor: accentBubble ? "rgba(255,255,255,0.65)" : palette.border,
             paddingLeft: 8,
           }}
         >
@@ -497,7 +498,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
           onPress={() => onRetry(failedAttempt)}
           style={{ alignSelf: "flex-end", paddingVertical: 6 }}
         >
-          <Text style={{ color: palette.destructive, fontSize: 12, fontWeight: "600" }}>
+          <Text style={{ color: palette.destructive, fontSize: 12, fontFamily: typography.emphasis }}>
             Neodoslané · Skúsiť znova
           </Text>
         </Pressable>
@@ -532,7 +533,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
               >
                 <Text style={{ fontSize: 13 }}>{reaction.emoji}</Text>
                 {reaction.count > 1 && (
-                  <Text style={{ color: palette.foreground, fontSize: 11, fontWeight: "700" }}>
+                  <Text style={{ color: palette.foreground, fontSize: 11, fontFamily: typography.strong }}>
                     {reaction.count}
                   </Text>
                 )}
@@ -590,7 +591,7 @@ function ThreadModal({
         >
           <Text
             accessibilityRole="header"
-            style={{ flex: 1, color: palette.foreground, fontSize: 20, fontWeight: "700" }}
+            style={{ flex: 1, color: palette.foreground, fontSize: 20, fontFamily: typography.strong }}
           >
             {title}
           </Text>
@@ -1288,6 +1289,8 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           alignItems: "center",
           gap: 6,
           backgroundColor: palette.background,
+          borderBottomWidth: 1,
+          borderBottomColor: palette.border,
         }}
       >
         <MotionPressable
@@ -1341,7 +1344,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                 entering={headerStatusEnter}
                 exiting={headerStatusExit}
                 numberOfLines={1}
-                style={{ color: palette.accentInk, fontSize: 12, fontWeight: "600" }}
+                style={{ color: palette.accentInk, fontSize: 12, fontFamily: typography.emphasis }}
               >
                 {partnerActivity === "recording" ? "Nahráva hlasovku…" : "Píše…"}
               </Animated.Text>
@@ -1371,7 +1374,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   onPress={() => openThreadTool("topics")}
                   style={[headerActionStyle, voiceComposerOpen && { opacity: 0.4 }]}
                 >
-                  <Sparkles size={20} color={palette.foreground} />
+                  <MessageSquareText size={20} color={palette.foreground} strokeWidth={1.9} />
                 </MotionPressable>
                 <MotionPressable
                   accessibilityRole="button"
@@ -1379,7 +1382,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   onPress={() => openThreadTool("pause")}
                   style={headerActionStyle}
                 >
-                  <Pause size={20} color={palette.foreground} />
+                  <Pause size={20} color={palette.foreground} strokeWidth={1.9} />
                 </MotionPressable>
               </>
             )}
@@ -1393,7 +1396,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               }}
               style={headerActionStyle}
             >
-              <MoreVertical size={18} color={palette.foreground} />
+              <MoreVertical size={20} color={palette.foreground} strokeWidth={1.9} />
             </MotionPressable>
           </View>
         )}
@@ -1501,7 +1504,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                     >
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                         <Eye size={16} color={palette.accentInk} />
-                        <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                        <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
                           Zdieľané videá z profilu
                         </Text>
                       </View>
@@ -1572,7 +1575,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                     gap: 8,
                   }}
                 >
-                  <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                  <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
                     {reflection ? "Zdieľaná odpoveď" : "Otázka na úvod"}
                   </Text>
                   <Text selectable style={{ color: palette.foreground }}>
@@ -1619,7 +1622,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                         >
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                             <Eye size={16} color={palette.accentInk} />
-                            <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                            <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
                               Zdieľanie videí z profilu
                             </Text>
                           </View>
@@ -1656,7 +1659,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                             gap: 8,
                           }}
                         >
-                          <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                          <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
                             Chcel/a by si v tomto rozhovore pokračovať?
                           </Text>
                           <Text style={{ color: palette.mutedForeground }}>

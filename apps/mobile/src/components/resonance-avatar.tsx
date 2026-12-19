@@ -2,10 +2,11 @@ import React from "react";
 import { Text, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useAppTheme } from "@/lib/theme-context";
+import { typography } from "@/typography";
 
 const STICKER_PALETTES = [
-  { bg: "#D8423F", fg: "#FBF7F4", shape: "#F7D7A6" },
-  { bg: "#C95D42", fg: "#FBF7F4", shape: "#F7D7A6" },
+  { bg: "#B83436", fg: "#FBF7F4", shape: "#F7D7A6" },
+  { bg: "#A84931", fg: "#FBF7F4", shape: "#F7D7A6" },
   { bg: "#E6B672", fg: "#1E1817", shape: "#D8423F" },
   { bg: "#B84A62", fg: "#FBF7F4", shape: "#F7D7A6" },
   { bg: "#2A7B62", fg: "#FBF7F4", shape: "#F7D7A6" },
@@ -73,7 +74,7 @@ export function ResonanceAvatar({
         style={{
           color: sticker.fg,
           fontSize: Math.round(size * 0.42),
-          fontWeight: "700",
+          fontFamily: typography.strong,
         }}
       >
         {initial}

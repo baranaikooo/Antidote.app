@@ -130,6 +130,7 @@ vi.mock("lucide-react-native", () => {
     MapPin: Icon,
     Maximize2: Icon,
     MessageCircle: Icon,
+    MessageSquareText: Icon,
     Mic: Icon,
     MoreVertical: Icon,
     Pause: Icon,
@@ -138,7 +139,6 @@ vi.mock("lucide-react-native", () => {
     Send: Icon,
     Share2: Icon,
     ShieldCheck: Icon,
-    Sparkles: Icon,
     X: Icon,
   };
 });

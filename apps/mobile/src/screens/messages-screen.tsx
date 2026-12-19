@@ -192,29 +192,6 @@ export function MessagesScreen() {
           >
             Správy
           </Text>
-          <Pressable
-            onPress={() => {
-              haptic("tap");
-              router.navigate("/(tabs)");
-            }}
-            style={{
-              paddingHorizontal: 14,
-              minHeight: 44,
-              justifyContent: "center",
-              borderRadius: 999,
-              backgroundColor: palette.surface,
-            }}
-          >
-            <Text
-              style={{
-                color: palette.foreground,
-                fontWeight: "700",
-                fontSize: 13,
-              }}
-            >
-              Nájsť spojenie
-            </Text>
-          </Pressable>
         </View>
         {availableConversations.length > 0 && (
           <View style={{ flexDirection: "row", gap: 8 }}>
@@ -227,17 +204,19 @@ export function MessagesScreen() {
                 setUnreadOnly(false);
               }}
               style={{
-                minHeight: 40,
+                minHeight: 44,
                 paddingHorizontal: 14,
                 justifyContent: "center",
                 borderRadius: 999,
                 backgroundColor: !unreadOnly ? palette.foreground : palette.surface,
+                borderWidth: !unreadOnly ? 0 : 1,
+                borderColor: palette.border,
               }}
             >
               <Text
                 style={{
                   color: !unreadOnly ? palette.background : palette.foreground,
-                  fontWeight: "700",
+                  fontFamily: typography.strong,
                   fontSize: 13,
                 }}
               >
@@ -253,18 +232,21 @@ export function MessagesScreen() {
                 setUnreadOnly(true);
               }}
               style={{
-                minHeight: 40,
+                minHeight: 44,
                 paddingHorizontal: 14,
                 justifyContent: "center",
                 borderRadius: 999,
                 backgroundColor: unreadOnly ? palette.foreground : palette.surface,
+                borderWidth: unreadOnly ? 0 : 1,
+                borderColor: palette.border,
               }}
             >
               <Text
                 style={{
                   color: unreadOnly ? palette.background : palette.foreground,
-                  fontWeight: "700",
+                  fontFamily: typography.strong,
                   fontSize: 13,
+                  fontVariant: ["tabular-nums"],
                 }}
               >
                 {unreadCount > 0 ? `Neprečítané (${unreadCount})` : "Neprečítané"}
@@ -284,7 +266,7 @@ export function MessagesScreen() {
             onPress={refresh}
             style={{ minHeight: 44, alignSelf: "flex-start", justifyContent: "center" }}
           >
-            <Text style={{ color: palette.accentInk, fontWeight: "700" }}>Skúsiť znova</Text>
+            <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>Skúsiť znova</Text>
           </Pressable>
         </View>
       )}
@@ -365,7 +347,7 @@ export function MessagesScreen() {
               backgroundColor: palette.surface,
             }}
           >
-            <Text style={{ color: palette.foreground, fontWeight: "700" }}>Zobraziť všetky</Text>
+            <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Zobraziť všetky</Text>
           </MotionPressable>
         </View>
       ) : (
@@ -388,21 +370,60 @@ export function MessagesScreen() {
               tintColor={palette.accent}
             />
           }
-          contentContainerStyle={{ padding: 14, paddingBottom: 120 + insets.bottom }}
-          renderItem={({ item, target }) => {
+          contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 4, paddingBottom: 120 + insets.bottom }}
+          ItemSeparatorComponent={() => (
+            <View
+              style={{
+                height: 1,
+                marginLeft: 60,
+                backgroundColor: palette.border,
+              }}
+            />
+          )}
+          renderItem={({ item, index, target }) => {
             const partner = partnersById.get(item.matchId);
             if (!partner) return null;
+            const waitingVoice = Boolean(item.hasVoiceDraft || item.questionStage === "your_turn");
+            const prev = index > 0 ? visibleConversations[index - 1] : undefined;
+            const prevWaitingVoice = prev
+              ? Boolean(prev.hasVoiceDraft || prev.questionStage === "your_turn")
+              : null;
+            const hasAnyWaiting = visibleConversations.some(
+              (c) => c.hasVoiceDraft || c.questionStage === "your_turn",
+            );
+            const sectionTitle =
+              hasAnyWaiting && waitingVoice !== prevWaitingVoice
+                ? waitingVoice
+                  ? "Čaká na tvoj hlas"
+                  : "Rozhovory"
+                : null;
             return (
-              <InboxRow
-                item={item}
-                partner={partner}
-                openThread={openThread}
-                videoUrl={
-                  isFocused && target === "Cell" && visibleIds.has(item.id)
-                    ? unlockedVideosQuery.data?.[partner.id]
-                    : undefined
-                }
-              />
+              <View>
+                {sectionTitle && (
+                  <Text
+                    accessibilityRole="header"
+                    style={{
+                      color: palette.mutedForeground,
+                      fontFamily: typography.strong,
+                      fontSize: 13,
+                      paddingTop: index === 0 ? 6 : 18,
+                      paddingBottom: 4,
+                    }}
+                  >
+                    {sectionTitle}
+                  </Text>
+                )}
+                <InboxRow
+                  item={item}
+                  partner={partner}
+                  openThread={openThread}
+                  videoUrl={
+                    isFocused && target === "Cell" && visibleIds.has(item.id)
+                      ? unlockedVideosQuery.data?.[partner.id]
+                      : undefined
+                  }
+                />
+              </View>
             );
           }}
         />
@@ -450,8 +471,7 @@ const InboxRow = memo(function InboxRow({
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
-        paddingVertical: 16,
-        paddingHorizontal: 4,
+        paddingVertical: 14,
       }}
     >
       <VideoAvatar
@@ -482,13 +502,15 @@ const InboxRow = memo(function InboxRow({
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             {timeLabel && (
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{timeLabel}</Text>
+              <Text style={{ color: palette.mutedForeground, fontSize: 12, fontVariant: ["tabular-nums"] }}>
+                {timeLabel}
+              </Text>
             )}
             {item.unread && (
               <View
                 style={{
-                  width: 9,
-                  height: 9,
+                  width: 8,
+                  height: 8,
                   borderRadius: 999,
                   backgroundColor: palette.accent,
                 }}
@@ -498,7 +520,7 @@ const InboxRow = memo(function InboxRow({
         </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          {StatusIcon && <StatusIcon size={16} color={previewColor} />}
+          {StatusIcon && <StatusIcon size={14} color={previewColor} strokeWidth={2} />}
           <Text
             numberOfLines={StatusIcon ? 2 : 1}
             style={{

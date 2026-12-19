@@ -140,7 +140,7 @@ export function LandingScreen() {
                 fontSize: 15,
               }}
             >
-              Be in control.
+              Maj to pod kontrolou.
             </Text>
           </View>
           <MotionPressable
@@ -208,11 +208,10 @@ export function LandingScreen() {
                   style={{
                     flex: stackChoices ? undefined : 1,
                     paddingVertical: compact ? 12 : 20,
-                    paddingHorizontal: 8,
+                    paddingHorizontal: 10,
                     gap: 10,
-                    borderRadius: 28,
-                    borderBottomLeftRadius: travel ? 8 : 28,
-                    borderBottomRightRadius: travel ? 28 : 8,
+                    borderRadius: 24,
+                    borderCurve: "continuous",
                     backgroundColor: travel ? illustration.mint : illustration.peach,
                     opacity: choice && !selected ? 0.7 : 1,
                   }}
@@ -298,7 +297,7 @@ export function LandingScreen() {
                   textAlign: "center",
                 }}
               >
-                {choice ? "Dating without guessing." : "Vitaj späť v Antidote."}
+                {choice ? "Zoznamovanie bez hádania." : "Vitaj späť v Antidote."}
               </Text>
               {choice && (
                 <Text
@@ -310,7 +309,7 @@ export function LandingScreen() {
                     textAlign: "center",
                   }}
                 >
-                  Keď pozastavíš alebo obnovíš objavovanie, druhá strana dostane správu v chate.
+                  Krátky dotazník, najviac 3 profily denne a každý rozhovor začne hlasom.
                 </Text>
               )}
               <MotionPressable
@@ -344,7 +343,7 @@ export function LandingScreen() {
                     <Text
                       style={{
                         color: palette.background,
-                        fontSize: 14,
+                        fontSize: 16,
                         fontFamily: typography.emphasis,
                       }}
                     >

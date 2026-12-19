@@ -148,7 +148,7 @@ html.light {
   --muted: #f4ece6;
   --muted-foreground: #6a5d59;
   --accent-ink: var(--accent);
-  --sage: #1e7c5a;
+  --sage: #196b4d;
   --sage-foreground: #ffffff;
   --butter: #f7d7a6;
   --butter-foreground: #1e1817;
@@ -171,8 +171,8 @@ html.light {
   --cerebral: var(--foreground);
   --cerebral-muted: rgba(30, 24, 23, 0.08);
   --cerebral-border: rgba(30, 24, 23, 0.24);
-  --cerebral-glow: rgba(216, 66, 63, 0.16);
-  --resonance-glow: rgba(216, 66, 63, 0.16);
+  --cerebral-glow: rgba(184, 52, 54, 0.16);
+  --resonance-glow: rgba(184, 52, 54, 0.16);
 }
 
 @media (prefers-color-scheme: dark) {

@@ -68,7 +68,7 @@ export function ThreadAction({
             : destructive
               ? palette.destructive
               : palette.foreground,
-          fontWeight: "700",
+          fontFamily: typography.strong,
         }}
       >
         {label}
@@ -218,9 +218,10 @@ export function ThreadSharedQuestion({
             }
           : {
               backgroundColor: palette.surface,
-              borderRadius: 24,
+              borderRadius: 20,
               borderCurve: "continuous",
-              borderBottomLeftRadius: 6,
+              borderWidth: 1,
+              borderColor: palette.border,
               padding: 18,
               gap: 12,
             }
@@ -270,7 +271,7 @@ export function ThreadSharedQuestion({
               <>
                 <Text
                   accessibilityRole="header"
-                  style={{ color: palette.foreground, fontSize: 17, fontWeight: "700" }}
+                  style={{ color: palette.foreground, fontSize: 17, fontFamily: typography.strong }}
                 >
                   Čakáš na odpoveď
                 </Text>
@@ -400,7 +401,7 @@ export function ThreadSharedQuestion({
         <>
           {question.own_answer && (
             <View style={{ backgroundColor: palette.muted, borderRadius: 16, padding: 12, gap: 4 }}>
-              <Text style={{ color: palette.foreground, fontWeight: "700" }}>Ty</Text>
+              <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Ty</Text>
               <Text selectable style={{ color: palette.foreground }}>
                 {question.own_answer}
               </Text>
@@ -411,7 +412,7 @@ export function ThreadSharedQuestion({
               <View
                 style={{ backgroundColor: palette.muted, borderRadius: 16, padding: 12, gap: 4 }}
               >
-                <Text style={{ color: palette.foreground, fontWeight: "700" }}>{name}</Text>
+                <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>{name}</Text>
                 <Text selectable style={{ color: palette.foreground }}>
                   {legacyPartnerAnswer}
                 </Text>

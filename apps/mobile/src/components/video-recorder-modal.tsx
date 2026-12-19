@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHaptic } from "@/lib/haptics";
 import { SNIPPET_MAX_BYTES, SNIPPET_SECONDS, SNIPPET_SIZE_MESSAGE } from "@/lib/snippet-video-limits";
 import { useAppTheme } from "@/lib/theme-context";
+import { typography } from "@/typography";
 
 type Props = {
   slotIndex: number | null;
@@ -56,7 +57,7 @@ const RecordingBadge = React.memo(function RecordingBadge({ color }: { color: st
         borderRadius: 999,
       }}
     >
-      <Text style={{ color: "#ffffff", fontWeight: "800", fontSize: 14 }}>
+      <Text style={{ color: "#ffffff", fontFamily: typography.title, fontSize: 14 }}>
         Nahrávam · {secondsLeft}s
       </Text>
     </View>
@@ -232,7 +233,7 @@ export function VideoRecorderModal({
           >
             <X size={20} color="#ffffff" />
           </Pressable>
-          <Text style={{ color: "#ffffff", fontSize: 16, fontWeight: "700" }}>{title}</Text>
+          <Text style={{ color: "#ffffff", fontSize: 16, fontFamily: typography.strong }}>{title}</Text>
           {phase === "preview" ? (
             <Pressable
               onPress={() => {
@@ -272,7 +273,7 @@ export function VideoRecorderModal({
                 style={{
                   color: palette.foreground,
                   fontSize: 18,
-                  fontWeight: "700",
+                  fontFamily: typography.strong,
                   textAlign: "center",
                 }}
               >
@@ -304,7 +305,7 @@ export function VideoRecorderModal({
                   paddingHorizontal: 24,
                 }}
               >
-                <Text style={{ color: "#ffffff", fontWeight: "700", fontSize: 15 }}>
+                <Text style={{ color: "#ffffff", fontFamily: typography.strong, fontSize: 15 }}>
                   {permissionBlocked ? "Otvoriť nastavenia" : "Povoliť prístup"}
                 </Text>
               </Pressable>
@@ -441,7 +442,7 @@ export function VideoRecorderModal({
                 }}
               >
                 <RotateCcw size={18} color="#ffffff" />
-                <Text style={{ color: "#ffffff", fontWeight: "700", fontSize: 15 }}>Znova</Text>
+                <Text style={{ color: "#ffffff", fontFamily: typography.strong, fontSize: 15 }}>Znova</Text>
               </Pressable>
 
               <Pressable
@@ -463,7 +464,7 @@ export function VideoRecorderModal({
                 ) : (
                   <>
                     <Check size={18} color="#ffffff" />
-                    <Text style={{ color: "#ffffff", fontWeight: "700", fontSize: 15 }}>
+                    <Text style={{ color: "#ffffff", fontFamily: typography.strong, fontSize: 15 }}>
                       Použiť
                     </Text>
                   </>

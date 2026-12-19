@@ -11,6 +11,7 @@ import {
   toCachedVideoSource,
 } from "@/lib/snippet-video-limits";
 import { useAppTheme } from "@/lib/theme-context";
+import { typography } from "@/typography";
 
 function LoopingAvatarVideo({ url, paused = false }: { url: string; paused?: boolean }) {
   const [focused, setFocused] = useState(true);
@@ -129,7 +130,7 @@ export function VideoAvatar({
         style={{
           color: palette.mutedForeground,
           fontSize: Math.round(size * 0.4),
-          fontWeight: "700",
+          fontFamily: typography.strong,
         }}
       >
         {initial}

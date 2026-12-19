@@ -73,7 +73,7 @@ export function ProfileAction({
               : danger
                 ? palette.destructive
                 : palette.foreground,
-          fontWeight: "700",
+          fontFamily: typography.strong,
         }}
       >
         {label}
@@ -117,21 +117,21 @@ export function ProfileSheet({
       <View
         style={{
           backgroundColor: palette.surface,
-          borderTopLeftRadius: 26,
-          borderTopRightRadius: 26,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          borderCurve: "continuous",
           maxHeight: "88%",
           height: fullHeight ? "88%" : undefined,
-          borderWidth: 1,
-          borderColor: palette.glassBorder,
         }}
       >
         <View
           style={{
             flexDirection: "row",
             alignItems: "center",
-            gap: 8,
-            paddingVertical: 8,
-            paddingHorizontal: 16,
+            gap: 12,
+            paddingTop: 14,
+            paddingBottom: 10,
+            paddingHorizontal: 18,
           }}
         >
           <Text

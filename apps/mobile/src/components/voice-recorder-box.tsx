@@ -12,6 +12,7 @@ import { ThreadVoicePlayer } from "@/components/thread-voice-player";
 import { useMicrophonePermission } from "@/lib/use-microphone-permission";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
+import { typography } from "@/typography";
 
 type Props = {
   questionMode?: boolean;
@@ -206,7 +207,8 @@ export function VoiceRecorderBox({
               backgroundColor: palette.surface,
               borderRadius: 20,
               borderCurve: "continuous",
-              borderBottomRightRadius: 6,
+              borderWidth: 1,
+              borderColor: palette.border,
               padding: 14,
               gap: 10,
             }
@@ -278,7 +280,7 @@ export function VoiceRecorderBox({
               ) : (
                 <>
                   <Text
-                    style={{ color: palette.accentForeground, fontWeight: "700", flexShrink: 1 }}
+                    style={{ color: palette.accentForeground, fontFamily: typography.strong, flexShrink: 1 }}
                   >
                     {submitLabel}
                   </Text>
@@ -303,7 +305,7 @@ export function VoiceRecorderBox({
               <AudioLines size={22} color={palette.accentInk} />
               <Text
                 accessibilityLiveRegion="polite"
-                style={{ color: palette.accentInk, fontWeight: "700" }}
+                style={{ color: palette.accentInk, fontFamily: typography.strong }}
               >
                 {recordingLabel}
               </Text>
@@ -388,7 +390,7 @@ export function VoiceRecorderBox({
               onPress={() => void finishRecording(true)}
             >
               <Square size={14} color={palette.accentForeground} fill={palette.accentForeground} />
-              <Text style={{ color: palette.accentForeground, fontWeight: "700", flexShrink: 1 }}>
+              <Text style={{ color: palette.accentForeground, fontFamily: typography.strong, flexShrink: 1 }}>
                 Hotovo
               </Text>
             </Pressable>
@@ -412,7 +414,7 @@ export function VoiceRecorderBox({
             ) : (
               <>
                 <Mic size={18} color={palette.accentForeground} />
-                <Text style={{ color: palette.accentForeground, fontWeight: "700", flexShrink: 1 }}>
+                <Text style={{ color: palette.accentForeground, fontFamily: typography.strong, flexShrink: 1 }}>
                   {microphone.blocked ? "Otvoriť nastavenia" : "Nahrať"}
                 </Text>
               </>

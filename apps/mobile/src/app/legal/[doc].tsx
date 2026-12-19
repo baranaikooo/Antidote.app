@@ -11,6 +11,7 @@ import {
   type LegalSection,
 } from "@antidote/shared";
 import { useAppTheme } from "@/lib/theme-context";
+import { typography } from "@/typography";
 
 const DOCS: Record<string, { title: string; body: LegalSection[] }> = {
   privacy: { title: "Ochrana súkromia", body: PRIVACY_BODY },
@@ -40,7 +41,7 @@ export default function LegalModalScreen() {
           borderBottomColor: palette.border,
         }}
       >
-        <Text style={{ color: palette.foreground, fontSize: 18, fontWeight: "700" }}>
+        <Text style={{ color: palette.foreground, fontSize: 18, fontFamily: typography.strong }}>
           {entry.title}
         </Text>
         <Pressable
@@ -68,7 +69,7 @@ export default function LegalModalScreen() {
       >
         {entry.body.map((section) => (
           <View key={section.h} style={{ gap: 8 }}>
-            <Text style={{ color: palette.foreground, fontSize: 16, fontWeight: "700" }}>
+            <Text style={{ color: palette.foreground, fontSize: 16, fontFamily: typography.strong }}>
               {section.h}
             </Text>
             {section.p.map((paragraph, index) => (

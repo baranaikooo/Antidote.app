@@ -483,9 +483,11 @@ export function PressureTest({
             style={({ pressed }) => ({
               minHeight: 62,
               padding: 16,
-              borderRadius: 20,
-              borderBottomRightRadius: 6,
-              backgroundColor: pressed ? palette.resonanceGlow : palette.card,
+              borderRadius: 18,
+              borderCurve: "continuous",
+              borderWidth: 1,
+              borderColor: palette.border,
+              backgroundColor: pressed ? palette.muted : palette.card,
               justifyContent: "center",
               opacity: isTyping || outcome === "answered" ? 0.45 : 1,
             })}

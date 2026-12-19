@@ -120,12 +120,12 @@ describe("LandingScreen", () => {
   it("shows trial framing and reveals Google sign-in after picking a card", () => {
     render(<LandingScreen />);
 
-    expect(screen.getByText("Be in control.")).toBeTruthy();
+    expect(screen.getByText("Maj to pod kontrolou.")).toBeTruthy();
     expect(screen.getByText("Vyber si na skúšku. Odpoveď sa neuloží.")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Cestovania"));
 
-    expect(screen.getByText("Dating without guessing.")).toBeTruthy();
-    expect(screen.getByText(/pozastavíš alebo obnovíš objavovanie/)).toBeTruthy();
+    expect(screen.getByText("Zoznamovanie bez hádania.")).toBeTruthy();
+    expect(screen.getByText(/najviac 3 profily denne/)).toBeTruthy();
     expect(screen.getByText("Pokračovať cez Google")).toBeTruthy();
   });
 });
