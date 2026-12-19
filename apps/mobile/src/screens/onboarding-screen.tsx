@@ -188,9 +188,19 @@ function OnboardingProgress({
   const detail =
     stage === "profile"
       ? `Krok ${profileStep} zo 4`
-      : stage === "situations"
-        ? `Otázka ${mirrorIdx + 1} z ${MIRROR_PROMPTS.length}`
-        : "";
+      : stage === "snippets"
+        ? "Krok 1 z 2"
+        : stage === "media"
+          ? "Krok 2 z 2"
+          : stage === "briefing"
+            ? "Úvod do otázok"
+            : stage === "situations"
+              ? `Otázka ${mirrorIdx + 1} z ${MIRROR_PROMPTS.length}`
+              : stage === "priorities"
+                ? "Krok 4 zo 6"
+                : stage === "pressure"
+                  ? "Krok 5 zo 6"
+                  : "Posledný krok";
   return (
     <View style={{ gap: 12 }}>
       <View

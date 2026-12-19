@@ -306,7 +306,7 @@ export const ThreadComposer = memo(function ThreadComposer({
             backgroundColor: palette.muted,
             paddingHorizontal: 12,
             paddingVertical: 6,
-            borderRadius: 12,
+            borderRadius: Radius.sm,
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
@@ -386,7 +386,7 @@ export const ThreadComposer = memo(function ThreadComposer({
             flexDirection: "row",
             alignItems: "flex-end",
             backgroundColor: palette.surface,
-            borderRadius: 28,
+            borderRadius: Radius.xl,
             borderCurve: "continuous",
             borderWidth: 1,
             borderColor: focused ? palette.accentInk : "transparent",
@@ -405,7 +405,7 @@ export const ThreadComposer = memo(function ThreadComposer({
               style={{
                 width: composerActionSize,
                 height: composerActionSize,
-                borderRadius: 22,
+                borderRadius: Radius.pill,
                 backgroundColor: palette.surface,
                 alignItems: "center",
                 justifyContent: "center",
@@ -509,7 +509,7 @@ export const ThreadComposer = memo(function ThreadComposer({
                   style={{
                     width: sendActionWidth,
                     height: composerActionSize,
-                    borderRadius: 22,
+                    borderRadius: Radius.pill,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
@@ -543,7 +543,7 @@ export const ThreadComposer = memo(function ThreadComposer({
             placeholderTextColor={palette.mutedForeground}
             style={{
               backgroundColor: palette.muted,
-              borderRadius: 12,
+              borderRadius: Radius.sm,
               paddingHorizontal: 12,
               paddingVertical: 8,
               color: palette.foreground,
@@ -580,7 +580,7 @@ export const ThreadComposer = memo(function ThreadComposer({
               >
                 <Image
                   source={{ uri: gif.previewUrl }}
-                  style={{ width: 96, height: 76, borderRadius: 12 }}
+                  style={{ width: 96, height: 76, borderRadius: Radius.sm }}
                   contentFit="cover"
                 />
               </MotionPressable>

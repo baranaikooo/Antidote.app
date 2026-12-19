@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { typography } from "@/typography";
 import { VoicePair } from "@/components/voice-pair";
-import { ChevronRight, Clock, Mic } from "lucide-react-native";
+import { Clock, Mic } from "lucide-react-native";
 import React, { memo, useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -194,7 +194,7 @@ export function MessagesScreen() {
             Správy
           </Text>
         </View>
-        {availableConversations.length > 0 && (
+        {availableConversations.length >= 3 && (
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Pressable
               accessibilityRole="button"
@@ -372,15 +372,19 @@ export function MessagesScreen() {
             />
           }
           contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 4, paddingBottom: 120 + insets.bottom }}
-          ItemSeparatorComponent={() => (
-            <View
-              style={{
-                height: 1,
-                marginLeft: 60,
-                backgroundColor: palette.border,
-              }}
-            />
-          )}
+          ItemSeparatorComponent={({ leadingItem }) =>
+            leadingItem?.hasVoiceDraft || leadingItem?.questionStage === "your_turn" ? (
+              <View style={{ height: 8 }} />
+            ) : (
+              <View
+                style={{
+                  height: 1,
+                  marginLeft: 60,
+                  backgroundColor: palette.border,
+                }}
+              />
+            )
+          }
           renderItem={({ item, index, target }) => {
             const partner = partnersById.get(item.matchId);
             if (!partner) return null;
@@ -472,7 +476,13 @@ const InboxRow = memo(function InboxRow({
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
-        paddingVertical: 14,
+        paddingVertical: pendingVoice ? 12 : 14,
+        paddingHorizontal: pendingVoice ? 12 : 0,
+        borderRadius: pendingVoice ? Radius.lg : 0,
+        borderCurve: pendingVoice ? "continuous" : undefined,
+        backgroundColor: pendingVoice ? palette.muted : "transparent",
+        borderWidth: pendingVoice ? 1 : 0,
+        borderColor: pendingVoice ? palette.border : "transparent",
       }}
     >
       <VideoAvatar
@@ -536,7 +546,26 @@ const InboxRow = memo(function InboxRow({
           </Text>
         </View>
       </View>
-      <ChevronRight size={18} color={palette.mutedForeground} />
+      {pendingVoice && (
+        <View
+          style={{
+            paddingHorizontal: 11,
+            paddingVertical: 6,
+            borderRadius: Radius.pill,
+            backgroundColor: palette.accent,
+          }}
+        >
+          <Text
+            style={{
+              color: palette.accentForeground,
+              fontSize: 12,
+              fontFamily: typography.strong,
+            }}
+          >
+            {item.hasVoiceDraft ? "Dokončiť" : "Nahrať"}
+          </Text>
+        </View>
+      )}
     </MotionPressable>
   );
 });
