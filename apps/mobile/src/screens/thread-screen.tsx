@@ -57,7 +57,12 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { REPORT_REASONS, type ChatGif, type ChatMessage } from "@antidote/shared";
+import {
+  REPORT_REASONS,
+  visibleProfileReflection,
+  type ChatGif,
+  type ChatMessage,
+} from "@antidote/shared";
 import { introductionFor } from "@antidote/shared/match-intro";
 import { ImageLightbox } from "@/components/image-lightbox";
 import { MotionPressable } from "@/components/motion-pressable";
@@ -848,7 +853,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     setChoiceFailed(false);
     setOptionPanel(null);
   }
-  const reflection = partner?.shared_reflection?.trim();
+  const reflection = visibleProfileReflection(partner?.shared_reflection);
   const introduction = partner && introductionFor(profile?.topPriority, partner);
   const videosQuery = useQuery({
     queryKey: ["shared-videos", matchId, partner?.id, userId],
@@ -1527,7 +1532,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                             videos={videosQuery.data}
                             name={partner?.name}
                             age={partner?.age}
-                            prompt={partner?.shared_reflection}
+                            prompt={reflection}
                             paused={profileModalOpen || !isFocused}
                             onPressCard={openPartnerProfile}
                           />

@@ -1,9 +1,9 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { Image } from "expo-image";
 import {
-  Check,
   ChevronDown,
   ChevronUp,
+  Clock,
   Disc3,
   ExternalLink,
   Mic,
@@ -16,11 +16,13 @@ import { ActivityIndicator, Linking, PanResponder, Pressable, Text, View } from 
 import Animated, { FadeInUp, ReduceMotion } from "react-native-reanimated";
 import { useFocusEffect } from "expo-router";
 import {
-  parseProfileDilemma,
+  parseWeeklyNote,
   profilePromptQuestion,
+  visibleProfileReflection,
+  weeklyNoteExpiryLabel,
   type FavoriteSong,
   type MatchCompatibility,
-  type ProfileDilemma,
+  type WeeklyNote,
 } from "@antidote/shared";
 import { CompatibilitySummary } from "@/components/compatibility-summary";
 import { MotionPressable } from "@/components/motion-pressable";
@@ -28,7 +30,7 @@ import { ResonanceAvatar } from "@/components/resonance-avatar";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
-import { illustration, Radius } from "@/theme";
+import { Radius } from "@/theme";
 
 export function ProfileName({
   name,
@@ -636,127 +638,46 @@ function ProfileDetailsReveal({ children, expanded }: { children: ReactNode; exp
   );
 }
 
-export function DilemmaCard({
-  dilemma,
-  interactive = false,
-}: {
-  dilemma: ProfileDilemma;
-  interactive?: boolean;
-}) {
+export function WeeklyNoteCard({ note }: { note: WeeklyNote }) {
   const { palette } = useAppTheme();
-  const haptic = useHaptic();
-  const [guess, setGuess] = useState<"A" | "B" | null>(null);
-  const revealed = !interactive || guess !== null;
-  const hit = guess !== null && guess === dilemma.pick;
-  const choices = [
-    { key: "A" as const, text: dilemma.optionA, bg: illustration.mint },
-    { key: "B" as const, text: dilemma.optionB, bg: illustration.peach },
-  ];
-
+  const expiry = weeklyNoteExpiryLabel(note.daysLeft);
   return (
-    <View style={{ gap: 10 }}>
+    <View
+      accessible
+      accessibilityLabel={`Týždenná stopa. ${note.text}. ${expiry}`}
+      style={{
+        backgroundColor: palette.muted,
+        borderWidth: 1,
+        borderColor: palette.border,
+        borderRadius: Radius.lg,
+        borderCurve: "continuous",
+        padding: 16,
+        gap: 10,
+      }}
+    >
       <Text
         style={{
-          color: palette.mutedForeground,
-          fontSize: 13,
-          fontFamily: typography.emphasis,
+          color: palette.foreground,
+          fontSize: 19,
+          lineHeight: 26,
+          fontFamily: typography.display,
         }}
       >
-        {!interactive
-          ? "Tvoja dilema"
-          : guess === null
-            ? "Tipni si, čo si vybral/a"
-            : hit
-              ? `Trafil/a si · obaja ${dilemma.pick === "A" ? "prvá" : "druhá"} voľba`
-              : `Prekvapenie · vybral/a si ${dilemma.pick === "A" ? "prvú" : "druhú"} voľbu`}
+        „{note.text}“
       </Text>
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        {choices.map(({ key, text, bg }) => {
-          const isPick = revealed && dilemma.pick === key;
-          const isWrongGuess = interactive && guess === key && !isPick;
-          const dimmed = interactive && revealed && !isPick && !isWrongGuess;
-          return (
-            <MotionPressable
-              key={key}
-              accessibilityRole={interactive ? "button" : "text"}
-              accessibilityLabel={`${text}${isPick ? ", vybraná voľba" : ""}`}
-              accessibilityState={{ selected: isPick, disabled: !interactive }}
-              disabled={!interactive}
-              onPress={() => {
-                if (!interactive || guess !== null) return;
-                haptic(key === dilemma.pick ? "success" : "tick");
-                setGuess(key);
-              }}
-              style={{
-                flex: 1,
-                minHeight: 84,
-                padding: 12,
-                borderRadius: Radius.lg,
-                borderCurve: "continuous",
-                backgroundColor: bg,
-                borderWidth: isPick ? 2.5 : 1.5,
-                borderColor: isPick ? illustration.ink : "transparent",
-                justifyContent: "space-between",
-                gap: 8,
-                opacity: dimmed ? 0.65 : 1,
-              }}
-            >
-              <Text
-                style={{
-                  color: illustration.ink,
-                  fontSize: 15,
-                  lineHeight: 20,
-                  fontFamily: typography.title,
-                }}
-              >
-                {text}
-              </Text>
-              {isPick && (
-                <View
-                  style={{
-                    alignSelf: "flex-start",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 4,
-                    backgroundColor: illustration.ink,
-                    borderRadius: Radius.pill,
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                  }}
-                >
-                  <Check size={12} color="#fff" />
-                  <Text style={{ color: "#fff", fontSize: 11, fontFamily: typography.strong }}>
-                    {interactive ? "Jeho/jej voľba" : "Moja voľba"}
-                  </Text>
-                </View>
-              )}
-              {isWrongGuess && (
-                <Text
-                  style={{
-                    color: illustration.ink,
-                    fontSize: 11,
-                    fontFamily: typography.strong,
-                  }}
-                >
-                  Tvoj tip
-                </Text>
-              )}
-            </MotionPressable>
-          );
-        })}
-      </View>
-      {interactive && guess !== null && (
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Clock size={13} color={palette.mutedForeground} strokeWidth={2} />
         <Text
-          accessibilityLiveRegion="polite"
           style={{
-            color: hit ? palette.sage : palette.accentInk,
-            fontSize: 13,
+            color: palette.mutedForeground,
+            fontSize: 12,
             fontFamily: typography.emphasis,
+            fontVariant: ["tabular-nums"],
           }}
         >
-          {hit ? "Máte podobný reflex." : "Dobrý štart do spoločnej otázky."}
+          Týždenná stopa · {expiry}
         </Text>
-      )}
+      </View>
     </View>
   );
 }
@@ -787,11 +708,12 @@ export function ProfileCardDetails({
   const [expanded, setExpanded] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const pause = useRef<{ voice?: () => void; song?: () => void }>({});
-  const reflection = answer?.trim();
-  const dilemma = parseProfileDilemma(reflection);
-  const excerpt = !dilemma && reflection && truncateWords(reflection, 112);
-  const canExpand = Boolean(!dilemma && reflection && excerpt !== reflection);
-  const question = dilemma ? null : profilePromptQuestion(prompt);
+  const weeklyNote = parseWeeklyNote(answer);
+  const activeNote = weeklyNote && !weeklyNote.expired ? weeklyNote : null;
+  const reflection = activeNote ? null : visibleProfileReflection(answer);
+  const excerpt = reflection && truncateWords(reflection, 112);
+  const canExpand = Boolean(reflection && excerpt !== reflection);
+  const question = activeNote ? null : profilePromptQuestion(prompt);
   const map = opener ? compatibility?.priorities : undefined;
   const maxOverlap = map
     ? Math.max(0, ...map.map(({ viewer, candidate }) => Math.min(viewer, candidate)))
@@ -799,17 +721,18 @@ export function ProfileCardDetails({
   const partnerHeading = partnerName?.trim() || "Druhý profil";
   const partnerA11y = partnerName?.trim() || "druhý profil";
   const hasVoice = Boolean(voiceIntroUrl || voiceIntroLoading);
+  const hasText = Boolean(activeNote || reflection);
   const hasCommonGround = compatibility && (
     compatibility.sharedPriorities.length > 0 || compatibility.sameArtist || compatibility.sameTrack
   );
   return (
     <>
-      {(hasVoice || reflection) && (
+      {(hasVoice || hasText) && (
         <View
           style={{
             flexGrow: opener ? 1 : 0,
             justifyContent: "center",
-            gap: hasVoice && reflection ? 16 : 8,
+            gap: hasVoice && hasText ? 16 : 8,
           }}
         >
           {hasVoice && (
@@ -823,12 +746,8 @@ export function ProfileCardDetails({
               }}
             />
           )}
-          {dilemma ? (
-            <DilemmaCard
-              key={reflection}
-              dilemma={dilemma}
-              interactive={Boolean(opener)}
-            />
+          {activeNote ? (
+            <WeeklyNoteCard note={activeNote} />
           ) : reflection ? (
             <View style={{ paddingVertical: 4, gap: 8 }}>
               {question && (

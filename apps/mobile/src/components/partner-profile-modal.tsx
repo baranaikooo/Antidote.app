@@ -1,4 +1,8 @@
-import { PRIORITY_CATEGORIES, type ConversationPartner } from "@antidote/shared";
+import {
+  PRIORITY_CATEGORIES,
+  visibleProfileReflection,
+  type ConversationPartner,
+} from "@antidote/shared";
 import { Compass, MapPin, MessageCircle, ShieldCheck, X } from "lucide-react-native";
 import React from "react";
 import {
@@ -65,7 +69,7 @@ export function PartnerProfileModal({
   const sharedPriority = Boolean(
     viewerTopPriority && partner.top_priority && viewerTopPriority === partner.top_priority,
   );
-  const reflection = partner.shared_reflection?.trim();
+  const reflection = visibleProfileReflection(partner.shared_reflection);
   const maxCardHeight = Math.min(
     screenHeight - insets.top - insets.bottom - 28,
     Math.round(screenHeight * 0.84),
