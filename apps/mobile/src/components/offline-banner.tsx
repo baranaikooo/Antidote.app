@@ -4,6 +4,7 @@ import React from "react";
 import { Text } from "react-native";
 import Animated, { FadeInUp, FadeOut, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
@@ -15,6 +16,7 @@ export function OfflineBanner() {
   const network = useNetworkState();
   const insets = useSafeAreaInsets();
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
 
   if (network.isConnected !== false && network.isInternetReachable !== false) return null;
 
@@ -52,7 +54,7 @@ export function OfflineBanner() {
           fontFamily: typography.emphasis,
         }}
       >
-        Nie si pripojený k internetu
+        {t("Nie si pripojený k internetu", "Nejsi připojen k internetu", "You are offline")}
       </Text>
     </Animated.View>
   );

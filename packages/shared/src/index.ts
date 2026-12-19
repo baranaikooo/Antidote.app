@@ -3,6 +3,7 @@ export * from "./chat-reactions";
 export * from "./conversations";
 export * from "./favorite-song";
 export * from "./legal-content";
+export * from "./locale";
 export * from "./match-compatibility";
 export * from "./match-intro";
 export * from "./message-notifications";

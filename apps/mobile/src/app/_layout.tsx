@@ -17,6 +17,7 @@ import { AppUpdatesProvider } from "@/lib/app-updates";
 import { StartupPermissions } from "@/lib/startup-permissions";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { initMobileSentry } from "@/lib/sentry";
+import { AppLocaleProvider } from "@/lib/locale-context";
 import { AppThemeProvider, useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import displayFont from "../../assets/fonts/BricolageGrotesque-700.ttf";
@@ -106,15 +107,17 @@ function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardProvider>
         <QueryClientProvider client={queryClient}>
-          <AppThemeProvider>
-            <AuthProvider>
-              <AppUpdatesProvider>
-                <StartupPermissions>
-                  <RootNavigator />
-                </StartupPermissions>
-              </AppUpdatesProvider>
-            </AuthProvider>
-          </AppThemeProvider>
+          <AppLocaleProvider>
+            <AppThemeProvider>
+              <AuthProvider>
+                <AppUpdatesProvider>
+                  <StartupPermissions>
+                    <RootNavigator />
+                  </StartupPermissions>
+                </AppUpdatesProvider>
+              </AuthProvider>
+            </AppThemeProvider>
+          </AppLocaleProvider>
         </QueryClientProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>

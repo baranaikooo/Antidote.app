@@ -83,6 +83,19 @@ vi.mock("@/lib/auth-context", () => ({
 }));
 
 vi.mock("@/lib/haptics", () => ({ useHaptic: () => vi.fn() }));
+vi.mock("@/lib/locale-context", () => ({
+  useAppLocale: () => ({
+    mode: "sk",
+    locale: "sk",
+    systemLocale: "sk",
+    isSlovak: true,
+    isCzech: false,
+    isEnglish: false,
+    setMode: vi.fn(),
+    setLocale: vi.fn(),
+    t: (sk: string) => sk,
+  }),
+}));
 vi.mock("@/lib/theme-context", () => ({
   useAppTheme: () => ({
     isDark: false,

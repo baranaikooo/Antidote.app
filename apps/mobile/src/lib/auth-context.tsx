@@ -2,7 +2,8 @@ import type { User } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import React, { createContext, use, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
-import type { UserProfile } from "@antidote/shared";
+import { normalizeLocaleMode, type UserProfile } from "@antidote/shared";
+import { useAppLocale } from "./locale-context";
 import {
   clearDeliveredNotifications,
   clearNotificationsForOtherAccount,
@@ -41,7 +42,10 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { mode, setMode } = useAppTheme();
+  const { mode: localeMode, locale: resolvedLocale, setMode: setLocaleMode } = useAppLocale();
   const localTheme = useRef(mode);
+  const localLocale = useRef(localeMode);
+  const localResolvedLocale = useRef(resolvedLocale);
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<AuthUserProfile | null>(null);
@@ -55,6 +59,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     localTheme.current = mode;
   }, [mode]);
+
+  useEffect(() => {
+    localLocale.current = localeMode;
+    localResolvedLocale.current = resolvedLocale;
+  }, [localeMode, resolvedLocale]);
 
   const loadProfileForUser = useCallback(async (uid: string): Promise<AuthUserProfile | null> => {
     setProfileLoadFailed(false);
@@ -112,15 +121,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (accountTheme === "light" || accountTheme === "dark" || accountTheme === "system") {
             setMode(accountTheme);
           }
+          const accountLocale = normalizeLocaleMode(
+            typeof nextUser?.user_metadata.locale === "string"
+              ? nextUser.user_metadata.locale
+              : null,
+          );
+          if (accountLocale) {
+            setLocaleMode(accountLocale);
+          }
           // Supabase releases the auth lock after notifying its listeners.
           setTimeout(() => {
             if (!active || activeUserId.current !== nextUserId) return;
             void loadProfileForUser(nextUserId);
             void refreshNotificationRegistration(nextUserId)?.catch(() => {});
-            if (!accountTheme) {
-              void supabase.auth
-                .updateUser({ data: { theme: localTheme.current } })
-                .catch(() => {});
+            const metadataPatch: Record<string, string> = {};
+            if (!accountTheme) metadataPatch.theme = localTheme.current;
+            if (!accountLocale) {
+              metadataPatch.locale =
+                localLocale.current === "system"
+                  ? "system"
+                  : localResolvedLocale.current;
+            }
+            if (Object.keys(metadataPatch).length > 0) {
+              void supabase.auth.updateUser({ data: metadataPatch }).catch(() => {});
             }
           }, 0);
         }
@@ -133,7 +156,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       urlSub.remove();
       authListener.subscription.unsubscribe();
     };
-  }, [loadProfileForUser, setMode]);
+  }, [loadProfileForUser, setLocaleMode, setMode]);
 
   useEffect(() => {
     if (Platform.OS === "web") return;

@@ -37,11 +37,18 @@ import {
 } from "@/lib/storage";
 import { useRefreshLocation } from "@/lib/startup-permissions";
 import { deleteOwnAccount, supabase } from "@/lib/supabase";
+import { useAppLocale, type LocaleMode } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { Radius } from "@/theme";
 
 type SettingsPatch = Partial<Pick<UserProfile, "status" | "haptic_profile" | "geo_density">>;
 
+const LOCALE_CHOICES: ReadonlyArray<readonly [LocaleMode, string]> = [
+  ["system", "Systém"],
+  ["sk", "Slovenčina"],
+  ["cs", "Čeština"],
+  ["en", "English"],
+];
 const THEME_CHOICES: ReadonlyArray<readonly [ThemeMode, string]> = [
   ["system", "Systém"],
   ["light", "Svetlý"],
@@ -217,6 +224,7 @@ export default function SettingsScreen() {
 
 function SettingsForUser({ userId, profile }: { userId: string; profile: UserProfile }) {
   const { palette, mode, setMode } = useAppTheme();
+  const { mode: localeMode, setMode: setLocaleMode, t } = useAppLocale();
   const { signOut, setProfile } = useAuth();
   const router = useRouter();
   const haptic = useHaptic();
@@ -458,7 +466,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
           letterSpacing: -1,
         }}
       >
-        Nastavenia
+        {t("Nastavenia", "Nastavení", "Settings")}
       </Text>
       {!!notice && (
         <Text
@@ -470,11 +478,31 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
         </Text>
       )}
 
-      <SettingsPanel title="Prispôsobenie">
+      <SettingsPanel title={t("Prispôsobenie", "Přizpůsobení", "Customization")}>
         <Choices
-          label="Vzhľad"
+          label={t("Jazyk", "Jazyk", "Language")}
+          value={localeMode}
+          options={LOCALE_CHOICES.map(([value, label]) => [
+            value,
+            value === "system" ? t("Auto", "Auto", "Auto") : label,
+          ])}
+          onChange={(next) => {
+            haptic("tick");
+            setLocaleMode(next);
+            void supabase.auth.updateUser({ data: { locale: next } }).catch(() => {});
+          }}
+        />
+        <Choices
+          label={t("Vzhľad", "Vzhled", "Appearance")}
           value={mode}
-          options={THEME_CHOICES}
+          options={THEME_CHOICES.map(([value, label]) => [
+            value,
+            value === "system"
+              ? t(label, "Systém", "System")
+              : value === "light"
+                ? t(label, "Světlý", "Light")
+                : t(label, "Tmavý", "Dark"),
+          ])}
           onChange={(next) => {
             haptic("tick");
             setMode(next);
@@ -482,9 +510,16 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
           }}
         />
         <Choices
-          label="Odozva na dotyk"
+          label={t("Odozva na dotyk", "Haptická odezva", "Haptics")}
           value={profile.haptic_profile ?? "TACTILE"}
-          options={HAPTIC_CHOICES}
+          options={HAPTIC_CHOICES.map(([value, label]) => [
+            value,
+            value === "STEALTH"
+              ? t(label, "Vypnutá", "Off")
+              : value === "TACTILE"
+                ? t(label, "Vyvážená", "Balanced")
+                : t(label, "Výrazná", "Strong"),
+          ])}
           disabled={save.isPending}
           onChange={(haptic_profile) => {
             triggerHapticForProfile("tap", haptic_profile);
@@ -493,25 +528,45 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
         />
       </SettingsPanel>
 
-      <SettingsPanel title="Súkromie a povolenia">
+      <SettingsPanel title={t("Súkromie a povolenia", "Soukromí a oprávnění", "Privacy & permissions")}>
         <SettingsRow
-          label="Mikrofón"
-          detail={microphonePermission?.granted ? "Povolený" : "Nepovolený"}
+          label={t("Mikrofón", "Mikrofon", "Microphone")}
+          detail={
+            microphonePermission?.granted
+              ? t("Povolený", "Povolen", "Allowed")
+              : t("Nepovolený", "Nepovolen", "Blocked")
+          }
         />
         <SettingsRow
-          label="Kamera"
-          detail={cameraPermission?.granted ? "Povolená" : "Nepovolená"}
+          label={t("Kamera", "Kamera", "Camera")}
+          detail={
+            cameraPermission?.granted
+              ? t("Povolená", "Povolena", "Allowed")
+              : t("Nepovolená", "Nepovolena", "Blocked")
+          }
         />
         <SettingsRow
-          label={locate.isPending ? "Vyhľadávam polohu…" : "Aktualizovať polohu"}
-          detail={profile.coords ? "Dostupná" : "Nezistená"}
+          label={
+            locate.isPending
+              ? t("Vyhľadávam polohu…", "Hledám polohu…", "Updating location…")
+              : t("Aktualizovať polohu", "Aktualizovat polohu", "Update location")
+          }
+          detail={
+            profile.coords
+              ? t("Dostupná", "Dostupná", "Available")
+              : t("Nezistená", "Nezjištěna", "Unknown")
+          }
           disabled={locate.isPending}
           onPress={() => {
             locate.mutate();
           }}
         />
         <Choices
-          label="Poloha sa aktualizuje po zmene o"
+          label={t(
+            "Poloha sa aktualizuje po zmene o",
+            "Poloha se aktualizuje po změně o",
+            "Update location after moving",
+          )}
           value={profile.geo_density ?? "BALANCED_2KM"}
           options={GEO_CHOICES}
           disabled={save.isPending}
@@ -522,7 +577,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
         />
       </SettingsPanel>
 
-      <SettingsPanel title="Upozornenia">
+      <SettingsPanel title={t("Upozornenia", "Oznámení", "Notifications")}>
         {notificationOptionsQuery.isError ? (
           <View
             style={{
@@ -530,7 +585,11 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
             }}
           >
             <Text style={{ color: palette.destructive, fontFamily: typography.emphasis }}>
-              Nastavenia upozornení sa nepodarilo načítať.
+              {t(
+                "Nastavenia upozornení sa nepodarilo načítať.",
+                "Nastavení oznámení se nepodařilo načíst.",
+                "Could not load notification settings.",
+              )}
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -548,7 +607,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
               }}
             >
               <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
-                Skúsiť znova
+                {t("Skúsiť znova", "Zkusit znovu", "Try again")}
               </Text>
             </Pressable>
           </View>
@@ -567,7 +626,11 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
               >
                 <BellOff size={17} color={palette.mutedForeground} />
                 <Text style={{ flex: 1, color: palette.mutedForeground, fontSize: 13 }}>
-                  Push upozornenia nie sú v tomto zostavení zariadenia dostupné.
+                  {t(
+                    "Push upozornenia nie sú v tomto zostavení zariadenia dostupné.",
+                    "Push oznámení nejsou v tomto sestavení zařízení dostupná.",
+                    "Push notifications are not available on this device build.",
+                  )}
                 </Text>
               </View>
             ) : deviceStatus &&
@@ -601,13 +664,29 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
                       {osGranted
-                        ? "Dokonči aktiváciu upozornení"
-                        : "Upozornenia v zariadení sú vypnuté"}
+                        ? t(
+                            "Dokonči aktiváciu upozornení",
+                            "Dokonči aktivaci oznámení",
+                            "Finish enabling notifications",
+                          )
+                        : t(
+                            "Upozornenia v zariadení sú vypnuté",
+                            "Oznámení v zařízení jsou vypnutá",
+                            "Device notifications are off",
+                          )}
                     </Text>
                     <Text style={{ color: palette.mutedForeground, fontSize: 12, lineHeight: 16 }}>
                       {osGranted
-                        ? "Kliknutím nižšie alebo prepnutím kategórie aktivuješ doručovanie pre toto zariadenie."
-                        : "Povoľ upozornenia, aby ti neušli hlasovky ani nové spojenia."}
+                        ? t(
+                            "Kliknutím nižšie alebo prepnutím kategórie aktivuješ doručovanie pre toto zariadenie.",
+                            "Klepnutím níže nebo přepnutím kategorie aktivuješ doručování pro toto zařízení.",
+                            "Tap below or toggle a category to turn on delivery for this device.",
+                          )
+                        : t(
+                            "Povoľ upozornenia, aby ti neušli hlasovky ani nové spojenia.",
+                            "Povol oznámení, ať ti neutečou hlasovky ani nová spojení.",
+                            "Allow notifications so you do not miss voice replies or new matches.",
+                          )}
                     </Text>
                   </View>
                 </View>
@@ -627,10 +706,14 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                 >
                   <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
                     {pushBusy
-                      ? "Zapínam upozornenia…"
+                      ? t("Zapínam upozornenia…", "Zapínám oznámení…", "Enabling notifications…")
                       : !osGranted && !deviceStatus.canAskAgain
-                        ? "Otvoriť nastavenia zariadenia"
-                        : "Zapnúť upozornenia"}
+                        ? t(
+                            "Otvoriť nastavenia zariadenia",
+                            "Otevřít nastavení zařízení",
+                            "Open device settings",
+                          )
+                        : t("Zapnúť upozornenia", "Zapnout oznámení", "Enable notifications")}
                   </Text>
                 </Pressable>
               </View>
@@ -641,20 +724,32 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                 [
                   [
                     "voice_replies",
-                    "Hlasové odpovede",
-                    "Keď druhá osoba nahrá odpoveď na otázku.",
+                    t("Hlasové odpovede", "Hlasové odpovědi", "Voice replies"),
+                    t(
+                      "Keď druhá osoba nahrá odpoveď na otázku.",
+                      "Když druhá osoba nahraje odpověď na otázku.",
+                      "When someone records an answer to the question.",
+                    ),
                     Mic,
                   ],
                   [
                     "chat_messages",
-                    "Nové správy",
-                    "Správy a hlasovky v otvorených rozhovoroch.",
+                    t("Nové správy", "Nové zprávy", "New messages"),
+                    t(
+                      "Správy a hlasovky v otvorených rozhovoroch.",
+                      "Zprávy a hlasovky v otevřených rozhovorech.",
+                      "Messages and voice notes in open chats.",
+                    ),
                     MessageCircle,
                   ],
                   [
                     "new_matches",
-                    "Nové spojenia",
-                    "Keď ti niekto otvorí prvú spoločnú otázku.",
+                    t("Nové spojenia", "Nová spojení", "New matches"),
+                    t(
+                      "Keď ti niekto otvorí prvú spoločnú otázku.",
+                      "Když ti někdo otevře první společnou otázku.",
+                      "When someone opens a shared question with you.",
+                    ),
                     Heart,
                   ],
                 ] as const
@@ -711,29 +806,39 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
         )}
       </SettingsPanel>
 
-      <SettingsPanel title="Aktualizácie aplikácie">
+      <SettingsPanel title={t("Aktualizácie aplikácie", "Aktualizace aplikace", "App updates")}>
         <AppUpdateSettings />
       </SettingsPanel>
 
-      <SettingsPanel title="Informácie">
+      <SettingsPanel title={t("Informácie", "Informace", "Legal & info")}>
         {LEGAL_LINKS.map(([doc, label]) => (
           <Link key={doc} href={`/legal/${doc}`} asChild>
             <Pressable
               accessibilityRole="link"
               style={{ flexDirection: "row", minHeight: 48, alignItems: "center" }}
             >
-              <Text style={{ color: palette.foreground, flex: 1, fontFamily: typography.emphasis }}>{label}</Text>
+              <Text style={{ color: palette.foreground, flex: 1, fontFamily: typography.emphasis }}>
+                {doc === "terms"
+                  ? t(label, "Podmínky používání", "Terms of use")
+                  : doc === "privacy"
+                    ? t(label, "Ochrana soukromí", "Privacy policy")
+                    : doc === "cookies"
+                      ? t(label, "Lokální úložiště", "Local storage")
+                      : t(label, "Kontakt", "Contact")}
+              </Text>
               <ChevronRight size={17} color={palette.mutedForeground} />
             </Pressable>
           </Link>
         ))}
       </SettingsPanel>
 
-      <SettingsPanel title="Účet">
+      <SettingsPanel title={t("Účet", "Účet", "Account")}>
         {profile.status !== "BANNED" && (
           <SettingsRow
-            label="Skryť profil"
-            detail={frozen ? "Zapnuté" : "Vypnuté"}
+            label={t("Skryť profil", "Skrýt profil", "Hide profile")}
+            detail={
+              frozen ? t("Zapnuté", "Zapnuto", "On") : t("Vypnuté", "Vypnuto", "Off")
+            }
             disabled={save.isPending}
             onPress={() => {
               save.mutate({ status: frozen ? "ACTIVE" : "FROZEN" });
@@ -741,7 +846,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
           />
         )}
         <SettingsRow
-          label="Odhlásiť sa"
+          label={t("Odhlásiť sa", "Odhlásit se", "Sign out")}
           disabled={accountBusy}
           icon={<LogOut size={18} color={palette.foreground} />}
           onPress={() => {
@@ -750,7 +855,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
           }}
         />
         <SettingsRow
-          label="Vymazať účet"
+          label={t("Vymazať účet", "Smazat účet", "Delete account")}
           disabled={accountBusy}
           destructive
           icon={<Trash2 size={18} color={palette.destructive} />}

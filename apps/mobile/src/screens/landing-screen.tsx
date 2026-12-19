@@ -11,6 +11,7 @@ import { AntidoteLogo } from "@/components/antidote-logo";
 import { MotionPressable } from "@/components/motion-pressable";
 import { useAuth } from "@/lib/auth-context";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
@@ -81,6 +82,7 @@ function GoogleMark() {
 
 export function LandingScreen() {
   const { palette, isDark, toggleTheme } = useAppTheme();
+  const { t } = useAppLocale();
   const { signInWithGoogle, signInWithApple, signingIn, authError } = useAuth();
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
@@ -140,7 +142,7 @@ export function LandingScreen() {
                 fontSize: 15,
               }}
             >
-              Maj to pod kontrolou.
+              {t("Maj to pod kontrolou.", "Měj to pod kontrolou.", "Stay in control.")}
             </Text>
           </View>
           <MotionPressable
@@ -148,7 +150,19 @@ export function LandingScreen() {
               haptic("tick");
               toggleTheme();
             }}
-            accessibilityLabel={isDark ? "Prepnúť na svetlý vzhľad" : "Prepnúť na tmavý vzhľad"}
+            accessibilityLabel={
+              isDark
+                ? t(
+                    "Prepnúť na svetlý vzhľad",
+                    "Přepnout na světlý vzhled",
+                    "Switch to light theme",
+                  )
+                : t(
+                    "Prepnúť na tmavý vzhľad",
+                    "Přepnout na tmavý vzhled",
+                    "Switch to dark theme",
+                  )
+            }
             accessibilityRole="button"
             style={{
               width: 48,
@@ -177,21 +191,32 @@ export function LandingScreen() {
                 letterSpacing: -headlineSize * 0.04,
               }}
             >
-              Čoho sa na rok{"\n"}
-              <Text style={{ color: palette.accentInk }}>vzdáš?</Text>
+              {t("Čoho sa na rok", "Čeho se na rok", "What would you give up")}
+              {"\n"}
+              <Text style={{ color: palette.accentInk }}>
+                {t("vzdáš?", "vzdáš?", "for a year?")}
+              </Text>
             </Text>
             <Text
               style={{ color: palette.mutedForeground, fontFamily: typography.body, fontSize: 17 }}
             >
-              Vyber si na skúšku. Odpoveď sa neuloží.
+              {t(
+                "Vyber si na skúšku. Odpoveď sa neuloží.",
+                "Vyber si na zkoušku. Odpověď se neuloží.",
+                "Try picking one. Your answer is not saved.",
+              )}
             </Text>
           </View>
           <View
             style={{ flexDirection: stackChoices ? "column" : "row", gap: 12 }}
             accessibilityRole="radiogroup"
-            accessibilityLabel="Vyber si odpoveď"
+            accessibilityLabel={t("Vyber si odpoveď", "Vyber si odpověď", "Choose an answer")}
           >
             {OPTIONS.map(({ value, label }) => {
+              const localizedLabel =
+                value === "travel"
+                  ? t(label, "Cestování", "Travel")
+                  : t(label, "Šance zamilovat\u00a0se", "A chance at love");
               const selected = choice === value;
               const travel = value === "travel";
               return (
@@ -203,7 +228,7 @@ export function LandingScreen() {
                     setChoice(value);
                   }}
                   accessibilityRole="radio"
-                  accessibilityLabel={label}
+                  accessibilityLabel={localizedLabel}
                   accessibilityState={{ checked: selected }}
                   style={{
                     flex: stackChoices ? undefined : 1,
@@ -227,7 +252,7 @@ export function LandingScreen() {
                       fontFamily: typography.title,
                     }}
                   >
-                    {label}
+                    {localizedLabel}
                   </Text>
                   {selected && (
                     <Animated.View
@@ -269,7 +294,11 @@ export function LandingScreen() {
                   lineHeight: 23,
                 }}
               >
-                Každý rozhovor začnete hlasovou odpoveďou na tú istú otázku.
+                {t(
+                  "Každý rozhovor začnete hlasovou odpoveďou na tú istú otázku.",
+                  "Každý rozhovor začnete hlasovou odpovědí na stejnou otázku.",
+                  "Every conversation starts with a voice reply to the same question.",
+                )}
               </Text>
               <MotionPressable
                 accessibilityRole="button"
@@ -279,7 +308,7 @@ export function LandingScreen() {
                 <Text
                   style={{ color: palette.accentInk, fontFamily: typography.strong, fontSize: 16 }}
                 >
-                  Už mám účet
+                  {t("Už mám účet", "Už mám účet", "I already have an account")}
                 </Text>
               </MotionPressable>
             </View>
@@ -299,7 +328,17 @@ export function LandingScreen() {
                   textAlign: "center",
                 }}
               >
-                {choice ? "Zoznamovanie bez hádania." : "Vitaj späť v Antidote."}
+                {choice
+                  ? t(
+                      "Zoznamovanie bez hádania.",
+                      "Seznamování bez hádání.",
+                      "Dating without guesswork.",
+                    )
+                  : t(
+                      "Vitaj späť v Antidote.",
+                      "Vítej zpět v Antidote.",
+                      "Welcome back to Antidote.",
+                    )}
               </Text>
               {choice && (
                 <Text
@@ -311,7 +350,11 @@ export function LandingScreen() {
                     textAlign: "center",
                   }}
                 >
-                  Krátky dotazník, najviac 3 profily denne a každý rozhovor začne hlasom.
+                  {t(
+                    "Krátky dotazník, najviac 3 profily denne a každý rozhovor začne hlasom.",
+                    "Krátký dotazník, nejvýše 3 profily denně a každý rozhovor začne hlasem.",
+                    "A short questionnaire, up to 3 profiles a day, and every chat starts with voice.",
+                  )}
                 </Text>
               )}
               <MotionPressable
@@ -321,7 +364,11 @@ export function LandingScreen() {
                 }}
                 disabled={signingIn}
                 accessibilityRole="button"
-                accessibilityLabel="Pokračovať cez Google"
+                accessibilityLabel={t(
+                  "Pokračovať cez Google",
+                  "Pokračovat přes Google",
+                  "Continue with Google",
+                )}
                 accessibilityState={{ disabled: signingIn, busy: signingIn }}
                 style={{
                   minHeight: 56,
@@ -349,7 +396,11 @@ export function LandingScreen() {
                         fontFamily: typography.emphasis,
                       }}
                     >
-                      Pokračovať cez Google
+                      {t(
+                        "Pokračovať cez Google",
+                        "Pokračovat přes Google",
+                        "Continue with Google",
+                      )}
                     </Text>
                   </>
                 )}
@@ -399,7 +450,7 @@ export function LandingScreen() {
                   textDecorationLine: "underline",
                 }}
               >
-                Ochrana súkromia
+                {t("Ochrana súkromia", "Ochrana soukromí", "Privacy policy")}
               </Text>
             </MotionPressable>
           </Link>
@@ -419,7 +470,7 @@ export function LandingScreen() {
                   textDecorationLine: "underline",
                 }}
               >
-                Podmienky
+                {t("Podmienky", "Podmínky", "Terms")}
               </Text>
             </MotionPressable>
           </Link>

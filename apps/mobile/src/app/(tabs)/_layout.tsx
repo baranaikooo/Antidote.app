@@ -8,10 +8,12 @@ import { useAuth } from "@/lib/auth-context";
 import { fetchConversationInbox } from "@/lib/conversation-inbox";
 import { DockScrollContext } from "@/lib/dock-scroll";
 import { useInboxVideos } from "@/lib/inbox-videos";
+import { useAppLocale } from "@/lib/locale-context";
 import { useWarmClip } from "@/lib/use-warm-clip";
 
 export default function TabsLayout() {
   const { user, profile, profileLoaded, profileLoadFailed, ready } = useAuth();
+  const { t } = useAppLocale();
   const index = useSharedValue(0);
   const messages = useSharedValue(0);
   const profileDock = useSharedValue(0);
@@ -40,9 +42,9 @@ export default function TabsLayout() {
   return (
     <DockScrollContext value={dockProgress}>
       <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <GlassDock {...props} unread={unread} />}>
-        <Tabs.Screen name="index" options={{ title: "Spojenia" }} />
-        <Tabs.Screen name="messages" options={{ title: "Správy" }} />
-        <Tabs.Screen name="profile" options={{ title: "Profil" }} />
+        <Tabs.Screen name="index" options={{ title: t("Spojenia", "Spojení", "Matches") }} />
+        <Tabs.Screen name="messages" options={{ title: t("Správy", "Zprávy", "Messages") }} />
+        <Tabs.Screen name="profile" options={{ title: t("Profil", "Profil", "Profile") }} />
       </Tabs>
     </DockScrollContext>
   );
