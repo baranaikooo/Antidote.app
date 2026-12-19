@@ -12,6 +12,7 @@ import {
 } from "@antidote/shared";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 const DOCS: Record<string, { title: string; body: LegalSection[] }> = {
   privacy: { title: "Ochrana súkromia", body: PRIVACY_BODY },
@@ -50,7 +51,7 @@ export default function LegalModalScreen() {
           style={{
             width: 36,
             height: 36,
-            borderRadius: 999,
+            borderRadius: Radius.pill,
             backgroundColor: palette.muted,
             alignItems: "center",
             justifyContent: "center",

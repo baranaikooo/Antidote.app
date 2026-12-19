@@ -19,6 +19,7 @@ import { StoryMomentsCard } from "@/components/story-moments-card";
 import { useAppTheme } from "@/lib/theme-context";
 import { useChatModalMotion } from "@/lib/use-chat-modal-motion";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 export function PartnerProfileModal({
   visible,
@@ -323,7 +324,7 @@ export function PartnerProfileModal({
                         gap: 6,
                         paddingHorizontal: 12,
                         paddingVertical: 7,
-                        borderRadius: 999,
+                        borderRadius: Radius.pill,
                         backgroundColor: sharedPriority ? palette.resonanceGlow : palette.muted,
                         borderWidth: 1,
                         borderColor: sharedPriority ? palette.accent : palette.border,
@@ -348,7 +349,7 @@ export function PartnerProfileModal({
                         style={{
                           paddingHorizontal: 11,
                           paddingVertical: 7,
-                          borderRadius: 999,
+                          borderRadius: Radius.pill,
                           backgroundColor: palette.muted,
                         }}
                       >

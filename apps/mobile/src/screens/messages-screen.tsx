@@ -25,6 +25,7 @@ import { useDockScroll } from "@/lib/dock-scroll";
 import { useHaptic } from "@/lib/haptics";
 import { useInboxVideos } from "@/lib/inbox-videos";
 import { useAppTheme } from "@/lib/theme-context";
+import { Radius } from "@/theme";
 
 const AnimatedInboxList = Animated.createAnimatedComponent(FlashList<InboxConversation>);
 const avatarViewability = { itemVisiblePercentThreshold: 65, minimumViewTime: 150 };
@@ -207,7 +208,7 @@ export function MessagesScreen() {
                 minHeight: 44,
                 paddingHorizontal: 14,
                 justifyContent: "center",
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 backgroundColor: !unreadOnly ? palette.foreground : palette.surface,
                 borderWidth: !unreadOnly ? 0 : 1,
                 borderColor: palette.border,
@@ -235,7 +236,7 @@ export function MessagesScreen() {
                 minHeight: 44,
                 paddingHorizontal: 14,
                 justifyContent: "center",
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 backgroundColor: unreadOnly ? palette.foreground : palette.surface,
                 borderWidth: unreadOnly ? 0 : 1,
                 borderColor: palette.border,
@@ -310,7 +311,7 @@ export function MessagesScreen() {
               minHeight: 48,
               paddingHorizontal: 20,
               justifyContent: "center",
-              borderRadius: 999,
+              borderRadius: Radius.pill,
               backgroundColor: palette.accent,
             }}
           >
@@ -343,7 +344,7 @@ export function MessagesScreen() {
               minHeight: 44,
               paddingHorizontal: 18,
               justifyContent: "center",
-              borderRadius: 999,
+              borderRadius: Radius.pill,
               backgroundColor: palette.surface,
             }}
           >
@@ -511,7 +512,7 @@ const InboxRow = memo(function InboxRow({
                 style={{
                   width: 8,
                   height: 8,
-                  borderRadius: 999,
+                  borderRadius: Radius.pill,
                   backgroundColor: palette.accent,
                 }}
               />

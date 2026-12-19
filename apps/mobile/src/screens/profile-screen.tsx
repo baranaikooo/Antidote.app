@@ -27,7 +27,9 @@ import Animated, {
   FadeOutUp,
   LinearTransition,
   ReduceMotion,
+  useAnimatedStyle,
   useReducedMotion,
+  withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
@@ -73,6 +75,7 @@ import {
 } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 type Sheet = "editor" | "voice" | "music" | "personality";
 type ProfileTab = "overview" | "security";
@@ -101,7 +104,7 @@ const mediaTile = {
   flex: 1,
   padding: 16,
   minHeight: 124,
-  borderRadius: 20,
+  borderRadius: Radius.lg,
   borderCurve: "continuous" as const,
   gap: 14,
   justifyContent: "space-between",
@@ -146,6 +149,16 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
   const reduceMotion = useReducedMotion();
   const [activeTab, setActiveTab] = useState<ProfileTab>("overview");
+  const tabIndicatorStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX: withTiming(activeTab === "security" ? "100%" : "0%", {
+          duration: 200,
+          reduceMotion: ReduceMotion.System,
+        }),
+      },
+    ],
+  }));
   const [momentsExpanded, setMomentsExpanded] = useState(false);
   const [failedAvatarVideoUrl, setFailedAvatarVideoUrl] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -191,7 +204,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const avatarCircumference = 2 * Math.PI * avatarRadius;
   const panel = {
     backgroundColor: palette.surface,
-    borderRadius: 20,
+    borderRadius: Radius.lg,
     borderCurve: "continuous" as const,
     borderWidth: 1,
     borderColor: palette.border,
@@ -397,7 +410,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             padding: 8,
             minHeight: 44,
             justifyContent: "center",
-            borderRadius: 14,
+            borderRadius: Radius.md,
             backgroundColor: selected === index ? palette.foreground : palette.muted,
           }}
         >
@@ -522,7 +535,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             style={{
               color: profile.status === "FROZEN" ? palette.mutedForeground : palette.sage,
               backgroundColor: palette.muted,
-              borderRadius: 999,
+              borderRadius: Radius.pill,
               overflow: "hidden",
               paddingVertical: 4,
               paddingHorizontal: 9,
@@ -667,7 +680,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 position: "absolute",
                 bottom: -6,
                 backgroundColor: palette.foreground,
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 paddingHorizontal: 9,
                 paddingVertical: 2,
                 borderWidth: 2,
@@ -729,7 +742,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   alignItems: "center",
                   gap: 5,
                   backgroundColor: momentsExpanded ? palette.foreground : palette.muted,
-                  borderRadius: 999,
+                  borderRadius: Radius.pill,
                   paddingHorizontal: 11,
                   paddingVertical: 6,
                 }}
@@ -804,7 +817,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             backgroundColor: palette.surface,
             borderWidth: 1,
             borderColor: palette.border,
-            borderRadius: 20,
+            borderRadius: Radius.lg,
             borderCurve: "continuous",
             paddingHorizontal: 16,
             paddingVertical: 14,
@@ -891,21 +904,22 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 >
                   {label}
                 </Text>
-                {selected && (
-                  <View
-                    style={{
-                      position: "absolute",
-                      bottom: -1,
-                      width: 32,
-                      height: 4,
-                      borderRadius: 2,
-                      backgroundColor: palette.accentInk,
-                    }}
-                  />
-                )}
               </Pressable>
             );
           })}
+          <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: -1, height: 3 }}>
+            <Animated.View
+              style={[
+                {
+                  width: "50%",
+                  height: 3,
+                  borderRadius: Radius.pill,
+                  backgroundColor: palette.accentInk,
+                },
+                tabIndicatorStyle,
+              ]}
+            />
+          </View>
         </View>
 
         {sheet !== "editor" && (saveStatus === "error" || saveStatus === "waiting") && saveFeedback}
@@ -961,7 +975,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 {profile.favoriteSong?.artworkUrl ? (
                   <Image
                     source={{ uri: profile.favoriteSong.artworkUrl }}
-                    style={{ width: 40, height: 40, borderRadius: 10 }}
+                    style={{ width: 40, height: 40, borderRadius: Radius.sm }}
                     contentFit="cover"
                   />
                 ) : (
@@ -1097,7 +1111,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   <View
                     style={{
                       padding: 12,
-                      borderRadius: 14,
+                      borderRadius: Radius.md,
                       backgroundColor: palette.muted,
                       gap: 5,
                     }}

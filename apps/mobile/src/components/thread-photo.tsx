@@ -6,6 +6,7 @@ import { Pressable, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { signChatImage } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
+import { Radius } from "@/theme";
 
 export function ThreadPhoto({
   id,
@@ -50,7 +51,7 @@ export function ThreadPhoto({
   const frame = {
     width: size,
     height: size,
-    borderRadius: 20,
+    borderRadius: Radius.lg,
     backgroundColor: palette.muted,
     overflow: "hidden" as const,
   };

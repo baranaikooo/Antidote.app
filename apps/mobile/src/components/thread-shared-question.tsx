@@ -18,6 +18,7 @@ import { deleteLocalVoiceDraft, readLocalVoiceDraft, saveLocalVoiceDraft } from 
 import { submitQuestionVoiceFile } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { createUuid } from "@/lib/uuid";
+import { Radius } from "@/theme";
 
 export function ThreadAction({
   label,
@@ -54,7 +55,7 @@ export function ThreadAction({
         gap: 7,
         paddingHorizontal: 15,
         paddingVertical: 8,
-        borderRadius: 999,
+        borderRadius: Radius.pill,
         backgroundColor: primary ? palette.accent : palette.muted,
         opacity: disabled ? 0.6 : 1,
       }}
@@ -218,7 +219,7 @@ export function ThreadSharedQuestion({
             }
           : {
               backgroundColor: palette.surface,
-              borderRadius: 20,
+              borderRadius: Radius.lg,
               borderCurve: "continuous",
               borderWidth: 1,
               borderColor: palette.border,
@@ -371,20 +372,67 @@ export function ThreadSharedQuestion({
           />
         ) : (
           <>
-            <Text
+            <View
               style={{
-                color: palette.mutedForeground,
-                fontFamily: typography.body,
-                fontSize: 16,
-                lineHeight: 23,
-                textAlign: "center",
+                backgroundColor: palette.surface,
+                borderRadius: 18,
+                borderCurve: "continuous",
+                borderWidth: 1,
+                borderColor: palette.border,
+                padding: 14,
+                gap: 12,
               }}
             >
-              {draft
-                ? "Tvoja nahrávka je uložená v zariadení."
-                : `Na odpoveď máš ${QUESTION_VOICE_MAX_SECONDS} sekúnd.`}
-              {"\n"}Chat a nahrávky sa sprístupnia, keď odpoviete obaja.
-            </Text>
+              {[
+                {
+                  step: "1",
+                  title: draft
+                    ? "Dokonči uloženú nahrávku"
+                    : `Nahraj odpoveď · do ${QUESTION_VOICE_MAX_SECONDS} s`,
+                  active: true,
+                },
+                {
+                  step: "2",
+                  title: "Chat a nahrávky sa sprístupnia, keď odpoviete obaja",
+                  active: false,
+                },
+              ].map(({ step, title, active }) => (
+                <View key={step} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <View
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: Radius.pill,
+                      backgroundColor: active ? palette.accent : palette.muted,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: active ? palette.accentForeground : palette.mutedForeground,
+                        fontFamily: typography.strong,
+                        fontSize: 12,
+                        fontVariant: ["tabular-nums"],
+                      }}
+                    >
+                      {step}
+                    </Text>
+                  </View>
+                  <Text
+                    style={{
+                      flex: 1,
+                      color: active ? palette.foreground : palette.mutedForeground,
+                      fontFamily: active ? typography.emphasis : typography.body,
+                      fontSize: 14,
+                      lineHeight: 20,
+                    }}
+                  >
+                    {title}
+                  </Text>
+                </View>
+              ))}
+            </View>
             <ThreadAction
               label={draft ? "Pokračovať v odpovedi" : "Nahrať odpoveď"}
               fullWidth

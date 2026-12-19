@@ -16,6 +16,7 @@ import { DockScrollContext } from "@/lib/dock-scroll";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 const TABS = {
   index: { label: "Spojenia", icon: AudioLines },
@@ -97,7 +98,7 @@ export function GlassDock({
             alignItems: "stretch",
             borderWidth: 1,
             borderColor: rim,
-            borderRadius: 999,
+            borderRadius: Radius.pill,
             boxShadow: isDark ? "0 8px 24px -8px rgba(0,0,0,0.65)" : "0 8px 24px -10px rgba(30,24,23,0.18)",
           },
           dockStyle,
@@ -108,7 +109,7 @@ export function GlassDock({
             pointerEvents="none"
             glassEffectStyle="regular"
             colorScheme={isDark ? "dark" : "light"}
-            style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+            style={[StyleSheet.absoluteFill, { borderRadius: Radius.pill }]}
           />
         ) : (
           <View
@@ -116,7 +117,7 @@ export function GlassDock({
             style={[
               StyleSheet.absoluteFill,
               {
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 backgroundColor: palette.surface,
               },
             ]}
@@ -128,7 +129,7 @@ export function GlassDock({
               {
                 width: `${100 / state.routes.length}%`,
                 height: "100%",
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 backgroundColor: isDark ? palette.secondary : palette.muted,
               },
               indicatorStyle,
@@ -163,7 +164,7 @@ export function GlassDock({
               style={{
                 flex: 1,
                 minHeight: 44,
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 alignItems: "center",
                 justifyContent: "center",
                 paddingHorizontal: 4,
@@ -182,7 +183,7 @@ export function GlassDock({
                       minWidth: 18,
                       borderWidth: 1.5,
                       borderColor: palette.surface,
-                      borderRadius: 999,
+                      borderRadius: Radius.pill,
                       backgroundColor: palette.accent,
                       paddingHorizontal: 4,
                       alignItems: "center",

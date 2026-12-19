@@ -5,6 +5,7 @@ import { AntidoteLogo } from "@/components/antidote-logo";
 import { useAuth } from "@/lib/auth-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 export default function IndexGate() {
   const { ready, user, profile, profileLoaded, profileLoadFailed, refreshProfile } = useAuth();
@@ -34,7 +35,7 @@ export default function IndexGate() {
                 minHeight: 48,
                 paddingHorizontal: 20,
                 justifyContent: "center",
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 backgroundColor: palette.accent,
               }}
             >

@@ -10,6 +10,7 @@ import { useHaptic } from "@/lib/haptics";
 import { SNIPPET_MAX_BYTES, SNIPPET_SECONDS, SNIPPET_SIZE_MESSAGE } from "@/lib/snippet-video-limits";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 type Props = {
   slotIndex: number | null;
@@ -54,7 +55,7 @@ const RecordingBadge = React.memo(function RecordingBadge({ color }: { color: st
         backgroundColor: color,
         paddingHorizontal: 14,
         paddingVertical: 6,
-        borderRadius: 999,
+        borderRadius: Radius.pill,
       }}
     >
       <Text style={{ color: "#ffffff", fontFamily: typography.title, fontSize: 14 }}>
@@ -225,7 +226,7 @@ export function VideoRecorderModal({
             style={{
               width: 40,
               height: 40,
-              borderRadius: 999,
+              borderRadius: Radius.pill,
               backgroundColor: "rgba(255,255,255,0.14)",
               alignItems: "center",
               justifyContent: "center",
@@ -243,7 +244,7 @@ export function VideoRecorderModal({
               style={{
                 width: 40,
                 height: 40,
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 backgroundColor: "rgba(255,255,255,0.14)",
                 alignItems: "center",
                 justifyContent: "center",
@@ -300,7 +301,7 @@ export function VideoRecorderModal({
                 onPress={() => void askPermissions()}
                 style={{
                   backgroundColor: palette.accent,
-                  borderRadius: 999,
+                  borderRadius: Radius.pill,
                   paddingVertical: 14,
                   paddingHorizontal: 24,
                 }}
@@ -378,7 +379,7 @@ export function VideoRecorderModal({
               style={{
                 width: 76,
                 height: 76,
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 borderWidth: 4,
                 borderColor: "#ffffff",
                 alignItems: "center",
@@ -389,7 +390,7 @@ export function VideoRecorderModal({
                 style={{
                   width: 58,
                   height: 58,
-                  borderRadius: 999,
+                  borderRadius: Radius.pill,
                   backgroundColor: palette.accent,
                 }}
               />
@@ -403,7 +404,7 @@ export function VideoRecorderModal({
               style={{
                 width: 76,
                 height: 76,
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 borderWidth: 4,
                 borderColor: palette.accent,
                 alignItems: "center",
@@ -433,7 +434,7 @@ export function VideoRecorderModal({
                 style={{
                   flex: 1,
                   minHeight: 50,
-                  borderRadius: 999,
+                  borderRadius: Radius.pill,
                   backgroundColor: "rgba(255,255,255,0.14)",
                   flexDirection: "row",
                   alignItems: "center",
@@ -451,7 +452,7 @@ export function VideoRecorderModal({
                 style={{
                   flex: 1,
                   minHeight: 50,
-                  borderRadius: 999,
+                  borderRadius: Radius.pill,
                   backgroundColor: palette.accent,
                   flexDirection: "row",
                   alignItems: "center",

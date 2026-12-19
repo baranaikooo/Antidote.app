@@ -13,6 +13,7 @@ import { useMicrophonePermission } from "@/lib/use-microphone-permission";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 type Props = {
   questionMode?: boolean;
@@ -205,7 +206,7 @@ export function VoiceRecorderBox({
           ? { gap: 16 }
           : {
               backgroundColor: palette.surface,
-              borderRadius: 20,
+              borderRadius: Radius.lg,
               borderCurve: "continuous",
               borderWidth: 1,
               borderColor: palette.border,
@@ -347,7 +348,7 @@ export function VoiceRecorderBox({
                 flexDirection: "row",
                 gap: 3,
                 alignItems: "center",
-                borderRadius: 14,
+                borderRadius: Radius.md,
                 paddingHorizontal: 10,
                 backgroundColor: questionMode ? "transparent" : palette.muted,
               }}

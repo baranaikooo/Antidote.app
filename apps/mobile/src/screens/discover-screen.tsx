@@ -66,6 +66,7 @@ import { useRefreshLocation } from "@/lib/startup-permissions";
 import { getOrCreateMatch, getSignedMediaUrl, supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 const WORLDWIDE_RADIUS = 500;
 const MIN_SEARCH_RADIUS = 5;
@@ -435,7 +436,7 @@ export function DiscoverScreen() {
     minHeight: 44,
     alignItems: "center" as const,
     justifyContent: "center" as const,
-    borderRadius: 999,
+    borderRadius: Radius.pill,
     paddingHorizontal: 14,
     flexDirection: "row" as const,
     gap: 6,
@@ -615,7 +616,7 @@ export function DiscoverScreen() {
                         style={{
                           width: position === activeIndex ? 28 : 20,
                           height: 4,
-                          borderRadius: 999,
+                          borderRadius: Radius.pill,
                           backgroundColor: position === activeIndex ? palette.accent : palette.border,
                         }}
                       />
@@ -633,15 +634,36 @@ export function DiscoverScreen() {
                 </MotionPressable>
               </View>
             )}
-            <Animated.View
-              key={current.id}
-              style={{ flexGrow: 1 }}
-              entering={reduceMotion ? undefined : forward ? cardEntranceRight : cardEntranceLeft}
-            >
-              <GestureDetector gesture={swipe} touchAction="pan-y">
-                <Animated.View
-                  style={[{ ...panel, flexGrow: 1, overflow: "hidden" }, dragStyle]}
-                >
+            <View style={{ flexGrow: 1, position: "relative", paddingBottom: canGoForward ? 8 : 0 }}>
+              {canGoForward && (
+                <View
+                  pointerEvents="none"
+                  importantForAccessibility="no-hide-descendants"
+                  style={{
+                    position: "absolute",
+                    left: 14,
+                    right: 14,
+                    bottom: 0,
+                    height: 24,
+                    borderBottomLeftRadius: 24,
+                    borderBottomRightRadius: 24,
+                    borderCurve: "continuous",
+                    backgroundColor: palette.surface,
+                    borderWidth: 1,
+                    borderColor: palette.border,
+                    opacity: 0.72,
+                  }}
+                />
+              )}
+              <Animated.View
+                key={current.id}
+                style={{ flexGrow: 1 }}
+                entering={reduceMotion ? undefined : forward ? cardEntranceRight : cardEntranceLeft}
+              >
+                <GestureDetector gesture={swipe} touchAction="pan-y">
+                  <Animated.View
+                    style={[{ ...panel, flexGrow: 1, overflow: "hidden" }, dragStyle]}
+                  >
                   <View style={{ padding: 20, gap: 18 }}>
                     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
                       <View style={{ flex: 1 }}>
@@ -713,6 +735,7 @@ export function DiscoverScreen() {
                       voiceIntroUrl={voiceQuery.data}
                       voiceIntroDuration={current.voiceIntroDuration}
                       voiceIntroLoading={voiceQuery.isLoading}
+                      partnerName={current.name}
                       opener={
                         <MotionPressable
                           accessibilityRole="button"
@@ -736,9 +759,10 @@ export function DiscoverScreen() {
                       }
                     />
                   </View>
-                </Animated.View>
-              </GestureDetector>
-            </Animated.View>
+                  </Animated.View>
+                </GestureDetector>
+              </Animated.View>
+            </View>
             {openError && (
               <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
                 Rozhovor sa nepodarilo otvoriť. Skús to znova.
@@ -935,7 +959,7 @@ export function DiscoverScreen() {
               <View
                 style={{
                   backgroundColor: palette.muted,
-                  borderRadius: 999,
+                  borderRadius: Radius.pill,
                   paddingHorizontal: 9,
                   paddingVertical: 5,
                 }}
@@ -1001,7 +1025,7 @@ export function DiscoverScreen() {
           <View
             style={{
               backgroundColor: palette.background,
-              borderRadius: 14,
+              borderRadius: Radius.md,
               padding: 12,
               flexDirection: "row",
               alignItems: "center",

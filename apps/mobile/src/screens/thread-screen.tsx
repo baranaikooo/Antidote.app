@@ -109,6 +109,7 @@ import { GameNotice, GamePanel } from "@/components/guess-game";
 import { useGuessGame } from "@/lib/guess-game";
 import { mergeThreadMessages, useThreadMessages, useThreadPresence } from "@/lib/thread-messages";
 import { createUuid } from "@/lib/uuid";
+import { Radius } from "@/theme";
 
 const keepLatestOffset = { disabled: true };
 const chatDay = new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "short", year: "numeric" });
@@ -208,7 +209,7 @@ function PartnerTypingBubble({ kind }: { kind: "typing" | "recording" }) {
       style={{
         alignSelf: "flex-start",
         backgroundColor: palette.muted,
-        borderRadius: 20,
+        borderRadius: Radius.lg,
         borderCurve: "continuous",
         paddingHorizontal: 14,
         paddingVertical: kind === "recording" ? 9 : 12,
@@ -525,7 +526,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
                   gap: 4,
                   paddingHorizontal: 8,
                   paddingVertical: 3,
-                  borderRadius: 999,
+                  borderRadius: Radius.pill,
                   backgroundColor: reaction.mine ? palette.resonanceGlow : palette.surface,
                   borderWidth: 1,
                   borderColor: reaction.mine ? palette.accent : palette.border,
@@ -1570,7 +1571,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                 <View
                   style={{
                     backgroundColor: palette.surface,
-                    borderRadius: 20,
+                    borderRadius: Radius.lg,
                     padding: 16,
                     gap: 8,
                   }}
@@ -1614,7 +1615,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                         <View
                           style={{
                             backgroundColor: palette.surface,
-                            borderRadius: 20,
+                            borderRadius: Radius.lg,
                             borderCurve: "continuous",
                             padding: 15,
                             gap: 8,
@@ -1654,7 +1655,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                         <View
                           style={{
                             backgroundColor: palette.surface,
-                            borderRadius: 20,
+                            borderRadius: Radius.lg,
                             padding: 15,
                             gap: 8,
                           }}

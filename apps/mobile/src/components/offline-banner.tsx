@@ -6,6 +6,7 @@ import Animated, { FadeInUp, FadeOut, ReduceMotion } from "react-native-reanimat
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 const entering = FadeInUp.duration(270).reduceMotion(ReduceMotion.System);
 const exiting = FadeOut.duration(150).reduceMotion(ReduceMotion.System);
@@ -33,7 +34,7 @@ export function OfflineBanner() {
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
-        borderRadius: 999,
+        borderRadius: Radius.pill,
         borderWidth: 1,
         borderColor: palette.destructive,
         backgroundColor: palette.glassBgStrong,

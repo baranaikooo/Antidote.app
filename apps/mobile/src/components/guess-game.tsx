@@ -10,7 +10,7 @@ import Animated, {
 import { dilemmas, type Game, type useGuessGame } from "@/lib/guess-game";
 import { useAppTheme } from "@/lib/theme-context";
 import { useHaptic } from "@/lib/haptics";
-import { illustration } from "@/theme";
+import { illustration, Radius } from "@/theme";
 import { typography } from "@/typography";
 import { ThreadAction } from "./thread-shared-question";
 import { ResonanceAvatar } from "./resonance-avatar";
@@ -370,7 +370,7 @@ function Choices({
                     minHeight: stack ? 106 : Math.min(height * 0.28, 242),
                     paddingHorizontal: 12,
                     paddingVertical: 20,
-                    borderRadius: 26,
+                    borderRadius: Radius.xl,
                     backgroundColor: i === 0 ? illustration.mint : illustration.peach,
                   }}
                 >
