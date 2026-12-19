@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  normalizeLocale,
-  normalizeLocaleMode,
-  pickLocaleText,
-  resolveLocale,
-} from "./locale";
+import { normalizeLocale, normalizeLocaleMode, pickLocaleText, resolveLocale } from "./locale";
 
 describe("locale helpers", () => {
   it("normalizes Slovak, Czech, and English tags", () => {
