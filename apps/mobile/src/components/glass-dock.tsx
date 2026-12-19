@@ -17,6 +17,7 @@ import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 const TABS = {
   index: { label: "Spojenia", icon: AudioLines },
@@ -90,6 +91,29 @@ export function GlassDock({
         alignItems: "center",
       }}
     >
+      {!nativeGlass && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: height + paddingBottom + 28,
+          }}
+        >
+          <Svg width="100%" height="100%">
+            <Defs>
+              <LinearGradient id="dockFade" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={palette.background} stopOpacity={0} />
+                <Stop offset="0.6" stopColor={palette.background} stopOpacity={0.78} />
+                <Stop offset="1" stopColor={palette.background} stopOpacity={0.96} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#dockFade)" />
+          </Svg>
+        </View>
+      )}
       <Animated.View
         style={[
           {

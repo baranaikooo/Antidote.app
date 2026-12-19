@@ -114,6 +114,13 @@ export function DiscoverScreen() {
     const distance = dragX.get();
     return { transform: [{ translateX: distance }, { scale: 1 - Math.abs(distance) * 0.0005 }] };
   });
+  const peekStyle = useAnimatedStyle(() => {
+    const pull = Math.min(1, Math.abs(dragX.get()) / 32);
+    return {
+      opacity: 0.72 + pull * 0.28,
+      transform: [{ translateY: -pull * 4 }, { scale: 0.96 + pull * 0.04 }],
+    };
+  });
   const savedRadius = normalizeSearchRadius(profile?.radiusKm ?? WORLDWIDE_RADIUS);
   const savedOrientation = profile?.orientation ?? "bi";
   const savedVerifiedOnly = Boolean(profile?.verifiedOnly);
@@ -405,22 +412,22 @@ export function DiscoverScreen() {
 
   const panel = {
     backgroundColor: palette.surface,
-    borderRadius: 24,
+    borderRadius: Radius.xl,
     borderCurve: "continuous" as const,
     borderWidth: 1,
     borderColor: palette.border,
   };
   const sheetPanel = {
     backgroundColor: palette.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: Radius.xl,
+    borderTopRightRadius: Radius.xl,
     borderCurve: "continuous" as const,
     flexGrow: 0,
     maxHeight: "85%" as const,
   };
   const banner = {
     backgroundColor: palette.surface,
-    borderRadius: 16,
+    borderRadius: Radius.md,
     borderCurve: "continuous" as const,
     borderWidth: 1,
     borderColor: palette.border,
@@ -636,23 +643,25 @@ export function DiscoverScreen() {
             )}
             <View style={{ flexGrow: 1, position: "relative", paddingBottom: canGoForward ? 8 : 0 }}>
               {canGoForward && (
-                <View
+                <Animated.View
                   pointerEvents="none"
                   importantForAccessibility="no-hide-descendants"
-                  style={{
-                    position: "absolute",
-                    left: 14,
-                    right: 14,
-                    bottom: 0,
-                    height: 24,
-                    borderBottomLeftRadius: 24,
-                    borderBottomRightRadius: 24,
-                    borderCurve: "continuous",
-                    backgroundColor: palette.surface,
-                    borderWidth: 1,
-                    borderColor: palette.border,
-                    opacity: 0.72,
-                  }}
+                  style={[
+                    {
+                      position: "absolute",
+                      left: 14,
+                      right: 14,
+                      bottom: 0,
+                      height: 24,
+                      borderBottomLeftRadius: Radius.xl,
+                      borderBottomRightRadius: Radius.xl,
+                      borderCurve: "continuous",
+                      backgroundColor: palette.surface,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                    },
+                    peekStyle,
+                  ]}
                 />
               )}
               <Animated.View
@@ -664,42 +673,18 @@ export function DiscoverScreen() {
                   <Animated.View
                     style={[{ ...panel, flexGrow: 1, overflow: "hidden" }, dragStyle]}
                   >
-                  <View style={{ padding: 20, gap: 18 }}>
-                    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-                      <View style={{ flex: 1 }}>
-                        <MatchCardIdentity
-                          prominent
-                          name={current.name}
-                          age={current.age}
-                          city={current.city}
-                          distanceKm={
-                            distanceReason && !sharedReason ? undefined : current.distanceKm
-                          }
-                          seed={current.id}
-                          verified={current.livenessVerified}
-                        />
-                      </View>
-                      <MotionPressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Nahlásiť profil"
-                        hitSlop={8}
-                        onPress={() => {
-                          haptic("tap");
-                          setReportError(false);
-                          setReportTarget(current);
-                        }}
-                        style={{
-                          width: 44,
-                          height: 44,
-                          borderRadius: 22,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          backgroundColor: "transparent",
-                        }}
-                      >
-                        <Flag size={16} color={palette.mutedForeground} />
-                      </MotionPressable>
-                    </View>
+                  <View style={{ padding: 20, gap: 16 }}>
+                    <MatchCardIdentity
+                      prominent
+                      name={current.name}
+                      age={current.age}
+                      city={current.city}
+                      distanceKm={
+                        distanceReason && !sharedReason ? undefined : current.distanceKm
+                      }
+                      seed={current.id}
+                      verified={current.livenessVerified}
+                    />
                     {reason && (
                       <View
                         style={{
@@ -777,6 +762,29 @@ export function DiscoverScreen() {
                     : "Tu sa končí dnešný výber."}
               </Text>
             )}
+            <MotionPressable
+              accessibilityRole="button"
+              accessibilityLabel="Nahlásiť profil"
+              hitSlop={6}
+              onPress={() => {
+                haptic("tap");
+                setReportError(false);
+                setReportTarget(current);
+              }}
+              style={{
+                minHeight: 44,
+                alignSelf: "center",
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                paddingHorizontal: 12,
+              }}
+            >
+              <Flag size={14} color={palette.mutedForeground} />
+              <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+                Nahlásiť profil
+              </Text>
+            </MotionPressable>
           </View>
         ) : (
           <View style={{ paddingVertical: 36, gap: 14 }}>
@@ -953,7 +961,7 @@ export function DiscoverScreen() {
           <Text style={{ color: palette.mutedForeground }}>
             V Spojeniach uvidíš iba ľudí v nastavenej vzdialenosti.
           </Text>
-          <View style={{ backgroundColor: palette.background, borderRadius: 16, padding: 14, gap: 6 }}>
+          <View style={{ backgroundColor: palette.background, borderRadius: Radius.md, padding: 14, gap: 6 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Text style={{ color: palette.mutedForeground, flex: 1 }}>Maximálna vzdialenosť</Text>
               <View

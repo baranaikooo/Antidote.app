@@ -1,16 +1,18 @@
-import { Canvas, Circle, Group, RadialGradient, Skia, vec } from "@shopify/react-native-skia";
 import React, { useEffect, useMemo } from "react";
-import { View } from "react-native";
-import {
+import Animated, {
   Easing,
+  ReduceMotion,
   cancelAnimation,
-  useDerivedValue,
+  useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withRepeat,
+  withSequence,
   withTiming,
 } from "react-native-reanimated";
+import Svg, { Circle, G, Path } from "react-native-svg";
 import { orbSeedFor, type FullAnswers, type OrbSeed } from "@antidote/shared";
+import { illustration } from "@/theme";
 
 export function orbSeedFromId(id: string): OrbSeed {
   let h = 2166136261;
@@ -36,159 +38,85 @@ type Props = {
   staticFrame?: boolean;
 };
 
-type BlobLobe = {
-  phase: number;
-  orbit: number;
-  radius: number;
-  speedX: number;
-  speedY: number;
-  hueShift: number;
-  alpha: number;
-};
+const EMBLEM_PALETTES = [
+  { outer: illustration.mint, mid: "#fff8e6", inner: illustration.peach, dot: "#b83436" },
+  { outer: illustration.peach, mid: "#fff8e6", inner: "#f7d7a6", dot: "#196b4d" },
+  { outer: "#f7d7a6", mid: "#fff8e6", inner: illustration.mint, dot: "#b83436" },
+] as const;
 
-function createLobes(seed: OrbSeed): BlobLobe[] {
-  return Array.from({ length: 5 }, (_, idx) => {
-    const f = ((seed.hash * 9301 + idx * 49297 + 233280) % 233280) / 233280;
-    const g = ((seed.hash * 49297 + idx * 9301 + 123457) % 233280) / 233280;
-    return {
-      phase: f * Math.PI * 2,
-      orbit: 0.14 + g * 0.18,
-      radius: 0.34 + f * 0.24,
-      speedX: (0.45 + idx * 0.12) * seed.speed,
-      speedY: (0.35 + ((idx + 2) % 5) * 0.11) * seed.speed,
-      hueShift: idx % 2 === 0 ? 0.06 : -0.05,
-      alpha: 0.36 + g * 0.28,
-    };
+function organicBlobPath(seed: OrbSeed, radius: number): string {
+  const cx = 90;
+  const cy = 90;
+  const points = 8;
+  const coords = Array.from({ length: points }, (_, index) => {
+    const angle = (index / points) * Math.PI * 2;
+    const wave = Math.sin(seed.hash * 17.3 + index * 2.1) * 0.11 + Math.cos(seed.hue * 19 + index * 1.4) * 0.06;
+    const r = radius * (1 + wave);
+    return { x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r };
   });
+  let d = "";
+  for (let i = 0; i < points; i += 1) {
+    const curr = coords[i]!;
+    const next = coords[(i + 1) % points]!;
+    const midX = (curr.x + next.x) / 2;
+    const midY = (curr.y + next.y) / 2;
+    if (i === 0) {
+      const prev = coords[points - 1]!;
+      d += `M ${((prev.x + curr.x) / 2).toFixed(1)} ${((prev.y + curr.y) / 2).toFixed(1)}`;
+    }
+    d += ` Q ${curr.x.toFixed(1)} ${curr.y.toFixed(1)} ${midX.toFixed(1)} ${midY.toFixed(1)}`;
+  }
+  return `${d} Z`;
 }
 
-function hsla(hue: number, satPct: number, lightPct: number, alpha: number): string {
-  const deg = (((hue % 1) + 1) % 1) * 360;
-  return `hsla(${deg.toFixed(1)}, ${satPct.toFixed(0)}%, ${lightPct.toFixed(0)}%, ${alpha.toFixed(3)})`;
-}
-
-function SkiaLobe({
-  lobe,
-  seed,
-  size,
-  satPct,
-  time,
-}: {
-  lobe: BlobLobe;
-  seed: OrbSeed;
-  size: number;
-  satPct: number;
-  time: ReturnType<typeof useSharedValue<number>>;
-}) {
-  const cx = size / 2;
-  const cy = size / 2;
-  const baseRadius = size * 0.44;
-  const r = baseRadius * lobe.radius;
-
-  const translation = useDerivedValue(() => {
-    const t = time.value;
-    const lx =
-      cx + Math.cos(t * lobe.speedX + lobe.phase) * baseRadius * lobe.orbit * seed.turbulence * 0.4;
-    const ly =
-      cy +
-      Math.sin(t * lobe.speedY + lobe.phase * 1.3) *
-        baseRadius *
-        lobe.orbit *
-        seed.turbulence *
-        0.4;
-    return [{ translateX: lx - cx }, { translateY: ly - cy }];
-  });
-
-  const c1 = hsla(seed.hue + lobe.hueShift, Math.min(100, satPct + 8), 72, lobe.alpha);
-  const c2 = hsla(seed.hue + lobe.hueShift, satPct, 40, 0);
-
-  return (
-    <Group transform={translation}>
-      <Circle cx={cx} cy={cy} r={r} blendMode="screen">
-        <RadialGradient c={vec(cx, cy)} r={r} colors={[c1, c2]} />
-      </Circle>
-    </Group>
-  );
-}
-
+/** Warm ink-and-paper emblem matching Antidote's illustration language. */
 export function NebulaOrb({ seed, size = 180, staticFrame = false }: Props) {
-  const lobes = useMemo(() => createLobes(seed), [seed]);
-  const satPct = Math.max(25, Math.min(100, seed.saturation * 100));
   const reducedMotion = useReducedMotion();
   const shouldAnimate = !staticFrame && !reducedMotion;
-  const start = seed.hash * 8;
-  const time = useSharedValue(start);
+  const pulse = useSharedValue(1);
+  const colors = EMBLEM_PALETTES[Math.floor(seed.hash * EMBLEM_PALETTES.length) % EMBLEM_PALETTES.length]!;
+  const outerPath = useMemo(() => organicBlobPath(seed, 64), [seed]);
+  const innerPath = useMemo(() => organicBlobPath({ ...seed, hash: seed.hash + 0.37 }, 39), [seed]);
+  const dotX = 64 + (seed.hash % 1) * 52;
+  const dotY = 58 + ((seed.hash * 7) % 1) * 44;
 
   useEffect(() => {
-    time.value = start;
-    if (!shouldAnimate) return;
-    time.value = withRepeat(
-      withTiming(start + 120, { duration: 120000, easing: Easing.linear }),
-      -1,
-      false,
+    if (!shouldAnimate) {
+      pulse.set(1);
+      return;
+    }
+    pulse.set(
+      withRepeat(
+        withSequence(
+          withTiming(1.035, { duration: 1800, easing: Easing.inOut(Easing.sin), reduceMotion: ReduceMotion.System }),
+          withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.sin), reduceMotion: ReduceMotion.System }),
+        ),
+        -1,
+        false,
+      ),
     );
-    return () => cancelAnimation(time);
-  }, [shouldAnimate, start, time]);
+    return () => cancelAnimation(pulse);
+  }, [pulse, shouldAnimate]);
 
-  const cx = size / 2;
-  const cy = size / 2;
-  const radius = size * 0.44;
-  const clip = useMemo(() => Skia.Path.Circle(cx, cy, radius), [cx, cy, radius]);
-
-  const scale = useDerivedValue(() => {
-    if (!shouldAnimate) return 1;
-    return 1 + Math.sin(((time.value - start) * Math.PI * 2) / 4) * 0.04;
-  });
-
-  const transform = useDerivedValue(() => [{ scale: scale.value }]);
-
-  const baseColors = [
-    hsla(seed.hue, satPct, 74, 0.96),
-    hsla(seed.hue + 0.08, satPct * 0.92, 46, 0.95),
-    hsla(seed.hue + 0.52, satPct * 0.55, 16, 0.92),
-  ];
+  const animatedStyle = useAnimatedStyle(() => ({
+    width: size,
+    height: size,
+    transform: [{ scale: pulse.get() }],
+  }));
 
   return (
-    <View style={{ width: size, height: size }}>
-      <Canvas style={{ width: size, height: size }}>
-        <Group origin={vec(cx, cy)} transform={transform} clip={clip}>
-          <Circle cx={cx} cy={cy} r={radius}>
-            <RadialGradient
-              c={vec(cx - radius * 0.22, cy - radius * 0.24)}
-              r={radius * 1.15}
-              colors={baseColors}
-              positions={[0, 0.55, 1]}
-            />
-          </Circle>
-          {lobes.map((lobe, index) => (
-            <SkiaLobe key={index} lobe={lobe} seed={seed} size={size} satPct={satPct} time={time} />
-          ))}
-          <Circle cx={cx} cy={cy} r={radius} blendMode="plus">
-            <RadialGradient
-              c={vec(cx, cy)}
-              r={radius}
-              colors={[
-                hsla(seed.hue - 0.04, 70, 75, 0),
-                hsla(seed.hue - 0.04, 75, 72, 0.35),
-                hsla(seed.hue, 80, 82, 0),
-              ]}
-              positions={[0.65, 0.86, 1]}
-            />
-          </Circle>
-          <Circle
-            cx={cx - radius * 0.32}
-            cy={cy - radius * 0.34}
-            r={radius * 0.42}
-            blendMode="plus"
-          >
-            <RadialGradient
-              c={vec(cx - radius * 0.32, cy - radius * 0.34)}
-              r={radius * 0.42}
-              colors={["rgba(255,255,255,0.38)", "rgba(255,255,255,0)"]}
-            />
-          </Circle>
-        </Group>
-      </Canvas>
-    </View>
+    <Animated.View style={animatedStyle}>
+      <Svg width={size} height={size} viewBox="0 0 180 180" accessible={false}>
+        <G stroke={illustration.ink} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+          <Path d={outerPath} fill={colors.outer} />
+          <Path d={innerPath} fill={colors.inner} />
+          <Circle cx={90} cy={90} r={16} fill={colors.mid} />
+          <Circle cx={dotX} cy={dotY} r={6} fill={colors.dot} />
+          <Path d="M81 88v3M99 88v3" strokeWidth={4} fill="none" />
+          <Path d="M84 96q6 6 12 0" strokeWidth={2.5} fill="none" />
+          <Path d="M24 38v10M19 43h10M152 132v10M147 137h10" strokeWidth={2.5} fill="none" />
+        </G>
+      </Svg>
+    </Animated.View>
   );
 }

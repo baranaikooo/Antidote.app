@@ -82,7 +82,7 @@ function SettingsPanel({ title, children }: { title: string; children: ReactNode
       <View
         style={{
           backgroundColor: palette.surface,
-          borderRadius: 18,
+          borderRadius: Radius.lg,
           borderCurve: "continuous",
           borderWidth: 1,
           borderColor: palette.border,
@@ -122,7 +122,7 @@ function Choices<T extends string>({
           flexWrap: "wrap",
           gap: 4,
           padding: 3,
-          borderRadius: Radius.pill,
+          borderRadius: Radius.lg,
           backgroundColor: palette.muted,
         }}
       >
@@ -142,7 +142,7 @@ function Choices<T extends string>({
               paddingHorizontal: 10,
               justifyContent: "center",
               alignItems: "center",
-              borderRadius: Radius.pill,
+              borderRadius: Radius.md,
               backgroundColor: choice === value ? palette.foreground : "transparent",
             }}
           >

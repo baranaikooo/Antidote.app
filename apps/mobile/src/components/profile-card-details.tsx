@@ -10,8 +10,8 @@ import {
   Play,
   ShieldCheck,
 } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ActivityIndicator, Linking, PanResponder, Pressable, Text, View } from "react-native";
 import Animated, { FadeInUp, ReduceMotion } from "react-native-reanimated";
 import { useFocusEffect } from "expo-router";
 import {
@@ -99,9 +99,9 @@ export function MatchCardIdentity({
   ].filter(Boolean);
   return (
     <View style={{ flexDirection: "row", alignItems: prominent ? "center" : "flex-end", gap: 12 }}>
-      <ResonanceAvatar name={name} seed={seed || name} size={prominent ? 72 : 48} />
+      <ResonanceAvatar name={name} seed={seed || name} size={prominent ? 56 : 48} />
       <View style={{ flex: 1, gap: 3 }}>
-        <ProfileName name={name} verified={verified} fontSize={prominent ? 32 : 24} />
+        <ProfileName name={name} verified={verified} fontSize={prominent ? 26 : 24} />
         {!!details.length && (
           <Text style={{ color: palette.mutedForeground }}>{details.join(" · ")}</Text>
         )}
@@ -142,7 +142,30 @@ export function ProfileDisclosure({
   );
 }
 
-const WAVE_BARS = [0.38, 0.72, 0.52, 0.94, 0.62, 0.86, 0.48, 0.78, 0.58, 0.9, 0.44, 0.68];
+const INTRO_WAVE_COUNT = 24;
+
+function introWaveform(seed: string, count = INTRO_WAVE_COUNT) {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return Array.from({ length: count }, (_, index) => {
+    hash ^= index + 1;
+    hash = Math.imul(hash, 16777619);
+    const normalized = ((hash >>> 0) % 1000) / 1000;
+    const contour = 0.28 + 0.52 * Math.sin(((index + 0.5) / count) * Math.PI);
+    return Math.min(1, Math.max(0.2, contour * 0.55 + normalized * 0.5));
+  });
+}
+
+function truncateWords(text: string, limit: number): string {
+  const chars = Array.from(text);
+  if (chars.length <= limit) return text;
+  const slice = chars.slice(0, limit).join("");
+  const lastSpace = slice.lastIndexOf(" ");
+  return (lastSpace > limit * 0.55 ? slice.slice(0, lastSpace) : slice).trimEnd();
+}
 
 export function formatMediaTime(seconds: number) {
   const rounded = Math.max(0, Math.round(seconds));
@@ -253,18 +276,48 @@ export function VoiceIntroPlayer({
   const haptic = useHaptic();
   const audio = useProfileAudio(url);
   const [failed, setFailed] = useState(false);
+  const [listened, setListened] = useState(false);
   const [waveWidth, setWaveWidth] = useState(0);
-  const { playing, currentTime, duration: measured } = audio.status;
+  const [dragRatio, setDragRatio] = useState<number | null>(null);
+  const bars = useMemo(() => introWaveform(url ?? title), [title, url]);
+  const { playing, currentTime, duration: measured, didJustFinish } = audio.status;
   const buffering = loading || audio.loading;
   const total = measured > 0 ? measured : duration;
-  const progress = total ? currentTime / total : 0;
+  const progress = dragRatio ?? (total ? currentTime / total : 0);
   const canSeek = Boolean(url && total && waveWidth > 0 && !loading && !audio.status.error);
-  const scrub = (locationX?: number) => {
-    if (!canSeek || !total || typeof locationX !== "number") return;
-    const ratio = Math.max(0, Math.min(1, locationX / waveWidth));
-    haptic("tick");
-    void audio.seek(ratio * total).catch(() => {});
-  };
+  const latestSeek = useRef({ canSeek, total, waveWidth, seek: audio.seek, haptic });
+  latestSeek.current = { canSeek, total, waveWidth, seek: audio.seek, haptic };
+
+  useEffect(() => {
+    if (didJustFinish || (total && currentTime >= total * 0.92)) setListened(true);
+  }, [currentTime, didJustFinish, total]);
+
+  const scrub = useCallback((locationX?: number, commit = true) => {
+    const state = latestSeek.current;
+    if (!state.canSeek || !state.total || typeof locationX !== "number") return;
+    const ratio = Math.max(0, Math.min(1, locationX / state.waveWidth));
+    if (commit) {
+      setDragRatio(null);
+      state.haptic("tick");
+      void state.seek(ratio * state.total).catch(() => {});
+    } else {
+      setDragRatio(ratio);
+    }
+  }, []);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => latestSeek.current.canSeek,
+        onMoveShouldSetPanResponder: () => latestSeek.current.canSeek,
+        onPanResponderGrant: (event) => scrub(event.nativeEvent?.locationX, false),
+        onPanResponderMove: (event) => scrub(event.nativeEvent?.locationX, false),
+        onPanResponderRelease: (event) => scrub(event.nativeEvent?.locationX, true),
+        onPanResponderTerminate: () => setDragRatio(null),
+      }),
+    [scrub],
+  );
+
   const toggle = async () => {
     haptic("tap");
     if (playing || audio.loading) {
@@ -287,7 +340,7 @@ export function VoiceIntroPlayer({
         backgroundColor: palette.muted,
         borderWidth: playing ? 1 : 0,
         borderColor: palette.accent,
-        borderRadius: 16,
+        borderRadius: Radius.lg,
         borderCurve: "continuous",
         padding: 12,
         flexDirection: "row",
@@ -304,7 +357,7 @@ export function VoiceIntroPlayer({
         style={{
           width: 44,
           height: 44,
-          borderRadius: 22,
+          borderRadius: Radius.pill,
           backgroundColor: palette.accent,
           justifyContent: "center",
           alignItems: "center",
@@ -340,44 +393,57 @@ export function VoiceIntroPlayer({
           >
             {title}
           </Text>
+          {listened && !playing && (
+            <View
+              accessibilityLabel="Vypočuté"
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: Radius.pill,
+                backgroundColor: palette.sage,
+              }}
+            />
+          )}
           <Text
             style={{ color: palette.mutedForeground, fontSize: 12, fontVariant: ["tabular-nums"] }}
           >
             {loading
               ? "Načítavam…"
               : total
-                ? playing
-                  ? `${formatMediaTime(currentTime)} / ${formatMediaTime(total)}`
+                ? playing || dragRatio !== null
+                  ? `${formatMediaTime(progress * total)} / ${formatMediaTime(total)}`
                   : formatMediaTime(total)
                 : "do 10 s"}
           </Text>
         </View>
-        <Pressable
-          accessibilityRole="adjustable"
-          accessibilityLabel={`Posunúť prehrávanie: ${title}`}
-          accessibilityState={{ disabled: !canSeek }}
-          disabled={!canSeek}
-          hitSlop={{ top: 10, bottom: 10 }}
-          onLayout={(event) => setWaveWidth(event.nativeEvent.layout.width)}
-          onPress={(event) => scrub(event.nativeEvent?.locationX)}
-          style={{ height: 24, flexDirection: "row", alignItems: "center", gap: 4 }}
-        >
-          {WAVE_BARS.map((height, index) => (
-            <View
-              key={index}
-              importantForAccessibility="no-hide-descendants"
-              style={{
-                flex: 1,
-                height: Math.max(4, Math.round(height * 18)),
-                borderRadius: Radius.pill,
-                backgroundColor:
-                  progress > 0 && progress >= (index + 1) / WAVE_BARS.length - 0.1
-                    ? palette.accentInk
-                    : palette.border,
-              }}
-            />
-          ))}
-        </Pressable>
+        <View {...panResponder.panHandlers}>
+          <Pressable
+            accessibilityRole="adjustable"
+            accessibilityLabel={`Posunúť prehrávanie: ${title}`}
+            accessibilityState={{ disabled: !canSeek }}
+            disabled={!canSeek}
+            hitSlop={{ top: 10, bottom: 10 }}
+            onLayout={(event) => setWaveWidth(event.nativeEvent.layout.width)}
+            onPress={(event) => scrub(event.nativeEvent?.locationX, true)}
+            style={{ height: 24, flexDirection: "row", alignItems: "center", gap: 3 }}
+          >
+            {bars.map((height, index) => (
+              <View
+                key={index}
+                importantForAccessibility="no-hide-descendants"
+                style={{
+                  flex: 1,
+                  height: Math.max(4, Math.round(height * 18)),
+                  borderRadius: Radius.pill,
+                  backgroundColor:
+                    progress > 0 && progress >= (index + 1) / bars.length - 0.06
+                      ? palette.accentInk
+                      : palette.border,
+                }}
+              />
+            ))}
+          </Pressable>
+        </View>
         {failed && (
           <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
             Hlasovú vizitku sa nepodarilo prehrať.
@@ -432,7 +498,7 @@ export function ProfileSong({
         pickerMode
           ? {
               padding: 12,
-              borderRadius: 18,
+              borderRadius: Radius.lg,
               borderCurve: "continuous",
               backgroundColor: selected ? palette.resonanceGlow : palette.muted,
               borderWidth: 1,
@@ -504,7 +570,7 @@ export function ProfileSong({
                 ? {
                     width: 42,
                     height: 42,
-                    borderRadius: 21,
+                    borderRadius: Radius.pill,
                     backgroundColor: playing ? palette.accent : palette.surface,
                     borderWidth: 1,
                     borderColor: playing ? palette.accent : palette.border,
@@ -594,7 +660,7 @@ export function ProfileCardDetails({
   const [detailOpen, setDetailOpen] = useState(false);
   const pause = useRef<{ voice?: () => void; song?: () => void }>({});
   const reflection = answer?.trim();
-  const excerpt = reflection && Array.from(reflection).slice(0, 112).join("");
+  const excerpt = reflection && truncateWords(reflection, 112);
   const canExpand = Boolean(reflection && excerpt !== reflection);
   const question = profilePromptQuestion(prompt);
   const map = opener ? compatibility?.priorities : undefined;

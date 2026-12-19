@@ -1,4 +1,4 @@
-import { illustration } from "@/theme";
+import { illustration, Radius } from "@/theme";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { Link } from "expo-router";
 import { Check, Moon, Sun } from "lucide-react-native";
@@ -210,10 +210,12 @@ export function LandingScreen() {
                     paddingVertical: compact ? 12 : 20,
                     paddingHorizontal: 10,
                     gap: 10,
-                    borderRadius: 24,
+                    borderRadius: Radius.xl,
                     borderCurve: "continuous",
                     backgroundColor: travel ? illustration.mint : illustration.peach,
-                    opacity: choice && !selected ? 0.7 : 1,
+                    borderWidth: selected ? 2.5 : 1.5,
+                    borderColor: selected ? illustration.ink : "transparent",
+                    transform: [{ scale: choice && !selected ? 0.97 : 1 }],
                   }}
                 >
                   <ChoiceDrawing travel={travel} compact={compact} />

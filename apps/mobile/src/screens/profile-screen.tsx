@@ -32,7 +32,6 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle } from "react-native-svg";
 import {
   PRIORITY_CATEGORIES,
   PROFILE_PROMPTS,
@@ -86,6 +85,8 @@ const ATTACHMENT_LABELS: Record<string, string> = {
   Avoidant: "Vyhýbavý",
   Fearful: "Dezorganizovaný",
 };
+const cognitiveDepthLabel = (pct: number) =>
+  pct >= 70 ? "Hlbšie súvislosti" : pct >= 45 ? "Vyvážený pohľad" : "Priame reakcie";
 const SAVE_MESSAGES: Record<SaveStatus, string> = {
   idle: "",
   pending: "Ukladám zmeny…",
@@ -190,18 +191,15 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const attachment = ATTACHMENT_LABELS[profile.attachmentStyle ?? "Secure"] ?? "Bezpečný";
   const cognitiveDepth = Math.round((profile.cognitiveDepth ?? 0.55) * 100);
   const priority = PRIORITY_CATEGORIES.find(({ id }) => id === profile.topPriority)?.label;
-  const completedPillars = [
-    Boolean(profile.topPriority),
-    answered.length > 0,
-    introExists,
-    filled.length > 0,
-    Boolean(profile.favoriteSong),
-  ].filter(Boolean).length;
-  const completeness = completedPillars * 20;
-  const avatarRingSize = 98;
-  const avatarStroke = 3.5;
-  const avatarRadius = (avatarRingSize - avatarStroke) / 2;
-  const avatarCircumference = 2 * Math.PI * avatarRadius;
+  const missingPillar = !introExists
+    ? { label: "Chýba hlasová vizitka", action: () => openSheet("voice") }
+    : filled.length === 0
+      ? { label: "Chýba prvý videomoment", action: () => setMomentsExpanded(true) }
+      : answered.length === 0
+        ? { label: "Chýba odpoveď na profilovú otázku", action: () => openEditor("edit", "questions") }
+        : !profile.favoriteSong
+          ? { label: "Chýba obľúbená skladba", action: () => openSheet("music") }
+          : null;
   const panel = {
     backgroundColor: palette.surface,
     borderRadius: Radius.lg,
@@ -210,6 +208,12 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
     borderColor: palette.border,
     padding: 18,
     gap: 14,
+  };
+  const openSection = {
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderTopColor: palette.border,
+    gap: 12,
   };
   const sectionHeading = {
     color: palette.foreground,
@@ -586,119 +590,30 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 4 }}>
-          <MotionPressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              momentsExpanded ? "Skryť videomomenty" : "Rozbaliť sekciu s videomomentami"
-            }
-            accessibilityState={{ expanded: momentsExpanded }}
-            onPress={() => {
-              haptic("tap");
-              setMomentsExpanded((open) => !open);
-            }}
+          <View
             style={{
-              width: avatarRingSize,
-              height: avatarRingSize,
+              width: 84,
+              height: 84,
+              borderRadius: Radius.pill,
+              overflow: "hidden",
+              borderWidth: 2,
+              borderColor: missingPillar ? palette.border : palette.sage,
+              backgroundColor: palette.muted,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <Svg
-              width={avatarRingSize}
-              height={avatarRingSize}
-              style={{ position: "absolute", top: 0, left: 0 }}
-            >
-              <Circle
-                cx={avatarRingSize / 2}
-                cy={avatarRingSize / 2}
-                r={avatarRadius}
-                stroke={palette.border}
-                strokeWidth={avatarStroke}
-                fill="none"
+            {showAvatarVideo && leadVideoUrl ? (
+              <ProfileAvatarVideo
+                key={leadVideoUrl}
+                url={leadVideoUrl}
+                paused={momentsExpanded || sheet !== null || recorderSlot !== null}
+                onError={() => setFailedAvatarVideoUrl(leadVideoUrl)}
               />
-              <Circle
-                cx={avatarRingSize / 2}
-                cy={avatarRingSize / 2}
-                r={avatarRadius}
-                stroke={completeness === 100 ? palette.sage : palette.foreground}
-                strokeWidth={avatarStroke}
-                strokeDasharray={`${avatarCircumference} ${avatarCircumference}`}
-                strokeDashoffset={avatarCircumference * (1 - completeness / 100)}
-                strokeLinecap="round"
-                fill="none"
-                rotation={-90}
-                origin={`${avatarRingSize / 2}, ${avatarRingSize / 2}`}
-              />
-            </Svg>
-            <View
-              style={{
-                width: 84,
-                height: 84,
-                borderRadius: 42,
-                overflow: "hidden",
-                backgroundColor: palette.muted,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {showAvatarVideo && leadVideoUrl ? (
-                <ProfileAvatarVideo
-                  key={leadVideoUrl}
-                  url={leadVideoUrl}
-                  paused={momentsExpanded || sheet !== null || recorderSlot !== null}
-                  onError={() => setFailedAvatarVideoUrl(leadVideoUrl)}
-                />
-              ) : (
-                <ResonanceAvatar name={profile.name} seed={ownerId} size={84} />
-              )}
-            </View>
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                top: 2,
-                right: 2,
-                width: 26,
-                height: 26,
-                borderRadius: 13,
-                backgroundColor: momentsExpanded ? palette.foreground : palette.surface,
-                borderWidth: 1,
-                borderColor: momentsExpanded ? palette.foreground : palette.border,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {momentsExpanded ? (
-                <ChevronUp size={14} color={palette.background} />
-              ) : (
-                <Film size={13} color={palette.foreground} />
-              )}
-            </View>
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                bottom: -6,
-                backgroundColor: palette.foreground,
-                borderRadius: Radius.pill,
-                paddingHorizontal: 9,
-                paddingVertical: 2,
-                borderWidth: 2,
-                borderColor: palette.background,
-              }}
-            >
-              <Text
-                style={{
-                  color: palette.background,
-                  fontSize: 11,
-                  fontFamily: typography.strong,
-                  fontVariant: ["tabular-nums"],
-                }}
-              >
-                {completeness} %
-              </Text>
-            </View>
-          </MotionPressable>
+            ) : (
+              <ResonanceAvatar name={profile.name} seed={ownerId} size={80} />
+            )}
+          </View>
 
           <View style={{ flex: 1, gap: 8 }}>
             <ProfileName
@@ -767,6 +682,29 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             </View>
           </View>
         </View>
+
+        {missingPillar && (
+          <MotionPressable
+            accessibilityRole="button"
+            onPress={() => {
+              haptic("tap");
+              missingPillar.action();
+            }}
+            style={{
+              minHeight: 44,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              paddingVertical: 4,
+            }}
+          >
+            <Text style={{ color: palette.accentInk, fontSize: 14, fontFamily: typography.emphasis }}>
+              {missingPillar.label}
+            </Text>
+            <ChevronRight size={16} color={palette.accentInk} />
+          </MotionPressable>
+        )}
 
         <ProfileAction
           label="Ako ma vidia ostatní?"
@@ -1006,9 +944,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               </MotionPressable>
             </View>
 
-            <View
-              style={panel}
-            >
+            <View style={openSection}>
               <Text
                 accessibilityRole="header"
                 style={sectionHeading}
@@ -1022,7 +958,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               >
                 {[
                   ["Štýl vzťahovej väzby", attachment],
-                  ["Hĺbka uvažovania", `${cognitiveDepth} %`],
+                  ["Štýl uvažovania", cognitiveDepthLabel(cognitiveDepth)],
                   ["Hlavná priorita", priority ?? "Nenastavená"],
                 ].map(([label, value]) => (
                   <View
@@ -1099,7 +1035,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               </View>
             )}
 
-            <View style={panel}>
+            <View style={openSection}>
               {sectionTitle(
                 "Profilové otázky",
                 "Upraviť",

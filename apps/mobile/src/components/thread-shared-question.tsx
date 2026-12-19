@@ -260,14 +260,35 @@ export function ThreadSharedQuestion({
         own ? (
           <>
             {partner ? (
-              <QuestionRecording
-                key={partner}
-                path={partner}
-                userId={userId}
-                label={name}
-                playingId={playingId}
-                onPlay={onPlay}
-              />
+              <View style={{ gap: 8 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <View
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: Radius.pill,
+                      backgroundColor: palette.sage,
+                    }}
+                  />
+                  <Text
+                    style={{
+                      color: palette.sage,
+                      fontSize: 12,
+                      fontFamily: typography.strong,
+                    }}
+                  >
+                    Odomknuté hlasy
+                  </Text>
+                </View>
+                <QuestionRecording
+                  key={partner}
+                  path={partner}
+                  userId={userId}
+                  label={name}
+                  playingId={playingId}
+                  onPlay={onPlay}
+                />
+              </View>
             ) : (
               <>
                 <Text
@@ -375,7 +396,7 @@ export function ThreadSharedQuestion({
             <View
               style={{
                 backgroundColor: palette.surface,
-                borderRadius: 18,
+                borderRadius: Radius.lg,
                 borderCurve: "continuous",
                 borderWidth: 1,
                 borderColor: palette.border,
@@ -448,7 +469,7 @@ export function ThreadSharedQuestion({
       ) : (
         <>
           {question.own_answer && (
-            <View style={{ backgroundColor: palette.muted, borderRadius: 16, padding: 12, gap: 4 }}>
+            <View style={{ backgroundColor: palette.muted, borderRadius: Radius.md, padding: 12, gap: 4 }}>
               <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Ty</Text>
               <Text selectable style={{ color: palette.foreground }}>
                 {question.own_answer}
@@ -458,7 +479,7 @@ export function ThreadSharedQuestion({
           {legacyPartnerAnswer ? (
             <>
               <View
-                style={{ backgroundColor: palette.muted, borderRadius: 16, padding: 12, gap: 4 }}
+                style={{ backgroundColor: palette.muted, borderRadius: Radius.md, padding: 12, gap: 4 }}
               >
                 <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>{name}</Text>
                 <Text selectable style={{ color: palette.foreground }}>
@@ -496,7 +517,7 @@ export function ThreadSharedQuestion({
                     color: palette.foreground,
                     minHeight: 64,
                     backgroundColor: palette.muted,
-                    borderRadius: 15,
+                    borderRadius: Radius.md,
                     padding: 12,
                   }}
                 />

@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => {
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
   Linking: { openURL: vi.fn() },
+  PanResponder: { create: () => ({ panHandlers: {} }) },
   Pressable: ({ children, onPress }: React.PropsWithChildren<{ onPress: () => void }>) => (
     <button onClick={onPress}>{children}</button>
   ),

@@ -377,7 +377,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
           source={{ uri: item.media.url }}
           recyclingKey={item.id}
           cachePolicy="memory-disk"
-          style={{ width: 180, height: 140, borderRadius: 12 }}
+          style={{ width: 180, height: 140, borderRadius: Radius.md }}
           contentFit="contain"
         />
       ))}
@@ -604,7 +604,7 @@ function ThreadModal({
               height: 44,
               alignItems: "center",
               justifyContent: "center",
-              borderRadius: 22,
+              borderRadius: Radius.pill,
               backgroundColor: palette.muted,
             }}
             onPress={requestClose}
@@ -1366,26 +1366,16 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         {active && (
           <View style={{ flexDirection: "row" }}>
             {chatUnlocked && (
-              <>
-                <MotionPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Konverzačný pomocník"
-                  accessibilityState={{ disabled: voiceComposerOpen }}
-                  disabled={voiceComposerOpen}
-                  onPress={() => openThreadTool("topics")}
-                  style={[headerActionStyle, voiceComposerOpen && { opacity: 0.4 }]}
-                >
-                  <MessageSquareText size={20} color={palette.foreground} strokeWidth={1.9} />
-                </MotionPressable>
-                <MotionPressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Pozastaviť objavovanie"
-                  onPress={() => openThreadTool("pause")}
-                  style={headerActionStyle}
-                >
-                  <Pause size={20} color={palette.foreground} strokeWidth={1.9} />
-                </MotionPressable>
-              </>
+              <MotionPressable
+                accessibilityRole="button"
+                accessibilityLabel="Konverzačný pomocník"
+                accessibilityState={{ disabled: voiceComposerOpen }}
+                disabled={voiceComposerOpen}
+                onPress={() => openThreadTool("topics")}
+                style={[headerActionStyle, voiceComposerOpen && { opacity: 0.4 }]}
+              >
+                <MessageSquareText size={20} color={palette.foreground} strokeWidth={1.9} />
+              </MotionPressable>
             )}
             <MotionPressable
               accessibilityRole="button"
@@ -1497,7 +1487,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                     <View
                       style={{
                         backgroundColor: palette.surface,
-                        borderRadius: 24,
+                        borderRadius: Radius.xl,
                         borderCurve: "continuous",
                         padding: 14,
                         gap: 10,
@@ -1595,23 +1585,36 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                 </View>
               ) : null
             }
-              ListHeaderComponent={
+              ListHeaderComponent={(() => {
+                const gameQuiet =
+                  !partnerActivity &&
+                  (!messages.length || Date.now() - messages[messages.length - 1].ts >= 180000);
+                const gameProposal =
+                  gameControls.game?.phase === "idle" ||
+                  (gameControls.game?.phase === "done" && gameSeen);
+                const showGameNotice = Boolean(
+                  gameControls.game && (!gameProposal || (gameControls.game.suggest && gameQuiet)),
+                );
+                const showConsentPrompt = !showGameNotice && !status.is_unlocked;
+                const showFeedbackPrompt =
+                  !showGameNotice &&
+                  !showConsentPrompt &&
+                  pilotFeedbackQuery.data === false &&
+                  !feedbackSkipped;
+                return (
                 <>
-                  <GameNotice
-                    controls={gameControls}
-                    seen={gameSeen}
-                    quiet={
-                      !partnerActivity &&
-                      (!messages.length || Date.now() - messages[messages.length - 1].ts >= 180000)
-                    }
-                    open={() => openThreadTool("game")}
-                  />
-                  {partnerActivity ||
-                  !status.is_unlocked ||
-                  (pilotFeedbackQuery.data === false && !feedbackSkipped) ? (
+                  {showGameNotice && (
+                    <GameNotice
+                      controls={gameControls}
+                      seen={gameSeen}
+                      quiet={gameQuiet}
+                      open={() => openThreadTool("game")}
+                    />
+                  )}
+                  {partnerActivity || showConsentPrompt || showFeedbackPrompt ? (
                     <View style={{ gap: 10, marginTop: messages.length > 0 ? 6 : 12 }}>
                       {partnerActivity && <PartnerTypingBubble kind={partnerActivity} />}
-                      {!status.is_unlocked && (
+                      {showConsentPrompt && (
                         <View
                           style={{
                             backgroundColor: palette.surface,
@@ -1651,7 +1654,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                           )}
                         </View>
                       )}
-                      {pilotFeedbackQuery.data === false && !feedbackSkipped && (
+                      {showFeedbackPrompt && (
                         <View
                           style={{
                             backgroundColor: palette.surface,
@@ -1696,7 +1699,8 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                     </View>
                   ) : null}
                 </>
-              }
+                );
+              })()}
               renderItem={renderMessage}
             />
           </KeyboardGestureArea>
@@ -1781,6 +1785,14 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           )}
           {optionPanel === "menu" && (
             <>
+              {chatUnlocked && (
+                <ThreadAction
+                  row
+                  icon={<Pause size={20} color={palette.foreground} />}
+                  label="Pozastaviť objavovanie"
+                  onPress={() => openThreadTool("pause")}
+                />
+              )}
               <ThreadAction
                 row
                 icon={<MessageCircleOff size={20} color={palette.foreground} />}
@@ -1834,7 +1846,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                     style={{
                       backgroundColor: palette.surface,
                       padding: 16,
-                      borderRadius: 18,
+                      borderRadius: Radius.lg,
                       gap: 6,
                     }}
                     onPress={() => {
@@ -1890,7 +1902,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   color: palette.foreground,
                   backgroundColor: palette.muted,
                   padding: 16,
-                  borderRadius: 18,
+                  borderRadius: Radius.lg,
                   fontSize: 17,
                   lineHeight: 24,
                 }}
