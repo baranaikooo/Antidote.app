@@ -123,6 +123,7 @@ vi.mock("lucide-react-native", () => {
     ArrowLeft: Icon,
     Compass: Icon,
     Eye: Icon,
+    EyeOff: Icon,
     Flag: Icon,
     MessageCircleOff: Icon,
     Image: Icon,
@@ -645,12 +646,13 @@ describe("ThreadScreen", () => {
     fireEvent.click(screen.getByLabelText("Možnosti rozhovoru"));
     expect(screen.getByText("Ukončiť rozhovor")).toBeTruthy();
     expect(screen.queryByText("Konverzačný pomocník")).toBeNull();
-    fireEvent.click(screen.getByText("Pozastaviť objavovanie"));
+    expect(screen.queryByText("Pozastaviť objavovanie")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Zavrieť"));
+    fireEvent.click(screen.getByLabelText("Pozastaviť objavovanie"));
     expect(await screen.findByText(/Skryješ svoj profil z odporúčaní/)).toBeTruthy();
     expect(mocks.rpc).not.toHaveBeenCalledWith("set_discovery_pause", expect.anything());
     fireEvent.click(screen.getByLabelText("Zavrieť"));
-    fireEvent.click(screen.getByLabelText("Možnosti rozhovoru"));
-    fireEvent.click(screen.getByText("Pozastaviť objavovanie"));
+    fireEvent.click(screen.getByLabelText("Pozastaviť objavovanie"));
     expect(await screen.findByText(/Pozastavujem objavovanie nových ľudí/)).toBeTruthy();
     expect(screen.getByText(/Aj po obnovení/)).toBeTruthy();
     expect(screen.queryByText(/Skryješ svoj profil z odporúčaní/)).toBeNull();
@@ -667,9 +669,7 @@ describe("ThreadScreen", () => {
       data: name === "discovery_paused", error: null,
     }));
     renderThread();
-    await screen.findByLabelText("Správa");
-    fireEvent.click(screen.getByLabelText("Možnosti rozhovoru"));
-    fireEvent.click(screen.getByText("Pozastaviť objavovanie"));
+    fireEvent.click(await screen.findByLabelText("Pozastaviť objavovanie"));
     expect(await screen.findByText("Objavovanie obnovíš v Spojeniach.")).toBeTruthy();
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("mutual_discovery_pause", { p_match_id: "match-1" }));
     expect(screen.queryByText("Obaja ste pozastavili objavovanie.")).toBeNull();

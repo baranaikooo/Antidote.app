@@ -8,12 +8,12 @@ import {
   ArrowDown,
   ArrowLeft,
   Eye,
+  EyeOff,
   Flag,
   MessageCircleOff,
   MessageSquareText,
   Mic,
   MoreVertical,
-  Pause,
   Reply,
   ShieldCheck,
   X,
@@ -1366,16 +1366,26 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         {active && (
           <View style={{ flexDirection: "row" }}>
             {chatUnlocked && (
-              <MotionPressable
-                accessibilityRole="button"
-                accessibilityLabel="Konverzačný pomocník"
-                accessibilityState={{ disabled: voiceComposerOpen }}
-                disabled={voiceComposerOpen}
-                onPress={() => openThreadTool("topics")}
-                style={[headerActionStyle, voiceComposerOpen && { opacity: 0.4 }]}
-              >
-                <MessageSquareText size={20} color={palette.foreground} strokeWidth={1.9} />
-              </MotionPressable>
+              <>
+                <MotionPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Konverzačný pomocník"
+                  accessibilityState={{ disabled: voiceComposerOpen }}
+                  disabled={voiceComposerOpen}
+                  onPress={() => openThreadTool("topics")}
+                  style={[headerActionStyle, voiceComposerOpen && { opacity: 0.4 }]}
+                >
+                  <MessageSquareText size={20} color={palette.foreground} strokeWidth={1.9} />
+                </MotionPressable>
+                <MotionPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Pozastaviť objavovanie"
+                  onPress={() => openThreadTool("pause")}
+                  style={headerActionStyle}
+                >
+                  <EyeOff size={20} color={palette.foreground} strokeWidth={1.9} />
+                </MotionPressable>
+              </>
             )}
             <MotionPressable
               accessibilityRole="button"
@@ -1785,14 +1795,6 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           )}
           {optionPanel === "menu" && (
             <>
-              {chatUnlocked && (
-                <ThreadAction
-                  row
-                  icon={<Pause size={20} color={palette.foreground} />}
-                  label="Pozastaviť objavovanie"
-                  onPress={() => openThreadTool("pause")}
-                />
-              )}
               <ThreadAction
                 row
                 icon={<MessageCircleOff size={20} color={palette.foreground} />}
