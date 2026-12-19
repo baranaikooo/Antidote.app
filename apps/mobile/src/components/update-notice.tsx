@@ -6,6 +6,7 @@ import { useAppUpdates } from "@/lib/app-updates";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 export function UpdateNotice() {
   const {
@@ -37,7 +38,7 @@ export function UpdateNotice() {
         backgroundColor: palette.surface,
         borderWidth: 1.5,
         borderColor: palette.glassBorder,
-        borderRadius: 20,
+        borderRadius: Radius.lg,
         boxShadow: "0 8px 18px -8px #0005",
         flexDirection: "row",
         alignItems: "center",
@@ -141,7 +142,7 @@ export function AppUpdateSettings() {
         }}
         style={{
           minHeight: 48,
-          borderRadius: 999,
+          borderRadius: Radius.pill,
           paddingHorizontal: 16,
           flexDirection: "row",
           alignItems: "center",

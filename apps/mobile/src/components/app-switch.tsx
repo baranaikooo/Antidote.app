@@ -8,6 +8,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useAppTheme } from "@/lib/theme-context";
+import { Radius } from "@/theme";
 
 type AppSwitchProps = {
   value: boolean;
@@ -76,7 +77,7 @@ export function AppSwitch({
           {
             width: TRACK_WIDTH,
             height: TRACK_HEIGHT,
-            borderRadius: 999,
+            borderRadius: Radius.pill,
             borderWidth: 1,
             padding: TRACK_PADDING,
             justifyContent: "center",

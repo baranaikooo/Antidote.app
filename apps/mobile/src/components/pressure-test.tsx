@@ -6,6 +6,7 @@ import { MotionPressable } from "@/components/motion-pressable";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 export type AttachmentResult = "Secure" | "Anxious" | "Avoidant";
 
@@ -444,7 +445,7 @@ export function PressureTest({
                 gap: 6,
                 paddingHorizontal: 14,
                 paddingVertical: 10,
-                borderRadius: 14,
+                borderRadius: Radius.md,
                 backgroundColor: palette.muted,
               }}
             >

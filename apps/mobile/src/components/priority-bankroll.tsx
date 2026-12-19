@@ -6,6 +6,7 @@ import { useHaptic } from "@/lib/haptics";
 import { kv } from "@/lib/storage";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 const EMPTY = { rodina: 0, kariera: 0, stabilita: 0, kreativita: 0, sloboda: 0 };
 type Category = keyof typeof EMPTY;
@@ -73,7 +74,7 @@ export function PriorityBankroll({
   const panel = {
     padding: 16,
     gap: 10,
-    borderRadius: 20,
+    borderRadius: Radius.lg,
     backgroundColor: palette.card,
   };
 
@@ -205,7 +206,7 @@ export function PriorityBankroll({
                     flex: 1,
                     aspectRatio: 1,
                     maxWidth: 26,
-                    borderRadius: 20,
+                    borderRadius: Radius.lg,
                     backgroundColor: index < remaining ? palette.accent : palette.muted,
                   }}
                 />

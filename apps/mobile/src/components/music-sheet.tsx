@@ -9,6 +9,7 @@ import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { useFavoriteSongSearch } from "@/lib/use-favorite-song-search";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 export function MusicSheet({
   current,
@@ -122,7 +123,7 @@ export function MusicSheet({
               style={{
                 width: 28,
                 height: 28,
-                borderRadius: 14,
+                borderRadius: Radius.md,
                 backgroundColor: palette.secondary,
                 alignItems: "center",
                 justifyContent: "center",
@@ -189,7 +190,7 @@ export function MusicSheet({
         <View
           style={{
             padding: 12,
-            borderRadius: 14,
+            borderRadius: Radius.md,
             backgroundColor: palette.resonanceGlow,
             borderWidth: 1,
             borderColor: palette.destructive,

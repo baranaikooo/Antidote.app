@@ -8,6 +8,7 @@ import { OfflineBanner } from "@/components/offline-banner";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 export type PermissionPrimerKind = "notifications" | "location";
 
@@ -205,7 +206,7 @@ function PrimerContent({ kind, busy, onEnable, onDismiss }: Props) {
                           color: palette.accentInk,
                           fontSize: 11,
                           fontFamily: typography.emphasis,
-                          borderRadius: 10,
+                          borderRadius: Radius.sm,
                           backgroundColor: palette.secondary,
                           paddingHorizontal: 8,
                           paddingVertical: 3,
@@ -241,7 +242,7 @@ function PrimerContent({ kind, busy, onEnable, onDismiss }: Props) {
                     gap: 12,
                     paddingVertical: 12,
                     paddingHorizontal: 14,
-                    borderRadius: 20,
+                    borderRadius: Radius.lg,
                     borderWidth: 1,
                     borderColor: palette.border,
                     backgroundColor: palette.card,

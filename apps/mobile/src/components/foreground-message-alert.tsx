@@ -13,6 +13,7 @@ import { readSharedQuestion } from "@/lib/shared-question";
 import { supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 export function ForegroundMessageAlert({ userId }: { userId: string }) {
   const { palette } = useAppTheme();
@@ -150,7 +151,7 @@ export function ForegroundMessageAlert({ userId }: { userId: string }) {
         backgroundColor: palette.surface,
         borderWidth: 1.5,
         borderColor: palette.glassBorder,
-        borderRadius: 20,
+        borderRadius: Radius.lg,
         boxShadow: "0 8px 18px -8px #0005",
         flexDirection: "row",
         alignItems: "center",

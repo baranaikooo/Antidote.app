@@ -43,6 +43,7 @@ import { useAppTheme } from "@/lib/theme-context";
 import type { ThreadActivity } from "@/lib/thread-messages";
 import { createUuid } from "@/lib/uuid";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 export type ThreadReply = {
   text: string;
@@ -469,7 +470,7 @@ export const ThreadComposer = memo(function ThreadComposer({
                   style={{
                     width: composerActionSize,
                     height: composerActionSize,
-                    borderRadius: 20,
+                    borderRadius: Radius.lg,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
@@ -487,7 +488,7 @@ export const ThreadComposer = memo(function ThreadComposer({
                   style={{
                     width: composerActionSize,
                     height: composerActionSize,
-                    borderRadius: 20,
+                    borderRadius: Radius.lg,
                     backgroundColor: showGifs ? palette.secondary : "transparent",
                     alignItems: "center",
                     justifyContent: "center",

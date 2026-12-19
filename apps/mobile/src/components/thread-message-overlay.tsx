@@ -23,6 +23,7 @@ import { MotionPressable } from "@/components/motion-pressable";
 import { ThreadVoiceWaveformPreview } from "@/components/thread-voice-player";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 export type MessageAnchorRect = {
   x: number;
@@ -204,7 +205,7 @@ export function ThreadMessageOverlay({
                 gap: 4,
                 paddingHorizontal: 8,
                 paddingVertical: 6,
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 borderCurve: "continuous",
                 backgroundColor: palette.surface,
                 borderWidth: 1,
@@ -275,7 +276,7 @@ export function ThreadMessageOverlay({
             {isGif && message.media?.url && (
               <Image
                 source={{ uri: message.media.url }}
-                style={{ width: 168, height: 128, borderRadius: 14 }}
+                style={{ width: 168, height: 128, borderRadius: Radius.md }}
                 contentFit="contain"
               />
             )}
@@ -323,7 +324,7 @@ export function ThreadMessageOverlay({
                 alignSelf: mine ? "flex-end" : "flex-start",
                 width: menuWidth,
                 marginTop: 10,
-                borderRadius: 20,
+                borderRadius: Radius.lg,
                 borderCurve: "continuous",
                 backgroundColor: palette.surface,
                 borderWidth: 1,

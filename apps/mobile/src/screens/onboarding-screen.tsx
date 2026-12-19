@@ -1,4 +1,4 @@
-import { illustration } from "@/theme";
+import { illustration, Radius } from "@/theme";
 import { VoicePair } from "@/components/voice-pair";
 import { useRouter } from "expo-router";
 import { Check, Mic, Music } from "lucide-react-native";
@@ -718,7 +718,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                 flex: 1,
                 paddingHorizontal: 8,
                 paddingVertical: 8,
-                borderRadius: 20,
+                borderRadius: Radius.lg,
                 justifyContent: "center",
                 alignItems: "center",
                 backgroundColor: selected === value ? palette.foreground : "transparent",
@@ -791,7 +791,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                   borderWidth: 2,
                   borderColor: palette.border,
                   backgroundColor: palette.muted,
-                  borderRadius: 999,
+                  borderRadius: Radius.pill,
                   padding: 12,
                 }}
               >
@@ -1159,7 +1159,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                         style={{
                           gap: 12,
                           padding: 16,
-                          borderRadius: 20,
+                          borderRadius: Radius.lg,
                           minHeight: 64,
                           flexDirection: "row",
                           alignItems: "center",

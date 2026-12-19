@@ -19,6 +19,7 @@ import { useHaptic } from "@/lib/haptics";
 import { supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 const statusEntrance = FadeIn.duration(150).reduceMotion(ReduceMotion.System);
 
@@ -43,7 +44,7 @@ function Action({
       onPress={onPress}
       style={{
         minHeight: 48,
-        borderRadius: 999,
+        borderRadius: Radius.pill,
         paddingHorizontal: 16,
         flexDirection: "row",
         alignItems: "center",
@@ -160,7 +161,7 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
     <View
       style={{
         backgroundColor: palette.surface,
-        borderRadius: 26,
+        borderRadius: Radius.xl,
         borderWidth: 1,
         borderColor: palette.resonanceGlow,
         padding: 22,

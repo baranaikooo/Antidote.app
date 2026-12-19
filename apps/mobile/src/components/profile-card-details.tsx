@@ -25,6 +25,7 @@ import { ResonanceAvatar } from "@/components/resonance-avatar";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 export function ProfileName({
   name,
@@ -58,7 +59,7 @@ export function ProfileName({
             alignItems: "center",
             gap: 4,
             backgroundColor: palette.muted,
-            borderRadius: 999,
+            borderRadius: Radius.pill,
             paddingHorizontal: 8,
             paddingVertical: 3,
           }}
@@ -220,7 +221,17 @@ export function useProfileAudio(url?: string | null, { lazy = false }: { lazy?: 
     }
   };
 
-  return { status, loading: loading && !status.playing && !status.error, pause, play };
+  const seek = useCallback(
+    async (seconds: number) => {
+      if (!url) return;
+      const clamped = Math.max(0, status.duration > 0 ? Math.min(seconds, status.duration) : seconds);
+      if (loadedUrl.current !== url || status.error) return;
+      await player.seekTo(clamped);
+    },
+    [player, status.duration, status.error, url],
+  );
+
+  return { status, loading: loading && !status.playing && !status.error, pause, play, seek };
 }
 
 export function VoiceIntroPlayer({
@@ -242,10 +253,18 @@ export function VoiceIntroPlayer({
   const haptic = useHaptic();
   const audio = useProfileAudio(url);
   const [failed, setFailed] = useState(false);
+  const [waveWidth, setWaveWidth] = useState(0);
   const { playing, currentTime, duration: measured } = audio.status;
   const buffering = loading || audio.loading;
   const total = measured > 0 ? measured : duration;
   const progress = total ? currentTime / total : 0;
+  const canSeek = Boolean(url && total && waveWidth > 0 && !loading && !audio.status.error);
+  const scrub = (locationX?: number) => {
+    if (!canSeek || !total || typeof locationX !== "number") return;
+    const ratio = Math.max(0, Math.min(1, locationX / waveWidth));
+    haptic("tick");
+    void audio.seek(ratio * total).catch(() => {});
+  };
   const toggle = async () => {
     haptic("tap");
     if (playing || audio.loading) {
@@ -333,25 +352,32 @@ export function VoiceIntroPlayer({
                 : "do 10 s"}
           </Text>
         </View>
-        <View
-          importantForAccessibility="no-hide-descendants"
-          style={{ height: 18, flexDirection: "row", alignItems: "center", gap: 4 }}
+        <Pressable
+          accessibilityRole="adjustable"
+          accessibilityLabel={`Posunúť prehrávanie: ${title}`}
+          accessibilityState={{ disabled: !canSeek }}
+          disabled={!canSeek}
+          hitSlop={{ top: 10, bottom: 10 }}
+          onLayout={(event) => setWaveWidth(event.nativeEvent.layout.width)}
+          onPress={(event) => scrub(event.nativeEvent?.locationX)}
+          style={{ height: 24, flexDirection: "row", alignItems: "center", gap: 4 }}
         >
           {WAVE_BARS.map((height, index) => (
             <View
               key={index}
+              importantForAccessibility="no-hide-descendants"
               style={{
                 flex: 1,
                 height: Math.max(4, Math.round(height * 18)),
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 backgroundColor:
-                  playing && progress >= (index + 1) / WAVE_BARS.length - 0.1
+                  progress > 0 && progress >= (index + 1) / WAVE_BARS.length - 0.1
                     ? palette.accentInk
                     : palette.border,
               }}
             />
           ))}
-        </View>
+        </Pressable>
         {failed && (
           <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
             Hlasovú vizitku sa nepodarilo prehrať.
@@ -422,7 +448,7 @@ export function ProfileSong({
           alignItems: "center",
           gap: pickerMode ? 12 : 8,
           padding: pickerMode ? 0 : 10,
-          borderRadius: 14,
+          borderRadius: Radius.md,
           backgroundColor: pickerMode ? "transparent" : palette.muted,
         }}
       >
@@ -549,6 +575,7 @@ export function ProfileCardDetails({
   voiceIntroUrl,
   voiceIntroDuration,
   voiceIntroLoading,
+  partnerName,
   opener,
 }: {
   answer?: string | null;
@@ -558,6 +585,7 @@ export function ProfileCardDetails({
   voiceIntroUrl?: string | null;
   voiceIntroDuration?: number | null;
   voiceIntroLoading?: boolean;
+  partnerName?: string;
   opener?: ReactNode;
 }) {
   const { palette } = useAppTheme();
@@ -570,55 +598,71 @@ export function ProfileCardDetails({
   const canExpand = Boolean(reflection && excerpt !== reflection);
   const question = profilePromptQuestion(prompt);
   const map = opener ? compatibility?.priorities : undefined;
+  const maxOverlap = map
+    ? Math.max(0, ...map.map(({ viewer, candidate }) => Math.min(viewer, candidate)))
+    : 0;
+  const partnerHeading = partnerName?.trim() || "Druhý profil";
+  const partnerA11y = partnerName?.trim() || "druhý profil";
+  const hasVoice = Boolean(voiceIntroUrl || voiceIntroLoading);
   const hasCommonGround = compatibility && (
     compatibility.sharedPriorities.length > 0 || compatibility.sameArtist || compatibility.sameTrack
   );
   return (
     <>
-      {(voiceIntroUrl || voiceIntroLoading) && (
-        <VoiceIntroPlayer
-          url={voiceIntroUrl}
-          duration={voiceIntroDuration}
-          loading={voiceIntroLoading}
-          beforePlay={() => pause.current.song?.()}
-          registerPause={(fn) => {
-            pause.current.voice = fn;
+      {(hasVoice || reflection) && (
+        <View
+          style={{
+            flexGrow: opener ? 1 : 0,
+            justifyContent: "center",
+            gap: hasVoice && reflection ? 16 : 8,
           }}
-        />
-      )}
-      {reflection && (
-        <View style={{ flexGrow: opener ? 1 : 0, justifyContent: "center", paddingVertical: 8, gap: 8 }}>
-          {question && (
-            <Text
-              style={{ color: palette.mutedForeground, fontSize: 14, fontFamily: typography.emphasis }}
-            >
-              {question}
-            </Text>
-          )}
-          <Text
-            style={{
-              color: palette.foreground,
-              fontSize: opener ? 26 : 22,
-              lineHeight: opener ? 33 : 28,
-              fontFamily: typography.display,
-            }}
-          >
-            „{expanded || !canExpand ? reflection : `${excerpt}…`}“
-          </Text>
-          {canExpand && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded }}
-              onPress={() => {
-                haptic("tap");
-                setExpanded(!expanded);
+        >
+          {hasVoice && (
+            <VoiceIntroPlayer
+              url={voiceIntroUrl}
+              duration={voiceIntroDuration}
+              loading={voiceIntroLoading}
+              beforePlay={() => pause.current.song?.()}
+              registerPause={(fn) => {
+                pause.current.voice = fn;
               }}
-              style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
-            >
-              <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
-                {expanded ? "Zobraziť menej" : "Čítať ďalej"}
+            />
+          )}
+          {reflection && (
+            <View style={{ paddingVertical: 4, gap: 8 }}>
+              {question && (
+                <Text
+                  style={{ color: palette.mutedForeground, fontSize: 14, fontFamily: typography.emphasis }}
+                >
+                  {question}
+                </Text>
+              )}
+              <Text
+                style={{
+                  color: palette.foreground,
+                  fontSize: opener ? 26 : 22,
+                  lineHeight: opener ? 33 : 28,
+                  fontFamily: typography.display,
+                }}
+              >
+                „{expanded || !canExpand ? reflection : `${excerpt}…`}“
               </Text>
-            </Pressable>
+              {canExpand && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded }}
+                  onPress={() => {
+                    haptic("tap");
+                    setExpanded(!expanded);
+                  }}
+                  style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
+                >
+                  <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
+                    {expanded ? "Zobraziť menej" : "Čítať ďalej"}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
           )}
         </View>
       )}
@@ -647,70 +691,109 @@ export function ProfileCardDetails({
                 Zhoda priorít · {compatibility.overlapPct} %
               </Text>
               <Text style={{ color: palette.mutedForeground, lineHeight: 20 }}>
-                Každý z vás rozdelil 10 bodov. Zhoda ukazuje, koľko bodov ste pridelili rovnakým
-                hodnotám.
+                Každý z vás rozdelil 10 bodov. Zelenou je zvýraznená vaša najsilnejšia spoločná
+                hodnota.
               </Text>
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                 <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>Ty</Text>
                 <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
-                  Druhý profil
+                  {partnerHeading}
                 </Text>
               </View>
-              {map.map(({ label, viewer, candidate }) => (
-                <View
-                  key={label}
-                  accessible
-                  accessibilityLabel={`${label}. Ty ${viewer} z 5, druhý profil ${candidate} z 5`}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
-                >
-                  <Text style={{ color: palette.accentInk, fontFamily: typography.strong, minWidth: 14, fontVariant: ["tabular-nums"] }}>
-                    {viewer}
-                  </Text>
+              {map.map(({ label, viewer, candidate }) => {
+                const isStrongestShared =
+                  maxOverlap > 0 && Math.min(viewer, candidate) === maxOverlap;
+                return (
                   <View
-                    style={{
-                      flex: 1,
-                      height: 9,
-                      backgroundColor: palette.muted,
-                      borderRadius: 6,
-                      alignItems: "flex-end",
-                    }}
+                    key={label}
+                    accessible
+                    accessibilityLabel={`${label}. Ty ${viewer} z 5, ${partnerA11y} ${candidate} z 5`}
+                    style={{ gap: 6 }}
                   >
-                    <View
-                      style={{
-                        width: `${viewer * 20}%`,
-                        height: 9,
-                        borderRadius: 6,
-                        backgroundColor: palette.accentInk,
-                      }}
-                    />
+                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                      <Text
+                        style={{
+                          color: isStrongestShared ? palette.sage : palette.foreground,
+                          fontFamily: typography.emphasis,
+                          fontSize: 14,
+                        }}
+                      >
+                        {label}
+                      </Text>
+                      {isStrongestShared && (
+                        <Text
+                          style={{
+                            color: palette.sage,
+                            fontFamily: typography.strong,
+                            fontSize: 12,
+                          }}
+                        >
+                          Najsilnejšia zhoda
+                        </Text>
+                      )}
+                    </View>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <Text
+                        style={{
+                          color: isStrongestShared ? palette.sage : palette.accentInk,
+                          fontFamily: typography.strong,
+                          minWidth: 14,
+                          fontVariant: ["tabular-nums"],
+                        }}
+                      >
+                        {viewer}
+                      </Text>
+                      <View
+                        style={{
+                          flex: 1,
+                          height: 10,
+                          backgroundColor: palette.muted,
+                          borderRadius: Radius.pill,
+                          alignItems: "flex-end",
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: `${viewer * 20}%`,
+                            height: 10,
+                            borderRadius: Radius.pill,
+                            backgroundColor: isStrongestShared ? palette.sage : palette.accentInk,
+                          }}
+                        />
+                      </View>
+                      <View style={{ width: 2, height: 14, backgroundColor: palette.border }} />
+                      <View
+                        style={{
+                          flex: 1,
+                          height: 10,
+                          backgroundColor: palette.muted,
+                          borderRadius: Radius.pill,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: `${candidate * 20}%`,
+                            height: 10,
+                            borderRadius: Radius.pill,
+                            backgroundColor: isStrongestShared ? palette.sage : palette.foreground,
+                          }}
+                        />
+                      </View>
+                      <Text
+                        style={{
+                          color: isStrongestShared ? palette.sage : palette.foreground,
+                          fontFamily: typography.strong,
+                          minWidth: 14,
+                          textAlign: "right",
+                          fontVariant: ["tabular-nums"],
+                        }}
+                      >
+                        {candidate}
+                      </Text>
+                    </View>
                   </View>
-                  <Text
-                    style={{
-                      width: "32%",
-                      textAlign: "center",
-                      color: palette.foreground,
-                      fontFamily: typography.emphasis,
-                    }}
-                  >
-                    {label}
-                  </Text>
-                  <View
-                    style={{ flex: 1, height: 9, backgroundColor: palette.muted, borderRadius: 6 }}
-                  >
-                    <View
-                      style={{
-                        width: `${candidate * 20}%`,
-                        height: 9,
-                        borderRadius: 6,
-                        backgroundColor: palette.foreground,
-                      }}
-                    />
-                  </View>
-                  <Text style={{ color: palette.foreground, fontFamily: typography.strong, minWidth: 14, textAlign: "right", fontVariant: ["tabular-nums"] }}>
-                    {candidate}
-                  </Text>
-                </View>
-              ))}
+                );
+              })}
             </View>
           )}
           {favoriteSong && (

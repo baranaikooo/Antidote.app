@@ -1,4 +1,4 @@
-import { illustration } from "@/theme";
+import { illustration, Radius } from "@/theme";
 import { useEvent } from "expo";
 import { useFocusEffect } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
@@ -137,7 +137,7 @@ const StoryProgressBars = memo(function StoryProgressBars({
             style={{
               flex: 1,
               height: 3,
-              borderRadius: 999,
+              borderRadius: Radius.pill,
               backgroundColor: trackColor,
               overflow: "hidden",
             }}
@@ -146,7 +146,7 @@ const StoryProgressBars = memo(function StoryProgressBars({
               style={{
                 width: `${fillPct}%`,
                 height: "100%",
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 backgroundColor: fillColor,
               }}
             />
@@ -739,7 +739,7 @@ export function StoryMomentsCard({
                     minHeight: 44,
                     paddingHorizontal: 16,
                     paddingVertical: 10,
-                    borderRadius: 999,
+                    borderRadius: Radius.pill,
                     backgroundColor: palette.accent,
                     flexDirection: "row",
                     alignItems: "center",
@@ -771,7 +771,7 @@ export function StoryMomentsCard({
                     minHeight: 44,
                     paddingHorizontal: 16,
                     paddingVertical: 10,
-                    borderRadius: 999,
+                    borderRadius: Radius.pill,
                     backgroundColor: palette.surface,
                     borderWidth: 1,
                     borderColor: palette.border,
@@ -1031,7 +1031,7 @@ export function StoryMomentsCard({
                 style={{
                   width: 40,
                   height: 40,
-                  borderRadius: 20,
+                  borderRadius: Radius.lg,
                   backgroundColor: "rgba(0, 0, 0, 0.48)",
                   borderWidth: 1,
                   borderColor: "rgba(255, 255, 255, 0.18)",

@@ -13,6 +13,7 @@ import { MotionPressable } from "@/components/motion-pressable";
 import { SheetModal } from "@/components/sheet-modal";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
+import { Radius } from "@/theme";
 
 export function ProfileAction({
   label,
@@ -46,7 +47,7 @@ export function ProfileAction({
           minHeight: 44,
           paddingHorizontal: 12,
           paddingVertical: 6,
-          borderRadius: 999,
+          borderRadius: Radius.pill,
           backgroundColor: primary
             ? palette.accent
             : sage

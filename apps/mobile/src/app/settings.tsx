@@ -38,6 +38,7 @@ import {
 import { useRefreshLocation } from "@/lib/startup-permissions";
 import { deleteOwnAccount, supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
+import { Radius } from "@/theme";
 
 type SettingsPatch = Partial<Pick<UserProfile, "status" | "haptic_profile" | "geo_density">>;
 
@@ -121,7 +122,7 @@ function Choices<T extends string>({
           flexWrap: "wrap",
           gap: 4,
           padding: 3,
-          borderRadius: 999,
+          borderRadius: Radius.pill,
           backgroundColor: palette.muted,
         }}
       >
@@ -141,7 +142,7 @@ function Choices<T extends string>({
               paddingHorizontal: 10,
               justifyContent: "center",
               alignItems: "center",
-              borderRadius: 999,
+              borderRadius: Radius.pill,
               backgroundColor: choice === value ? palette.foreground : "transparent",
             }}
           >
@@ -539,7 +540,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
               }}
               style={{
                 minHeight: 44,
-                borderRadius: 999,
+                borderRadius: Radius.pill,
                 backgroundColor: palette.accent,
                 alignItems: "center",
                 justifyContent: "center",
@@ -557,7 +558,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
               <View
                 style={{
                   backgroundColor: palette.muted,
-                  borderRadius: 14,
+                  borderRadius: Radius.md,
                   padding: 12,
                   flexDirection: "row",
                   alignItems: "center",
@@ -575,7 +576,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
               <View
                 style={{
                   backgroundColor: palette.muted,
-                  borderRadius: 14,
+                  borderRadius: Radius.md,
                   padding: 12,
                   gap: 10,
                 }}
@@ -585,7 +586,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                     style={{
                       width: 34,
                       height: 34,
-                      borderRadius: 10,
+                      borderRadius: Radius.sm,
                       backgroundColor: palette.surface,
                       alignItems: "center",
                       justifyContent: "center",
@@ -616,7 +617,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                   onPress={() => void enableDeviceNotifications()}
                   style={{
                     minHeight: 44,
-                    borderRadius: 999,
+                    borderRadius: Radius.pill,
                     backgroundColor: palette.accent,
                     alignItems: "center",
                     justifyContent: "center",
@@ -677,7 +678,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                       style={{
                         width: 34,
                         height: 34,
-                        borderRadius: 10,
+                        borderRadius: Radius.sm,
                         backgroundColor: palette.muted,
                         alignItems: "center",
                         justifyContent: "center",
