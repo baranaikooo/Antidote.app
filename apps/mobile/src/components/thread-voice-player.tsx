@@ -13,6 +13,7 @@ import { kv } from "@/lib/storage";
 import { signChatVoice } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { useHaptic } from "@/lib/haptics";
+import { typography } from "@/typography";
 
 const WAVEFORM_BAR_COUNT = 28;
 const STATUS_INTERVAL_MS = 100;
@@ -361,7 +362,7 @@ export function ThreadVoicePlayer({
               backgroundColor: palette.muted,
             }}
           >
-            <Text style={{ color: palette.foreground, fontSize: 12, fontWeight: "700" }}>
+            <Text style={{ color: palette.foreground, fontSize: 12, fontFamily: typography.strong }}>
               {speed}×
             </Text>
           </Pressable>

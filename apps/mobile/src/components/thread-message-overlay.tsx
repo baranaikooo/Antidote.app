@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MotionPressable } from "@/components/motion-pressable";
 import { ThreadVoiceWaveformPreview } from "@/components/thread-voice-player";
 import { useAppTheme } from "@/lib/theme-context";
+import { typography } from "@/typography";
 
 export type MessageAnchorRect = {
   x: number;
@@ -293,7 +294,7 @@ export function ThreadMessageOverlay({
                   style={{
                     color: accentBubble ? palette.accentForeground : palette.foreground,
                     fontSize: 14,
-                    fontWeight: "600",
+                    fontFamily: typography.emphasis,
                   }}
                 >
                   {mine ? "Tvoja hlasovka" : "Hlasová správa"}
@@ -349,7 +350,7 @@ export function ThreadMessageOverlay({
                   style={{
                     color: palette.mutedForeground,
                     fontSize: 12,
-                    fontWeight: "600",
+                    fontFamily: typography.emphasis,
                     fontVariant: ["tabular-nums"],
                   }}
                 >
@@ -371,7 +372,7 @@ export function ThreadMessageOverlay({
               }}
             >
               <Reply size={18} color={palette.foreground} />
-              <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: "600" }}>
+              <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: typography.emphasis }}>
                 Odpovedať
               </Text>
             </MotionPressable>
@@ -395,7 +396,7 @@ export function ThreadMessageOverlay({
                 }}
               >
                 <Maximize2 size={18} color={palette.foreground} />
-                <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: "600" }}>
+                <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: typography.emphasis }}>
                   Zväčšiť fotku
                 </Text>
               </MotionPressable>
@@ -417,7 +418,7 @@ export function ThreadMessageOverlay({
                 }}
               >
                 <Share2 size={18} color={palette.foreground} />
-                <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: "600" }}>
+                <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: typography.emphasis }}>
                   Zdieľať text
                 </Text>
               </MotionPressable>

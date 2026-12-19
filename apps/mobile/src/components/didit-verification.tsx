@@ -196,7 +196,7 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
           key={message}
           entering={statusEntrance}
           accessibilityLiveRegion="polite"
-          style={{ color: verified && !busy ? palette.sage : palette.foreground, fontWeight: "600" }}
+          style={{ color: verified && !busy ? palette.sage : palette.foreground, fontFamily: typography.emphasis }}
         >
           {message}
         </Animated.Text>

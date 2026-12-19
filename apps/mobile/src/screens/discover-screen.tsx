@@ -404,9 +404,31 @@ export function DiscoverScreen() {
 
   const panel = {
     backgroundColor: palette.surface,
-    borderRadius: 28,
-    borderBottomLeftRadius: 8,
+    borderRadius: 24,
     borderCurve: "continuous" as const,
+    borderWidth: 1,
+    borderColor: palette.border,
+  };
+  const sheetPanel = {
+    backgroundColor: palette.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderCurve: "continuous" as const,
+    flexGrow: 0,
+    maxHeight: "85%" as const,
+  };
+  const banner = {
+    backgroundColor: palette.surface,
+    borderRadius: 16,
+    borderCurve: "continuous" as const,
+    borderWidth: 1,
+    borderColor: palette.border,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 10,
   };
   const button = {
     backgroundColor: palette.muted,
@@ -414,11 +436,18 @@ export function DiscoverScreen() {
     alignItems: "center" as const,
     justifyContent: "center" as const,
     borderRadius: 999,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     flexDirection: "row" as const,
     gap: 6,
   };
-  const arrowButton = { ...button, backgroundColor: palette.surface, width: 44, paddingHorizontal: 0 };
+  const arrowButton = {
+    ...button,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
+    width: 44,
+    paddingHorizontal: 0,
+  };
   const accentButton = { ...button, backgroundColor: palette.accent, minHeight: 50 };
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
@@ -428,7 +457,7 @@ export function DiscoverScreen() {
         contentContainerStyle={{
           paddingTop: insets.top + 12,
           flexGrow: 1,
-          paddingBottom: dock.height + dock.paddingBottom + 12,
+          paddingBottom: dock.height + dock.paddingBottom + 28,
           paddingHorizontal: 18,
           gap: 14,
         }}
@@ -462,58 +491,60 @@ export function DiscoverScreen() {
             style={{
               ...button,
               backgroundColor: palette.surface,
+              borderWidth: 1,
+              borderColor: palette.border,
             }}
           >
-            <SlidersHorizontal size={15} color={palette.foreground} />
-            <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: "700" }}>
+            <SlidersHorizontal size={15} color={palette.foreground} strokeWidth={1.9} />
+            <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: typography.strong }}>
               Filtre
             </Text>
-            <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+            <Text style={{ color: palette.mutedForeground, fontSize: 13, fontVariant: ["tabular-nums"] }}>
               {formatSearchRange(savedRadius)}
             </Text>
           </MotionPressable>
         </View>
 
-        {unread && replyPartner && (
+        {unread && replyPartner ? (
           <MotionPressable
             accessibilityRole="button"
             onPress={() => router.push(`/thread/${unread.id}`)}
-            style={{ ...button, ...panel, justifyContent: "space-between", paddingVertical: 8 }}
+            style={banner}
           >
-            <MessageCircle size={20} color={palette.accentInk} />
-            <Text numberOfLines={1} style={{ color: palette.foreground, flex: 1 }}>
+            <MessageCircle size={18} color={palette.accentInk} strokeWidth={1.9} />
+            <Text numberOfLines={1} style={{ color: palette.foreground, flex: 1, fontSize: 14, fontFamily: typography.emphasis }}>
               Nová správa · {replyPartner.name}
             </Text>
-            <ChevronRight size={20} color={palette.foreground} />
+            <ChevronRight size={18} color={palette.mutedForeground} />
           </MotionPressable>
-        )}
-
-        {!pause.status.data && profile && !hasCoords && savedRadius >= WORLDWIDE_RADIUS && (
-          <View style={{ gap: 6 }}>
-            <MotionPressable
-              accessibilityRole="button"
-              disabled={locating}
-              onPress={() => void enableLocation()}
-              style={{ ...button, ...panel, justifyContent: "space-between", paddingVertical: 10 }}
-            >
-              <MapPin size={18} color={palette.accentInk} />
-              <Text style={{ color: palette.foreground, flex: 1, fontSize: 13 }}>
-                {locating
-                  ? "Zisťujem polohu…"
-                  : locationBlocked
-                    ? "Poloha je v nastaveniach zakázaná. Ťukni pre otvorenie nastavení."
-                    : "Bez polohy ťa nevidia ľudia s filtrom okruhu. Ťukni pre zapnutie."}
-              </Text>
-              <ChevronRight size={18} color={palette.foreground} />
-            </MotionPressable>
-            {locationError && (
-              <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 13 }}>
-                {locationBlocked
-                  ? "Otvor nastavenia zariadenia a povoľ aplikácii Antidote prístup k polohe."
-                  : "Polohu sa nepodarilo získať. Povoľ k nej prístup v nastaveniach zariadenia."}
-              </Text>
-            )}
-          </View>
+        ) : (
+          !pause.status.data && profile && !hasCoords && savedRadius >= WORLDWIDE_RADIUS && (
+            <View style={{ gap: 6 }}>
+              <MotionPressable
+                accessibilityRole="button"
+                disabled={locating}
+                onPress={() => void enableLocation()}
+                style={banner}
+              >
+                <MapPin size={18} color={palette.accentInk} strokeWidth={1.9} />
+                <Text style={{ color: palette.foreground, flex: 1, fontSize: 13, lineHeight: 18 }}>
+                  {locating
+                    ? "Zisťujem polohu…"
+                    : locationBlocked
+                      ? "Poloha je v nastaveniach zakázaná. Ťukni pre otvorenie nastavení."
+                      : "Bez polohy ťa nevidia ľudia s filtrom okruhu. Ťukni pre zapnutie."}
+                </Text>
+                <ChevronRight size={18} color={palette.mutedForeground} />
+              </MotionPressable>
+              {locationError && (
+                <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 13 }}>
+                  {locationBlocked
+                    ? "Otvor nastavenia zariadenia a povoľ aplikácii Antidote prístup k polohe."
+                    : "Polohu sa nepodarilo získať. Povoľ k nej prístup v nastaveniach zariadenia."}
+                </Text>
+              )}
+            </View>
+          )
         )}
 
         {pause.status.data ? (
@@ -572,14 +603,19 @@ export function DiscoverScreen() {
                   >
                     Dnešný výber · {activeIndex + 1} z {candidates.length}
                   </Text>
-                  <View style={{ flexDirection: "row", gap: 4 }}>
+                  <View style={{ flexDirection: "row", gap: 6 }}>
                     {candidates.map(({ id }, position) => (
-                      <View
+                      <MotionPressable
                         key={id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Profil ${position + 1} z ${candidates.length}`}
+                        accessibilityState={{ selected: position === activeIndex }}
+                        hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }}
+                        onPress={() => selectProfile(position)}
                         style={{
-                          width: 24,
+                          width: position === activeIndex ? 28 : 20,
                           height: 4,
-                          borderRadius: 2,
+                          borderRadius: 999,
                           backgroundColor: position === activeIndex ? palette.accent : palette.border,
                         }}
                       />
@@ -636,7 +672,7 @@ export function DiscoverScreen() {
                           borderRadius: 22,
                           alignItems: "center",
                           justifyContent: "center",
-                          backgroundColor: palette.muted,
+                          backgroundColor: "transparent",
                         }}
                       >
                         <Flag size={16} color={palette.mutedForeground} />
@@ -778,7 +814,7 @@ export function DiscoverScreen() {
                     }}
                   >
                     <MapPin size={17} color={palette.accentForeground} />
-                    <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
+                    <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
                       {locating
                         ? "Zisťujem polohu…"
                         : locationBlocked
@@ -793,7 +829,7 @@ export function DiscoverScreen() {
                     style={button}
                   >
                     <SlidersHorizontal size={16} color={palette.foreground} />
-                    <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                    <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
                       Otvoriť filtre
                     </Text>
                   </MotionPressable>
@@ -846,7 +882,7 @@ export function DiscoverScreen() {
                 style={{ ...button, alignSelf: "flex-start" }}
               >
                 <RefreshCw size={17} color={palette.foreground} />
-                <Text style={{ color: palette.foreground, fontWeight: "700" }}>Skúsiť znova</Text>
+                <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Skúsiť znova</Text>
               </MotionPressable>
             )}
           </View>
@@ -861,8 +897,8 @@ export function DiscoverScreen() {
       >
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          style={{ ...panel, backgroundColor: palette.surface, flexGrow: 0, maxHeight: "85%" }}
-          contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 18, gap: 14 }}
+          style={sheetPanel}
+          contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 20, gap: 14 }}
         >
           <View
             style={{
@@ -873,7 +909,7 @@ export function DiscoverScreen() {
           >
             <Text
               accessibilityRole="header"
-              style={{ color: palette.foreground, fontSize: 20, fontWeight: "800" }}
+              style={{ color: palette.foreground, fontSize: 20, fontFamily: typography.title }}
             >
               Filtre odporúčaní
             </Text>
@@ -885,7 +921,7 @@ export function DiscoverScreen() {
                 haptic("tap");
                 setFilterOpen(false);
               }}
-              style={button}
+              style={{ ...button, width: 44, paddingHorizontal: 0 }}
             >
               <X size={20} color={palette.foreground} />
             </MotionPressable>
@@ -893,7 +929,7 @@ export function DiscoverScreen() {
           <Text style={{ color: palette.mutedForeground }}>
             V Spojeniach uvidíš iba ľudí v nastavenej vzdialenosti.
           </Text>
-          <View style={{ backgroundColor: palette.background, borderRadius: 14, padding: 12 }}>
+          <View style={{ backgroundColor: palette.background, borderRadius: 16, padding: 14, gap: 6 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Text style={{ color: palette.mutedForeground, flex: 1 }}>Maximálna vzdialenosť</Text>
               <View
@@ -904,7 +940,7 @@ export function DiscoverScreen() {
                   paddingVertical: 5,
                 }}
               >
-                <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
+                <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
                   {formatSearchRange(draftRadius)}
                 </Text>
               </View>
@@ -925,7 +961,7 @@ export function DiscoverScreen() {
               <Text style={{ color: palette.mutedForeground }}>Celý svet</Text>
             </View>
           </View>
-          <Text style={{ color: palette.foreground, fontWeight: "700" }}>Koho hľadáš</Text>
+          <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Koho hľadáš</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             {SEARCH_TARGETS.filter(
               ({ value }) => profile?.gender !== "other" || value === "all",
@@ -953,7 +989,7 @@ export function DiscoverScreen() {
                   <Text
                     style={{
                       color: selected ? palette.background : palette.foreground,
-                      fontWeight: "700",
+                      fontFamily: typography.strong,
                     }}
                   >
                     {label}
@@ -974,7 +1010,7 @@ export function DiscoverScreen() {
           >
             <ShieldCheck size={18} color={palette.accentInk} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+              <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
                 Iba overené profily
               </Text>
               <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
@@ -1003,7 +1039,7 @@ export function DiscoverScreen() {
             disabled={savingFilters || !hasChanges}
             style={{ ...accentButton, opacity: savingFilters || !hasChanges ? 0.55 : 1 }}
           >
-            <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
+            <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
               {savingFilters ? "Ukladám…" : "Použiť filtre"}
             </Text>
           </MotionPressable>
@@ -1016,7 +1052,7 @@ export function DiscoverScreen() {
             }}
             style={button}
           >
-            <Text style={{ color: palette.foreground, fontWeight: "700" }}>Zrušiť</Text>
+            <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Zrušiť</Text>
           </MotionPressable>
         </ScrollView>
       </SheetModal>
@@ -1029,8 +1065,8 @@ export function DiscoverScreen() {
       >
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          style={{ ...panel, backgroundColor: palette.surface, flexGrow: 0, maxHeight: "85%" }}
-          contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 18, gap: 12 }}
+          style={sheetPanel}
+          contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 20, gap: 12 }}
         >
           <View
             style={{
@@ -1041,7 +1077,7 @@ export function DiscoverScreen() {
           >
             <Text
               accessibilityRole="header"
-              style={{ color: palette.foreground, fontSize: 20, fontWeight: "800" }}
+              style={{ color: palette.foreground, fontSize: 20, fontFamily: typography.title }}
             >
               Nahlásiť profil
             </Text>
@@ -1050,7 +1086,7 @@ export function DiscoverScreen() {
               accessibilityLabel="Zavrieť nahlásenie"
               disabled={reporting}
               onPress={() => setReportTarget(null)}
-              style={button}
+              style={{ ...button, width: 44, paddingHorizontal: 0 }}
             >
               <X size={20} color={palette.foreground} />
             </MotionPressable>
@@ -1066,7 +1102,7 @@ export function DiscoverScreen() {
               onPress={() => void submitProfileReport(reason as ReportReason)}
               style={{ ...button, justifyContent: "flex-start", paddingHorizontal: 14 }}
             >
-              <Text style={{ color: palette.foreground, fontWeight: "600" }}>{label}</Text>
+              <Text style={{ color: palette.foreground, fontFamily: typography.emphasis }}>{label}</Text>
             </MotionPressable>
           ))}
           {reportError && (
@@ -1080,7 +1116,7 @@ export function DiscoverScreen() {
             onPress={() => setReportTarget(null)}
             style={button}
           >
-            <Text style={{ color: palette.foreground, fontWeight: "700" }}>Zrušiť</Text>
+            <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Zrušiť</Text>
           </MotionPressable>
         </ScrollView>
       </SheetModal>

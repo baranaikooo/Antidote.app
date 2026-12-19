@@ -122,7 +122,7 @@ export function AppUpdateSettings() {
           gap: 10,
         }}
       >
-        <Text style={{ color: palette.foreground, fontWeight: "600" }}>Verzia aplikácie</Text>
+        <Text style={{ color: palette.foreground, fontFamily: typography.emphasis }}>Verzia aplikácie</Text>
         <Text selectable style={{ color: palette.mutedForeground }}>
           {installedVersion}
         </Text>
@@ -165,7 +165,7 @@ export function AppUpdateSettings() {
         <Text
           style={{
             color: androidRelease || readyToReload ? palette.accentForeground : palette.foreground,
-            fontWeight: "700",
+            fontFamily: typography.strong,
           }}
         >
           {androidRelease

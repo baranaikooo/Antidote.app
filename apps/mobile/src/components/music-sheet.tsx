@@ -226,7 +226,7 @@ export function MusicSheet({
                 sage
                 disabled
                 onPress={() => {}}
-                style={{ minHeight: 40, paddingHorizontal: 12 }}
+                style={{ minHeight: 44, paddingHorizontal: 12 }}
               >
                 <Check size={14} color={palette.sageForeground} />
               </ProfileAction>
@@ -404,7 +404,7 @@ export function MusicSheet({
                     sage={selected}
                     disabled={busy}
                     onPress={() => void save(song)}
-                    style={{ minHeight: 40, paddingHorizontal: 14 }}
+                    style={{ minHeight: 44, paddingHorizontal: 14 }}
                   >
                     {selected ? <Check size={14} color={palette.sageForeground} /> : null}
                   </ProfileAction>

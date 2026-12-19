@@ -42,6 +42,7 @@ import { supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import type { ThreadActivity } from "@/lib/thread-messages";
 import { createUuid } from "@/lib/uuid";
+import { typography } from "@/typography";
 
 export type ThreadReply = {
   text: string;
@@ -99,7 +100,7 @@ function GifIcon({ color }: { color: string }) {
         style={{
           color,
           fontSize: 9.5,
-          fontWeight: "800",
+          fontFamily: typography.title,
           letterSpacing: 0.4,
           lineHeight: 11,
         }}
@@ -310,7 +311,7 @@ export const ThreadComposer = memo(function ThreadComposer({
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
             <Reply size={14} color={palette.accent} />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+              <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
                 {replyPreview.messageId ? "Odpovedáš na správu" : "Reaguješ na zdieľanú odpoveď"}
               </Text>
               <Text numberOfLines={1} style={{ color: palette.mutedForeground, fontSize: 12 }}>
@@ -515,7 +516,7 @@ export const ThreadComposer = memo(function ThreadComposer({
                   {sending ? (
                     <ActivityIndicator size="small" color={palette.accentInk} />
                   ) : (
-                    <Text style={{ color: palette.accentInk, fontSize: 14, fontWeight: "700" }}>
+                    <Text style={{ color: palette.accentInk, fontSize: 14, fontFamily: typography.strong }}>
                       Odoslať
                     </Text>
                   )}

@@ -38,7 +38,7 @@ export const LIGHT_THEME: ThemePalette = {
   accent: "#b83436",
   accentInk: "#b83436",
   accentForeground: "#ffffff",
-  sage: "#1e7c5a",
+  sage: "#196b4d",
   sageForeground: "#ffffff",
   butter: "#f7d7a6",
   butterForeground: "#1e1817",
@@ -51,7 +51,7 @@ export const LIGHT_THEME: ThemePalette = {
   glassBorder: "rgba(49, 43, 37, 0.17)",
   cerebralMuted: "rgba(30, 24, 23, 0.08)",
   cerebralBorder: "rgba(30, 24, 23, 0.24)",
-  resonanceGlow: "rgba(216, 66, 63, 0.16)",
+  resonanceGlow: "rgba(184, 52, 54, 0.16)",
 };
 
 export const DARK_THEME: ThemePalette = {

@@ -12,6 +12,7 @@ import { ProfileAction, ProfileSheet } from "@/components/profile-sheet";
 import { useMicrophonePermission } from "@/lib/use-microphone-permission";
 import { useHaptic } from "@/lib/haptics";
 import { useAppTheme } from "@/lib/theme-context";
+import { typography } from "@/typography";
 
 const MAX_INTRO_SECONDS = 10;
 const OPTIONS = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
@@ -178,12 +179,12 @@ export function VoiceIntroDrawer({
             style={{
               color: palette.foreground,
               fontSize: 24,
-              fontWeight: "800",
+              fontFamily: typography.title,
               fontVariant: ["tabular-nums"],
             }}
           >
             {formatMediaTime(recording ? elapsed : 0)}{" "}
-            <Text style={{ fontSize: 14, fontWeight: "400", color: palette.mutedForeground }}>
+            <Text style={{ fontSize: 14, fontFamily: typography.body, color: palette.mutedForeground }}>
               / 0:10
             </Text>
           </Text>

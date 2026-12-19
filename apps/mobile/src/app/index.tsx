@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { AntidoteLogo } from "@/components/antidote-logo";
 import { useAuth } from "@/lib/auth-context";
 import { useAppTheme } from "@/lib/theme-context";
+import { typography } from "@/typography";
 
 export default function IndexGate() {
   const { ready, user, profile, profileLoaded, profileLoadFailed, refreshProfile } = useAuth();
@@ -37,7 +38,7 @@ export default function IndexGate() {
                 backgroundColor: palette.accent,
               }}
             >
-              <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
+              <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
                 Skúsiť znova
               </Text>
             </Pressable>

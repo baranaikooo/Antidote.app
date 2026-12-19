@@ -66,19 +66,31 @@ const LEGAL_LINKS = [
 function SettingsPanel({ title, children }: { title: string; children: ReactNode }) {
   const { palette } = useAppTheme();
   return (
-    <View
-      style={{
-        paddingVertical: 12,
-        gap: 16,
-      }}
-    >
+    <View style={{ gap: 10 }}>
       <Text
         accessibilityRole="header"
-        style={{ color: palette.foreground, fontFamily: typography.title, fontSize: 22 }}
+        style={{
+          color: palette.mutedForeground,
+          fontFamily: typography.strong,
+          fontSize: 13,
+          paddingHorizontal: 4,
+        }}
       >
         {title}
       </Text>
-      {children}
+      <View
+        style={{
+          backgroundColor: palette.surface,
+          borderRadius: 18,
+          borderCurve: "continuous",
+          borderWidth: 1,
+          borderColor: palette.border,
+          padding: 16,
+          gap: 14,
+        }}
+      >
+        {children}
+      </View>
     </View>
   );
 }
@@ -99,10 +111,19 @@ function Choices<T extends string>({
   const { palette } = useAppTheme();
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ color: palette.foreground, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ color: palette.foreground, fontFamily: typography.emphasis, fontSize: 15 }}>
+        {label}
+      </Text>
       <View
         accessibilityRole="radiogroup"
-        style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          gap: 4,
+          padding: 3,
+          borderRadius: 999,
+          backgroundColor: palette.muted,
+        }}
       >
         {options.map(([choice, name]) => (
           <Pressable
@@ -115,19 +136,20 @@ function Choices<T extends string>({
             disabled={disabled}
             style={{
               flexGrow: 1,
-              minHeight: 48,
-              paddingVertical: 8,
+              minHeight: 44,
+              paddingVertical: 6,
               paddingHorizontal: 10,
               justifyContent: "center",
               alignItems: "center",
               borderRadius: 999,
-              backgroundColor: choice === value ? palette.foreground : palette.surface,
+              backgroundColor: choice === value ? palette.foreground : "transparent",
             }}
           >
             <Text
               style={{
                 color: choice === value ? palette.background : palette.foreground,
-                fontWeight: "600",
+                fontFamily: choice === value ? typography.strong : typography.emphasis,
+                fontSize: 13,
               }}
             >
               {name}
@@ -162,7 +184,7 @@ function SettingsRow({
         style={{
           color: destructive ? palette.destructive : palette.foreground,
           flex: 1,
-          fontWeight: "600",
+          fontFamily: typography.emphasis,
         }}
       >
         {label}
@@ -414,16 +436,17 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
           else router.replace("/(tabs)/profile");
         }}
         style={{
-          minHeight: 48,
+          minHeight: 44,
           flexDirection: "row",
           alignItems: "center",
           gap: 8,
           alignSelf: "flex-start",
-          paddingHorizontal: 8,
+          marginLeft: -4,
+          paddingHorizontal: 4,
         }}
       >
         <ArrowLeft size={18} color={palette.foreground} />
-        <Text style={{ color: palette.foreground, fontWeight: "700" }}>Profil</Text>
+        <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Profil</Text>
       </Pressable>
       <Text
         accessibilityRole="header"
@@ -502,15 +525,10 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
         {notificationOptionsQuery.isError ? (
           <View
             style={{
-              backgroundColor: palette.background,
-              borderColor: palette.border,
-              borderWidth: 1,
-              borderRadius: 16,
-              padding: 12,
               gap: 10,
             }}
           >
-            <Text style={{ color: palette.destructive, fontWeight: "600" }}>
+            <Text style={{ color: palette.destructive, fontFamily: typography.emphasis }}>
               Nastavenia upozornení sa nepodarilo načítať.
             </Text>
             <Pressable
@@ -520,7 +538,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                 void Promise.all([deviceStatusQuery.refetch(), notificationOptionsQuery.refetch()]);
               }}
               style={{
-                minHeight: 42,
+                minHeight: 44,
                 borderRadius: 999,
                 backgroundColor: palette.accent,
                 alignItems: "center",
@@ -528,7 +546,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                 paddingHorizontal: 14,
               }}
             >
-              <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
+              <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
                 Skúsiť znova
               </Text>
             </Pressable>
@@ -538,28 +556,15 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
             {deviceStatus && !deviceStatus.supported ? (
               <View
                 style={{
-                  backgroundColor: palette.background,
-                  borderColor: palette.border,
-                  borderWidth: 1,
-                  borderRadius: 16,
+                  backgroundColor: palette.muted,
+                  borderRadius: 14,
                   padding: 12,
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 10,
                 }}
               >
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 11,
-                    backgroundColor: palette.muted,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <BellOff size={17} color={palette.mutedForeground} />
-                </View>
+                <BellOff size={17} color={palette.mutedForeground} />
                 <Text style={{ flex: 1, color: palette.mutedForeground, fontSize: 13 }}>
                   Push upozornenia nie sú v tomto zostavení zariadenia dostupné.
                 </Text>
@@ -569,10 +574,8 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
               !notificationOptionsQuery.isLoading ? (
               <View
                 style={{
-                  backgroundColor: palette.background,
-                  borderColor: palette.border,
-                  borderWidth: 1,
-                  borderRadius: 16,
+                  backgroundColor: palette.muted,
+                  borderRadius: 14,
                   padding: 12,
                   gap: 10,
                 }}
@@ -580,27 +583,27 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <View
                     style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 11,
-                      backgroundColor: palette.secondary,
+                      width: 34,
+                      height: 34,
+                      borderRadius: 10,
+                      backgroundColor: palette.surface,
                       alignItems: "center",
                       justifyContent: "center",
                     }}
                   >
                     {osGranted ? (
-                      <BellRing size={17} color={palette.accentInk} />
+                      <BellRing size={16} color={palette.accentInk} />
                     ) : (
-                      <BellOff size={17} color={palette.accentInk} />
+                      <BellOff size={16} color={palette.accentInk} />
                     )}
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                    <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
                       {osGranted
                         ? "Dokonči aktiváciu upozornení"
                         : "Upozornenia v zariadení sú vypnuté"}
                     </Text>
-                    <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                    <Text style={{ color: palette.mutedForeground, fontSize: 12, lineHeight: 16 }}>
                       {osGranted
                         ? "Kliknutím nižšie alebo prepnutím kategórie aktivuješ doručovanie pre toto zariadenie."
                         : "Povoľ upozornenia, aby ti neušli hlasovky ani nové spojenia."}
@@ -621,7 +624,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                     opacity: pushBusy ? 0.6 : 1,
                   }}
                 >
-                  <Text style={{ color: palette.accentForeground, fontWeight: "700" }}>
+                  <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
                     {pushBusy
                       ? "Zapínam upozornenia…"
                       : !osGranted && !deviceStatus.canAskAgain
@@ -632,15 +635,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
               </View>
             ) : null}
 
-            <View
-              style={{
-                backgroundColor: palette.background,
-                borderColor: palette.border,
-                borderWidth: 1,
-                borderRadius: 16,
-                overflow: "hidden",
-              }}
-            >
+            <View>
               {(
                 [
                   [
@@ -671,9 +666,8 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                       flexDirection: "row",
                       alignItems: "center",
                       gap: 12,
-                      paddingHorizontal: 12,
                       paddingVertical: 10,
-                      minHeight: 56,
+                      minHeight: 54,
                       borderTopWidth: index > 0 ? 1 : 0,
                       borderTopColor: palette.border,
                       opacity: togglesInteractive ? 1 : 0.6,
@@ -681,21 +675,21 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
                   >
                     <View
                       style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: 11,
-                        backgroundColor: checked ? palette.secondary : palette.muted,
+                        width: 34,
+                        height: 34,
+                        borderRadius: 10,
+                        backgroundColor: palette.muted,
                         alignItems: "center",
                         justifyContent: "center",
                       }}
                     >
                       <Icon
-                        size={17}
+                        size={16}
                         color={checked ? palette.accentInk : palette.mutedForeground}
                       />
                     </View>
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ color: palette.foreground, fontWeight: "600" }}>{title}</Text>
+                      <Text style={{ color: palette.foreground, fontFamily: typography.emphasis }}>{title}</Text>
                       <Text
                         style={{ color: palette.mutedForeground, fontSize: 12, lineHeight: 16 }}
                       >
@@ -727,7 +721,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
               accessibilityRole="link"
               style={{ flexDirection: "row", minHeight: 48, alignItems: "center" }}
             >
-              <Text style={{ color: palette.foreground, flex: 1, fontWeight: "600" }}>{label}</Text>
+              <Text style={{ color: palette.foreground, flex: 1, fontFamily: typography.emphasis }}>{label}</Text>
               <ChevronRight size={17} color={palette.mutedForeground} />
             </Pressable>
           </Link>

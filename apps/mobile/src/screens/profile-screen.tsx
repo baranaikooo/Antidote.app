@@ -1,4 +1,3 @@
-import { illustration } from "@/theme";
 import { useQuery } from "@tanstack/react-query";
 import { useEvent } from "expo";
 import { Image } from "expo-image";
@@ -42,6 +41,7 @@ import {
   type ProfileCustomization,
   type ProfilePrompt,
 } from "@antidote/shared";
+import { AntidoteLogo } from "@/components/antidote-logo";
 import { ProfileLivenessVerification, useLivenessStatus } from "@/components/didit-verification";
 import { MotionPressable } from "@/components/motion-pressable";
 import { MusicSheet } from "@/components/music-sheet";
@@ -100,9 +100,10 @@ export function ProfileScreen() {
 const mediaTile = {
   flex: 1,
   padding: 16,
-  minHeight: 132,
-  borderRadius: 22,
-  gap: 16,
+  minHeight: 124,
+  borderRadius: 20,
+  borderCurve: "continuous" as const,
+  gap: 14,
   justifyContent: "space-between",
 } as const;
 
@@ -110,13 +111,13 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const onDockScroll = useDockScroll("profile");
   const verification = useLivenessStatus(ownerId);
   const { palette, isDark, toggleTheme } = useAppTheme();
-  const mediaInk = isDark ? palette.foreground : illustration.ink;
+  const mediaInk = palette.foreground;
   const mediaLabel = {
-    color: isDark ? palette.mutedForeground : "#563c40",
+    color: palette.mutedForeground,
     fontSize: 13,
     fontFamily: typography.emphasis,
   };
-  const mediaTitle = { color: mediaInk, fontSize: 18, fontFamily: typography.title };
+  const mediaTitle = { color: mediaInk, fontSize: 17, fontFamily: typography.title };
   const { setProfile } = useAuth();
   const updateOwnProfile = useCallback(
     (update: (current: AuthUserProfile) => AuthUserProfile) => {
@@ -190,8 +191,10 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const avatarCircumference = 2 * Math.PI * avatarRadius;
   const panel = {
     backgroundColor: palette.surface,
-    borderRadius: 22,
+    borderRadius: 20,
     borderCurve: "continuous" as const,
+    borderWidth: 1,
+    borderColor: palette.border,
     padding: 18,
     gap: 14,
   };
@@ -402,7 +405,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             style={{
               color: selected === index ? palette.background : palette.foreground,
               textAlign: "center",
-              fontWeight: "700",
+              fontFamily: typography.strong,
             }}
           >
             {label}
@@ -423,7 +426,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
       </Text>
       {PROFILE_PROMPTS.map(({ id, question }) => (
         <View key={id} style={{ gap: 5 }}>
-          <Text style={{ color: palette.foreground, fontWeight: "700" }}>{question}</Text>
+          <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>{question}</Text>
           <TextInput
             value={draft.answers[id] ?? ""}
             accessibilityLabel={question}
@@ -494,21 +497,22 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         onScroll={onDockScroll}
         scrollEventThrottle={16}
         contentContainerStyle={{
-          paddingTop: insets.top + 10,
+          paddingTop: insets.top + 12,
           paddingBottom: 120 + insets.bottom,
           paddingHorizontal: 18,
-          gap: 16,
+          gap: 14,
         }}
         keyboardShouldPersistTaps="handled"
       >
+        <AntidoteLogo size={24} />
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Text
             accessibilityRole="header"
             style={{
               color: palette.foreground,
-              fontSize: 30,
+              fontSize: 34,
               fontFamily: typography.title,
-              letterSpacing: -0.6,
+              letterSpacing: -1,
               flexShrink: 1,
             }}
           >
@@ -754,9 +758,14 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         <ProfileAction
           label="Ako ma vidia ostatní?"
           onPress={() => openEditor("preview")}
-          style={{ backgroundColor: palette.surface, minHeight: 48 }}
+          style={{
+            backgroundColor: palette.surface,
+            borderWidth: 1,
+            borderColor: palette.border,
+            minHeight: 48,
+          }}
         >
-          <Eye size={19} color={palette.accentInk} />
+          <Eye size={18} color={palette.accentInk} strokeWidth={1.9} />
         </ProfileAction>
 
         {momentsExpanded && (
@@ -792,10 +801,13 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
           }
           onPress={() => openEditor("edit", "questions")}
           style={{
-            backgroundColor: palette.resonanceGlow,
-            borderRadius: 22,
+            backgroundColor: palette.surface,
+            borderWidth: 1,
+            borderColor: palette.border,
+            borderRadius: 20,
+            borderCurve: "continuous",
             paddingHorizontal: 16,
-            paddingVertical: 12,
+            paddingVertical: 14,
             minHeight: 60,
             flexDirection: "row",
             alignItems: "center",
@@ -807,12 +819,12 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               width: 38,
               height: 38,
               borderRadius: 19,
-              backgroundColor: palette.resonanceGlow,
+              backgroundColor: palette.muted,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <MessageSquareQuote size={18} color={palette.accentInk} />
+            <MessageSquareQuote size={18} color={palette.accentInk} strokeWidth={1.9} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text
@@ -900,9 +912,6 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
         {activeTab === "overview" ? (
           <View style={{ gap: 14 }}>
-            {filled.length === 0 && (
-              <ProfileAction label="Pridať video" onPress={() => openEditor("edit", "moments")} />
-            )}
             <View style={{ flexDirection: "row", gap: 10 }}>
               <MotionPressable
                 accessibilityRole="button"
@@ -910,14 +919,26 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 onPress={() => openSheet("voice")}
                 style={{
                   ...mediaTile,
-                  backgroundColor: isDark ? palette.muted : illustration.mint,
-                  borderBottomLeftRadius: 6,
+                  backgroundColor: palette.surface,
+                  borderWidth: 1,
+                  borderColor: palette.border,
                 }}
               >
-                <Mic size={26} color={isDark ? palette.sage : mediaInk} />
-                <View style={{ gap: 4 }}>
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 12,
+                    backgroundColor: palette.muted,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Mic size={20} color={palette.accentInk} strokeWidth={1.9} />
+                </View>
+                <View style={{ gap: 3 }}>
                   <Text style={mediaLabel}>Hlasová vizitka</Text>
-                  <Text style={mediaTitle}>
+                  <Text style={{ ...mediaTitle, fontVariant: ["tabular-nums"] }}>
                     {introExists
                       ? profile.voiceIntroDuration
                         ? formatMediaTime(profile.voiceIntroDuration)
@@ -932,20 +953,32 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 onPress={() => openSheet("music")}
                 style={{
                   ...mediaTile,
-                  backgroundColor: isDark ? palette.secondary : illustration.peach,
-                  borderBottomRightRadius: 6,
+                  backgroundColor: palette.surface,
+                  borderWidth: 1,
+                  borderColor: palette.border,
                 }}
               >
                 {profile.favoriteSong?.artworkUrl ? (
                   <Image
                     source={{ uri: profile.favoriteSong.artworkUrl }}
-                    style={{ width: 44, height: 44, borderRadius: 10 }}
+                    style={{ width: 40, height: 40, borderRadius: 10 }}
                     contentFit="cover"
                   />
                 ) : (
-                  <Music size={26} color={isDark ? palette.accentInk : mediaInk} />
+                  <View
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 12,
+                      backgroundColor: palette.muted,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Music size={20} color={palette.accentInk} strokeWidth={1.9} />
+                  </View>
                 )}
-                <View style={{ gap: 4 }}>
+                <View style={{ gap: 3 }}>
                   <Text style={mediaLabel}>Spotify</Text>
                   <Text numberOfLines={profile.favoriteSong ? 2 : undefined} style={mediaTitle}>
                     {profile.favoriteSong?.title ?? "Vybrať skladbu"}
@@ -960,36 +993,23 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             </View>
 
             <View
-              style={{
-                backgroundColor: palette.surface,
-                borderRadius: 26,
-                borderCurve: "continuous",
-                padding: 18,
-                gap: 14,
-              }}
+              style={panel}
             >
               <Text
                 accessibilityRole="header"
-                style={{
-                  color: palette.foreground,
-                  fontSize: 20,
-                  fontFamily: typography.title,
-                  textAlign: "center",
-                }}
+                style={sectionHeading}
               >
                 Tvoje výsledky
               </Text>
               <View
                 style={{
-                  paddingVertical: 8,
-                  gap: 10,
+                  gap: 12,
                 }}
               >
                 {[
                   ["Štýl vzťahovej väzby", attachment],
                   ["Hĺbka uvažovania", `${cognitiveDepth} %`],
                   ["Hlavná priorita", priority ?? "Nenastavená"],
-                  ["Videomomenty", `${filled.length} / 4`],
                 ].map(([label, value]) => (
                   <View
                     key={label}
@@ -1022,10 +1042,12 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 onPress={() => openSheet("personality")}
                 style={{
                   minHeight: 44,
+                  borderTopWidth: 1,
+                  borderTopColor: palette.border,
+                  paddingTop: 10,
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  paddingHorizontal: 4,
                 }}
               >
                 <Text
@@ -1084,7 +1106,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                     <Text style={{ color: palette.foreground, fontSize: 15, lineHeight: 22 }}>
                       „{draft.answers[lead.id]}“
                     </Text>
-                    <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
+                    <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
                       {lead.id === draft.featuredPrompt ? "V Spojeniach" : "Len pre teba"}
                     </Text>
                   </View>
@@ -1116,18 +1138,18 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             <ProfileLivenessVerification key={ownerId} userId={ownerId} />
             <View style={panel}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <View
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 14,
-                    backgroundColor: palette.muted,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Lock size={19} color={palette.accentInk} />
-                </View>
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  backgroundColor: palette.muted,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Lock size={18} color={palette.accentInk} strokeWidth={1.9} />
+              </View>
                 <Text accessibilityRole="header" style={{ ...sectionHeading, flex: 1 }}>
                   Súkromie a viditeľnosť
                 </Text>
@@ -1289,7 +1311,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               }}
             >
               <Text style={{ ...mutedText, flexShrink: 1 }}>{label}</Text>
-              <Text style={{ color: palette.foreground, fontWeight: "700" }}>{value}</Text>
+              <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>{value}</Text>
             </View>
           ))}
           <ProfileAction label="Zavrieť" onPress={dismissSheet} />
