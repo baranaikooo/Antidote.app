@@ -1,4 +1,4 @@
-import type { ProfilePrompt, UserProfile } from "@antidote/shared";
+import { visibleProfileReflection, type ProfilePrompt, type UserProfile } from "@antidote/shared";
 import { Eye, Lock } from "lucide-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -44,7 +44,7 @@ export function ProfileVisibilityPreview({
         <>
           <Text accessibilityRole="header" style={heading}>Po vzájomnom súhlase</Text>
           <Text style={caption}>Toto je len ukážka. Videá tým s nikým nezdieľaš.</Text>
-          <StoryMomentsCard videos={videos} name={profile.name} age={profile.age} prompt={answer} />
+          <StoryMomentsCard videos={videos} name={profile.name} age={profile.age} prompt={visibleProfileReflection(answer)} />
         </>
       ) : (
         <>

@@ -1,6 +1,10 @@
 import React from "react";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { computeMatchCompatibility, formatProfileDilemma } from "@antidote/shared";
+import {
+  WEEKLY_NOTE_TTL_MS,
+  computeMatchCompatibility,
+  formatWeeklyNote,
+} from "@antidote/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileName, ProfileCardDetails, useProfileAudio } from "./profile-card-details";
 
@@ -53,9 +57,9 @@ vi.mock("react-native-reanimated", () => ({
   ReduceMotion: { System: "system" },
 }));
 vi.mock("lucide-react-native", () => ({
-  Check: () => null,
   ChevronDown: () => null,
   ChevronUp: () => null,
+  Clock: () => null,
   Disc3: () => null,
   ExternalLink: () => null,
   Mic: () => null,
@@ -198,29 +202,27 @@ it("keeps the owner's name and age visible and updates the badge when verificati
   expect(screen.getByText(name)).toBeTruthy();
 });
 
-it("lets viewers guess a custom A vs. B dilemma and reveals the pick", () => {
-  const encoded = formatProfileDilemma({
-    optionA: "Nočný vlak bez cieľa",
-    optionB: "Prázdne mesto ráno",
-    pick: "B",
-  });
-  expect(encoded).toBe("A vs. B: Nočný vlak bez cieľa | Prázdne mesto ráno [B]");
+it("renders an active weekly note with remaining days", () => {
+  const encoded = formatWeeklyNote("Tento týždeň varím po prvýkrát ramen.", Date.now());
   render(<ProfileCardDetails answer={encoded} opener={<span>Otvoriť otázku</span>} />);
-  expect(screen.getByText("Tipni si, čo si vybral/a")).toBeTruthy();
-  fireEvent.click(screen.getByText("Nočný vlak bez cieľa"));
-  expect(screen.getByText(/Prekvapenie · vybral\/a si druhú voľbu/)).toBeTruthy();
-  expect(screen.getByText("Jeho/jej voľba")).toBeTruthy();
-  expect(mocks.haptic).toHaveBeenCalledWith("tick");
+  expect(screen.getByText("„Tento týždeň varím po prvýkrát ramen.“")).toBeTruthy();
+  expect(screen.getByText(/Týždenná stopa · Zostáva 7 dní/)).toBeTruthy();
 });
 
-it("confirms a matching dilemma guess with success feedback", () => {
-  const encoded = formatProfileDilemma({
-    optionA: "Káva v daždi",
-    optionB: "Ticho doma",
-    pick: "A",
-  });
-  render(<ProfileCardDetails answer={encoded} opener={<span>Otvoriť otázku</span>} />);
-  fireEvent.click(screen.getByText("Káva v daždi"));
-  expect(screen.getByText(/Trafil\/a si · obaja prvá voľba/)).toBeTruthy();
-  expect(mocks.haptic).toHaveBeenCalledWith("success");
+it("hides expired weekly notes and legacy A vs. B dilemmas", () => {
+  const expired = formatWeeklyNote(
+    "Stará poznámka z minulého týždňa.",
+    Date.now() - WEEKLY_NOTE_TTL_MS - 1000,
+  );
+  const { rerender } = render(
+    <ProfileCardDetails answer={expired} opener={<span>Otvoriť otázku</span>} />,
+  );
+  expect(screen.queryByText(/Stará poznámka/)).toBeNull();
+  rerender(
+    <ProfileCardDetails
+      answer="A vs. B: Káva v daždi | Ticho doma [A]"
+      opener={<span>Otvoriť otázku</span>}
+    />,
+  );
+  expect(screen.queryByText(/Káva v daždi/)).toBeNull();
 });

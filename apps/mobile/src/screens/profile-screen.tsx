@@ -12,7 +12,6 @@ import {
   Eye,
   Film,
   Lock,
-  MessageSquareQuote,
   Mic,
   Moon,
   Music,
@@ -34,17 +33,18 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import {
-  DILEMMA_MAX_OPTION_LENGTH,
-  DILEMMA_PROMPT_ID,
-  DILEMMA_STARTERS,
   PRIORITY_CATEGORIES,
   PROFILE_PROMPTS,
   REFLECTION_MAX_LENGTH,
+  WEEKLY_NOTE_MAX_LENGTH,
+  WEEKLY_NOTE_PROMPT_ID,
   featuredProfileAnswer,
-  formatProfileDilemma,
+  formatWeeklyNote,
   orderProfileVideoSlots,
   readProfileCustomization,
-  readProfileDilemma,
+  readWeeklyNote,
+  visibleProfileReflection,
+  weeklyNoteExpiryLabel,
   type ProfileCustomization,
   type ProfilePrompt,
 } from "@antidote/shared";
@@ -53,11 +53,11 @@ import { ProfileLivenessVerification, useLivenessStatus } from "@/components/did
 import { MotionPressable } from "@/components/motion-pressable";
 import { MusicSheet } from "@/components/music-sheet";
 import {
-  DilemmaCard,
   formatMediaTime,
   ProfileDisclosure,
   ProfileName,
   VoiceIntroPlayer,
+  WeeklyNoteCard,
 } from "@/components/profile-card-details";
 import { ProfileAction, ProfileSheet } from "@/components/profile-sheet";
 import { ProfileVisibilityPreview } from "@/components/profile-visibility-preview";
@@ -183,14 +183,16 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const { filled, all } = orderProfileVideoSlots(draft.videoOrder, videos);
   const leadVideoUrl = filled[0] !== undefined ? videos[filled[0]] : undefined;
   const showAvatarVideo = Boolean(leadVideoUrl && failedAvatarVideoUrl !== leadVideoUrl);
-  const answered = PROFILE_PROMPTS.filter(({ id }) => draft.answers[id]?.trim());
-  const dilemma = readProfileDilemma(draft);
-  const [dilemmaA, setDilemmaA] = useState(dilemma?.optionA ?? "");
-  const [dilemmaB, setDilemmaB] = useState(dilemma?.optionB ?? "");
-  const [dilemmaPick, setDilemmaPick] = useState<"A" | "B">(dilemma?.pick ?? "A");
+  const answered = PROFILE_PROMPTS.filter(({ id }) => Boolean(visibleProfileReflection(draft.answers[id])));
+  const weeklyNote = readWeeklyNote(draft);
+  const activeWeeklyNote = weeklyNote && !weeklyNote.expired ? weeklyNote : null;
+  const [noteText, setNoteText] = useState(activeWeeklyNote?.text ?? "");
   const [legacyAnswersOpen, setLegacyAnswersOpen] = useState(false);
+  const legacyPrompts = PROFILE_PROMPTS.filter(
+    ({ id }) => id !== WEEKLY_NOTE_PROMPT_ID && draft.answers[id]?.trim(),
+  );
   const lead = answered.find(({ id }) => id === draft.featuredPrompt) ?? answered[0];
-  const rest = answered.filter(({ id }) => id !== lead?.id && id !== DILEMMA_PROMPT_ID);
+  const rest = answered.filter(({ id }) => id !== lead?.id && id !== WEEKLY_NOTE_PROMPT_ID);
   const introExists = Boolean(profile.voiceIntroPath || profile.voiceIntroUrl);
   const voiceFallbackQuery = useQuery({
     queryKey: ["own-voice-intro-url", ownerId, profile.voiceIntroPath],
@@ -296,23 +298,21 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
     setSaveStatus("pending");
   }
 
-  function updateDilemma(optionA: string, optionB: string, pick: "A" | "B") {
-    setDilemmaA(optionA);
-    setDilemmaB(optionB);
-    setDilemmaPick(pick);
-    const encoded = formatProfileDilemma({ optionA, optionB, pick });
+  function updateWeeklyNote(text: string) {
+    setNoteText(text);
+    const encoded = formatWeeklyNote(text);
     if (encoded) {
       schedule({
         ...draft,
-        answers: { ...draft.answers, [DILEMMA_PROMPT_ID]: encoded },
-        featuredPrompt: DILEMMA_PROMPT_ID,
+        answers: { ...draft.answers, [WEEKLY_NOTE_PROMPT_ID]: encoded },
+        featuredPrompt: WEEKLY_NOTE_PROMPT_ID,
       });
-    } else if (!optionA.trim() && !optionB.trim() && draft.answers[DILEMMA_PROMPT_ID]) {
+    } else if (!text.trim() && draft.answers[WEEKLY_NOTE_PROMPT_ID]) {
       const nextAnswers = { ...draft.answers };
-      delete nextAnswers[DILEMMA_PROMPT_ID];
+      delete nextAnswers[WEEKLY_NOTE_PROMPT_ID];
       const nextFeatured =
-        draft.featuredPrompt === DILEMMA_PROMPT_ID
-          ? (PROFILE_PROMPTS.find(({ id }) => nextAnswers[id]?.trim())?.id ?? null)
+        draft.featuredPrompt === WEEKLY_NOTE_PROMPT_ID
+          ? (PROFILE_PROMPTS.find(({ id }) => Boolean(visibleProfileReflection(nextAnswers[id])))?.id ?? null)
           : draft.featuredPrompt;
       schedule({ ...draft, answers: nextAnswers, featuredPrompt: nextFeatured });
     }
@@ -358,10 +358,8 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   ) {
     if (!saveQueue.current.pending && !saveQueue.current.running) {
       setDraft(savedCustomization);
-      const savedDilemma = readProfileDilemma(savedCustomization);
-      setDilemmaA(savedDilemma?.optionA ?? "");
-      setDilemmaB(savedDilemma?.optionB ?? "");
-      setDilemmaPick(savedDilemma?.pick ?? "A");
+      const savedNote = readWeeklyNote(savedCustomization);
+      setNoteText(savedNote && !savedNote.expired ? savedNote.text : "");
     }
     setEditorMode(nextMode);
     setEditorSection(section);
@@ -476,107 +474,86 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
   const questions = (
     <View style={panel}>
-      <Text accessibilityRole="header" style={sectionHeading}>
-        Vlastná dilema A vs. B
-      </Text>
-      <Text style={mutedText}>
-        Zlož si jednu dvojvoľbu a označ svoju odpoveď. Druhý človek v Spojeniach bude hádať, čo si
-        si vybral/a. Ukladá sa automaticky.
-      </Text>
-      <View style={{ gap: 6 }}>
-        <Text style={{ color: palette.mutedForeground, fontSize: 13, fontFamily: typography.emphasis }}>
-          Rýchle inšpirácie
+      <View style={{ gap: 4 }}>
+        <Text accessibilityRole="header" style={sectionHeading}>
+          Týždenná stopa
         </Text>
-        <View style={{ gap: 6 }}>
-          {DILEMMA_STARTERS.map((starter) => (
+        <Text style={mutedText}>Zmizne po 7 dňoch.</Text>
+      </View>
+      <View style={{ gap: 8 }}>
+        <TextInput
+          value={noteText}
+          accessibilityLabel="Týždenná stopa"
+          placeholder="Čo tento týždeň riešiš alebo zažívaš?"
+          placeholderTextColor={palette.mutedForeground}
+          onChangeText={updateWeeklyNote}
+          onBlur={() => void flush()}
+          multiline
+          maxLength={WEEKLY_NOTE_MAX_LENGTH}
+          style={{ ...inputStyle, minHeight: 88, textAlignVertical: "top" }}
+        />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Text style={{ flex: 1, color: palette.mutedForeground, fontSize: 12 }}>
+            {activeWeeklyNote
+              ? weeklyNoteExpiryLabel(activeWeeklyNote.daysLeft)
+              : weeklyNote?.expired
+                ? "Vypršala · pridaj novú"
+                : "Ukladá sa automaticky"}
+          </Text>
+          {(activeWeeklyNote || weeklyNote?.expired || noteText.length > 0) && (
             <Pressable
-              key={starter.optionA}
               accessibilityRole="button"
+              accessibilityLabel="Vymazať týždennú stopu"
+              hitSlop={8}
               onPress={() => {
-                haptic("tick");
-                updateDilemma(starter.optionA, starter.optionB, dilemmaPick);
+                haptic("tap");
+                updateWeeklyNote("");
               }}
-              style={{
-                minHeight: 44,
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                borderRadius: Radius.md,
-                backgroundColor: palette.muted,
-                justifyContent: "center",
-              }}
+              style={{ minHeight: 32, justifyContent: "center" }}
             >
-              <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: typography.emphasis }}>
-                {starter.optionA} · {starter.optionB}
+              <Text style={{ color: palette.destructive, fontSize: 13, fontFamily: typography.emphasis }}>
+                Vymazať
               </Text>
             </Pressable>
-          ))}
+          )}
+          <Text
+            style={{
+              color: palette.mutedForeground,
+              fontSize: 12,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            {noteText.length}/{WEEKLY_NOTE_MAX_LENGTH}
+          </Text>
         </View>
       </View>
-      <View style={{ gap: 6 }}>
-        <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Možnosť A</Text>
-        <TextInput
-          value={dilemmaA}
-          accessibilityLabel="Možnosť A"
-          placeholder="Napr. Nočný vlak bez cieľa"
-          placeholderTextColor={palette.mutedForeground}
-          onChangeText={(text) => updateDilemma(text, dilemmaB, dilemmaPick)}
-          onBlur={() => void flush()}
-          maxLength={DILEMMA_MAX_OPTION_LENGTH}
-          style={inputStyle}
-        />
-      </View>
-      <View style={{ gap: 6 }}>
-        <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Možnosť B</Text>
-        <TextInput
-          value={dilemmaB}
-          accessibilityLabel="Možnosť B"
-          placeholder="Napr. Prázdne mesto ráno"
-          placeholderTextColor={palette.mutedForeground}
-          onChangeText={(text) => updateDilemma(dilemmaA, text, dilemmaPick)}
-          onBlur={() => void flush()}
-          maxLength={DILEMMA_MAX_OPTION_LENGTH}
-          style={inputStyle}
-        />
-      </View>
-      <View style={{ gap: 6 }}>
-        <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Moja voľba</Text>
-        {modeButtons(["A", "B"], dilemmaPick === "A" ? 0 : 1, (index) => {
-          haptic("tick");
-          updateDilemma(dilemmaA, dilemmaB, index === 0 ? "A" : "B");
-        })}
-      </View>
-      {dilemma && (
-        <ProfileAction
-          label="Odstrániť dilemu"
-          onPress={() => {
-            haptic("tap");
-            updateDilemma("", "", "A");
-          }}
-        />
+      {legacyPrompts.length > 0 && (
+        <>
+          <ProfileDisclosure
+            title="Staršie odpovede"
+            open={legacyAnswersOpen}
+            onPress={() => {
+              haptic("tick");
+              setLegacyAnswersOpen(!legacyAnswersOpen);
+            }}
+          />
+          {legacyAnswersOpen &&
+            legacyPrompts.map(({ id, question }) => (
+              <View key={id} style={{ gap: 5 }}>
+                <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>{question}</Text>
+                <TextInput
+                  value={draft.answers[id] ?? ""}
+                  accessibilityLabel={question}
+                  onChangeText={(text) => editAnswer(id, text)}
+                  onBlur={() => void flush()}
+                  multiline
+                  maxLength={REFLECTION_MAX_LENGTH}
+                  style={{ ...inputStyle, minHeight: 80, textAlignVertical: "top" }}
+                />
+              </View>
+            ))}
+        </>
       )}
-      <ProfileDisclosure
-        title="Textové odpovede (voliteľné)"
-        open={legacyAnswersOpen}
-        onPress={() => {
-          haptic("tick");
-          setLegacyAnswersOpen(!legacyAnswersOpen);
-        }}
-      />
-      {legacyAnswersOpen &&
-        PROFILE_PROMPTS.filter(({ id }) => id !== DILEMMA_PROMPT_ID).map(({ id, question }) => (
-          <View key={id} style={{ gap: 5 }}>
-            <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>{question}</Text>
-            <TextInput
-              value={draft.answers[id] ?? ""}
-              accessibilityLabel={question}
-              onChangeText={(text) => editAnswer(id, text)}
-              onBlur={() => void flush()}
-              multiline
-              maxLength={REFLECTION_MAX_LENGTH}
-              style={{ ...inputStyle, minHeight: 80, textAlignVertical: "top" }}
-            />
-          </View>
-        ))}
     </View>
   );
   const renderMomentsPanel = (onCollapse?: () => void) => (
@@ -604,7 +581,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
         slots={all.map((slot) => ({ slot, url: videos[slot] || "" }))}
         name={profile.name}
         age={profile.age}
-        prompt={featuredProfileAnswer(draft)}
+        prompt={visibleProfileReflection(featuredProfileAnswer(draft))}
         busy={mediaBusy}
         onRecord={(slot) => {
           haptic("tap");
@@ -931,54 +908,6 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
           </Animated.View>
         )}
 
-        <MotionPressable
-          accessibilityRole="button"
-          accessibilityLabel={dilemma ? "Upraviť vlastnú dilemu" : "Vytvoriť vlastnú dilemu"}
-          onPress={() => openEditor("edit", "questions")}
-          style={{
-            backgroundColor: palette.surface,
-            borderWidth: 1,
-            borderColor: palette.border,
-            borderRadius: Radius.lg,
-            borderCurve: "continuous",
-            paddingHorizontal: 16,
-            paddingVertical: 14,
-            minHeight: 60,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 12,
-          }}
-        >
-          <View
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: Radius.pill,
-              backgroundColor: palette.muted,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <MessageSquareQuote size={18} color={palette.accentInk} strokeWidth={1.9} />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text
-              numberOfLines={2}
-              style={{
-                color: palette.foreground,
-                fontSize: 14,
-                fontFamily: typography.emphasis,
-              }}
-            >
-              {dilemma ? `${dilemma.optionA} vs. ${dilemma.optionB}` : "Nastav si vlastnú dilemu A vs. B"}
-            </Text>
-            <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
-              {dilemma ? "Upraviť svoju dvojvoľbu" : "Druhý človek bude hádať tvoju voľbu"}
-            </Text>
-          </View>
-          <ChevronRight size={18} color={palette.mutedForeground} />
-        </MotionPressable>
-
         <View
           accessibilityRole="tablist"
           style={{
@@ -1215,19 +1144,21 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
             <View style={openSection}>
               {sectionTitle(
-                "Vlastná dilema",
-                dilemma ? "Upraviť" : "Vytvoriť",
+                "Týždenná stopa",
+                activeWeeklyNote ? "Upraviť" : "Pridať",
                 () => openEditor("edit", "questions"),
                 <Pencil size={16} color={palette.foreground} />,
               )}
-              {dilemma ? (
-                <DilemmaCard dilemma={dilemma} />
+              {activeWeeklyNote ? (
+                <WeeklyNoteCard note={activeWeeklyNote} />
               ) : (
                 <Text style={mutedText}>
-                  Zlož si vlastnú voľbu A vs. B. V Spojeniach si ostatní tipnú, čo si si vybral/a.
+                  {weeklyNote?.expired
+                    ? "Tvoja posledná stopa po 7 dňoch vypršala a ostatní ju už nevidia. Pridaj novú."
+                    : "Jedna aktuálna veta o tom, čo tento týždeň riešiš alebo zažívaš. Po 7 dňoch zmizne."}
                 </Text>
               )}
-              {!dilemma && lead && (
+              {!activeWeeklyNote && lead && (
                 <View
                   style={{
                     padding: 12,

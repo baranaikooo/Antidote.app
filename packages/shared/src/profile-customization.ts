@@ -50,10 +50,14 @@ export function readProfileCustomization(
   return { answers, featuredPrompt, videoOrder };
 }
 
-export function featuredProfileAnswer(customization: ProfileCustomization) {
-  return customization.featuredPrompt
+export function featuredProfileAnswer(customization: ProfileCustomization, now = Date.now()) {
+  const raw = customization.featuredPrompt
     ? customization.answers[customization.featuredPrompt]?.trim() || null
     : null;
+  if (!raw || isLegacyDilemma(raw)) return null;
+  const note = parseWeeklyNote(raw, now);
+  if (note?.expired) return null;
+  return raw;
 }
 
 export function orderProfileVideoSlots(videoOrder: number[], snippets: string[]) {
@@ -61,57 +65,80 @@ export function orderProfileVideoSlots(videoOrder: number[], snippets: string[])
   return { filled, all: [...filled, ...videoOrder.filter((slot) => !snippets[slot])] };
 }
 
-export const DILEMMA_PROMPT_ID: ProfilePrompt = "free_day";
-export const DILEMMA_MAX_OPTION_LENGTH = 70;
-const DILEMMA_PREFIX = "A vs. B: ";
-const DILEMMA_PATTERN = /^A vs\. B:\s*(.+?)\s*\|\s*(.+?)\s*\[(A|B)\]$/;
+export const WEEKLY_NOTE_PROMPT_ID: ProfilePrompt = "free_day";
+export const WEEKLY_NOTE_MAX_LENGTH = 160;
+export const WEEKLY_NOTE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const WEEKLY_NOTE_PREFIX = "Stopa [";
+const WEEKLY_NOTE_PATTERN = /^Stopa \[([^\]]+)\]:\s*(.+)$/;
+const LEGACY_DILEMMA_PATTERN = /^A vs\. B:\s*.+?\s*\|\s*.+?\s*\[(?:A|B)\]$/;
 
-export type ProfileDilemma = {
-  optionA: string;
-  optionB: string;
-  pick: "A" | "B";
+export type WeeklyNote = {
+  text: string;
+  createdAt: string;
+  expiresAt: string;
+  expired: boolean;
+  daysLeft: number;
 };
 
-export const DILEMMA_STARTERS: ReadonlyArray<{ optionA: string; optionB: string }> = [
-  { optionA: "Nočný vlak bez cieľa", optionB: "Prázdne mesto ráno o šiestej" },
-  { optionA: "Vždy prísť o 10 min skôr", optionB: "Žiť bez budíka" },
-  { optionA: "Káva na ulici v daždi", optionB: "Ticho doma s platňou" },
-];
-
-function cleanDilemmaOption(raw: string): string {
-  return raw
-    .replaceAll("|", "/")
-    .replaceAll("[A]", "")
-    .replaceAll("[B]", "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, DILEMMA_MAX_OPTION_LENGTH);
+function isLegacyDilemma(raw?: string | null): boolean {
+  return Boolean(raw && LEGACY_DILEMMA_PATTERN.test(raw.trim()));
 }
 
-export function formatProfileDilemma(dilemma: ProfileDilemma): string | null {
-  const optionA = cleanDilemmaOption(dilemma.optionA);
-  const optionB = cleanDilemmaOption(dilemma.optionB);
-  if (!optionA || !optionB) return null;
-  const pick = dilemma.pick === "B" ? "B" : "A";
-  const formatted = `${DILEMMA_PREFIX}${optionA} | ${optionB} [${pick}]`;
+function cleanWeeklyNoteText(raw: string): string {
+  return raw.replace(/\s+/g, " ").trim().slice(0, WEEKLY_NOTE_MAX_LENGTH);
+}
+
+export function formatWeeklyNote(rawText: string, now = Date.now()): string | null {
+  const text = cleanWeeklyNoteText(rawText);
+  if (!text) return null;
+  const createdAt = new Date(now).toISOString();
+  const formatted = `${WEEKLY_NOTE_PREFIX}${createdAt}]: ${text}`;
   return formatted.length <= REFLECTION_MAX_LENGTH ? formatted : null;
 }
 
-export function parseProfileDilemma(raw?: string | null): ProfileDilemma | null {
+export function parseWeeklyNote(raw?: string | null, now = Date.now()): WeeklyNote | null {
   if (!raw) return null;
-  const match = raw.trim().match(DILEMMA_PATTERN);
+  const match = raw.trim().match(WEEKLY_NOTE_PATTERN);
   if (!match) return null;
-  const optionA = match[1]?.trim();
-  const optionB = match[2]?.trim();
-  const pick = match[3] === "B" ? "B" : "A";
-  if (!optionA || !optionB) return null;
-  return { optionA, optionB, pick };
+  const createdAt = match[1]?.trim();
+  const text = match[2]?.trim();
+  const createdMs = createdAt ? Date.parse(createdAt) : NaN;
+  if (!text || Number.isNaN(createdMs)) return null;
+  const expiresMs = createdMs + WEEKLY_NOTE_TTL_MS;
+  const remainingMs = expiresMs - now;
+  const expired = remainingMs <= 0;
+  const daysLeft = expired ? 0 : Math.ceil(remainingMs / (24 * 60 * 60 * 1000));
+  return {
+    text,
+    createdAt: new Date(createdMs).toISOString(),
+    expiresAt: new Date(expiresMs).toISOString(),
+    expired,
+    daysLeft,
+  };
 }
 
-export function readProfileDilemma(customization: ProfileCustomization): ProfileDilemma | null {
+export function readWeeklyNote(
+  customization: ProfileCustomization,
+  now = Date.now(),
+): WeeklyNote | null {
   if (customization.featuredPrompt) {
-    const featured = parseProfileDilemma(customization.answers[customization.featuredPrompt]);
+    const featured = parseWeeklyNote(customization.answers[customization.featuredPrompt], now);
     if (featured) return featured;
   }
-  return parseProfileDilemma(customization.answers[DILEMMA_PROMPT_ID]);
+  return parseWeeklyNote(customization.answers[WEEKLY_NOTE_PROMPT_ID], now);
+}
+
+export function weeklyNoteExpiryLabel(daysLeft: number): string {
+  if (daysLeft <= 0) return "Vypršala";
+  if (daysLeft === 1) return "Zmizne zajtra";
+  if (daysLeft <= 4) return `Zostávajú ${daysLeft} dni`;
+  return `Zostáva ${daysLeft} dní`;
+}
+
+export function visibleProfileReflection(raw?: string | null, now = Date.now()): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed || isLegacyDilemma(trimmed)) return null;
+  const note = parseWeeklyNote(trimmed, now);
+  if (note) return note.expired ? null : note.text;
+  return trimmed;
 }

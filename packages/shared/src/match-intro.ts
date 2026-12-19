@@ -1,5 +1,6 @@
 import type { ConversationPartner } from "./conversations";
 import { PRIORITY_CATEGORIES } from "./priority-categories";
+import { visibleProfileReflection } from "./profile-customization";
 import type { RankedMatch } from "./resonance";
 
 export function toConversationPartner(match: RankedMatch): ConversationPartner {
@@ -30,7 +31,7 @@ function sharedPriority(myPriority: string | undefined, partnerPriority: string 
 export function introductionFor(myPriority: string | undefined, partner: ConversationPartner) {
   const shared = sharedPriority(myPriority, partner.top_priority);
   const text =
-    partner.shared_reflection?.trim() ||
+    visibleProfileReflection(partner.shared_reflection) ||
     (shared
       ? PRIORITY_QUESTIONS[shared.id]
       : "Ktorú vec o sebe človek pochopí až po dobrom rozhovore s tebou?");
