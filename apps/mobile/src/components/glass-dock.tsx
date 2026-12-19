@@ -14,6 +14,7 @@ import { MotionPressable } from "@/components/motion-pressable";
 import { dockLayout } from "@/lib/dock-layout";
 import { DockScrollContext } from "@/lib/dock-scroll";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
@@ -33,6 +34,7 @@ export function GlassDock({
   unread,
 }: BottomTabBarProps & { unread: number }) {
   const { palette, isDark } = useAppTheme();
+  const { t } = useAppLocale();
   const ink = palette.foreground;
   const rim = palette.border;
   const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
@@ -75,7 +77,7 @@ export function GlassDock({
   return (
     <View
       accessibilityRole="tablist"
-      accessibilityLabel="Hlavná navigácia"
+      accessibilityLabel={t("Hlavná navigácia", "Hlavní navigace", "Main navigation")}
       accessibilityElementsHidden={hidden}
       importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
       pointerEvents={hidden ? "none" : "box-none"}
@@ -163,7 +165,13 @@ export function GlassDock({
         {state.routes.map((route, index) => {
           const tab = TABS[route.name as keyof typeof TABS];
           if (!tab) return null;
-          const { label, icon: Icon } = tab;
+          const { icon: Icon } = tab;
+          const label =
+            route.name === "index"
+              ? t("Spojenia", "Spojení", "Matches")
+              : route.name === "messages"
+                ? t("Správy", "Zprávy", "Messages")
+                : t("Profil", "Profil", "Profile");
           const active = state.index === index;
           const color = active ? ink : palette.mutedForeground;
           const badge = route.name === "messages" ? unread : 0;
@@ -172,7 +180,11 @@ export function GlassDock({
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={badge ? label + ", neprečítané: " + badge : label}
+              accessibilityLabel={
+                badge
+                  ? `${label}, ${t("neprečítané", "nepřečtené", "unread")}: ${badge}`
+                  : label
+              }
               onPress={() => {
                 const event = emitter.emit({
                   type: "tabPress",
