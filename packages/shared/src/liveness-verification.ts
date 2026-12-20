@@ -45,7 +45,12 @@ export function getLivenessCopy(locale: AppLocale = "sk") {
         "Ověření probíhá. Po návratu z Didit zkontroluj výsledek.",
         "Verification in progress. Check the result after returning from Didit.",
       ),
-      verified: pickLocaleText(locale, livenessMessages.verified, "Ověřená živost", "Liveness verified"),
+      verified: pickLocaleText(
+        locale,
+        livenessMessages.verified,
+        "Ověřená živost",
+        "Liveness verified",
+      ),
       cooldown: pickLocaleText(
         locale,
         livenessMessages.cooldown,
@@ -84,10 +89,7 @@ export function livenessRequest(action: "status" | "start" | "withdraw") {
   return action === "start" ? { action, consentVersion: "antidote-selfie-2026-12-03" } : { action };
 }
 
-export function livenessStatus(
-  { state, retryAt }: LivenessVerification,
-  locale: AppLocale = "sk",
-) {
+export function livenessStatus({ state, retryAt }: LivenessVerification, locale: AppLocale = "sk") {
   const dateLocale = locale === "cs" ? "cs-CZ" : locale === "en" ? "en-US" : "sk-SK";
   const formattedRetry = retryAt ? new Date(retryAt).toLocaleString(dateLocale) : "";
   const retryMessage =

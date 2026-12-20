@@ -387,12 +387,22 @@ export function getLegalContent(
       };
     case "cookies":
       return {
-        title: pickLocaleText(locale, "Cookies a úložisko", "Cookies a úložiště", "Cookies & storage"),
+        title: pickLocaleText(
+          locale,
+          "Cookies a úložisko",
+          "Cookies a úložiště",
+          "Cookies & storage",
+        ),
         body: pickLocaleText(locale, COOKIES_BODY, COOKIES_BODY_CS, COOKIES_BODY_EN),
       };
     case "contact":
       return {
-        title: pickLocaleText(locale, "Kontakt a podpora", "Kontakt a podpora", "Contact & support"),
+        title: pickLocaleText(
+          locale,
+          "Kontakt a podpora",
+          "Kontakt a podpora",
+          "Contact & support",
+        ),
         body: pickLocaleText(locale, CONTACT_BODY, CONTACT_BODY_CS, CONTACT_BODY_EN),
       };
     case "privacy":

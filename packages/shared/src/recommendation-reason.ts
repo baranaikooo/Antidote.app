@@ -33,7 +33,12 @@ export function recommendationReason(
   const distance =
     distanceKm === 0
       ? pickLocaleText(locale, "menej ako 1 km", "méně než 1 km", "less than 1 km")
-      : pickLocaleText(locale, `približne ${distanceKm} km`, `přibližně ${distanceKm} km`, `about ${distanceKm} km`);
+      : pickLocaleText(
+          locale,
+          `približne ${distanceKm} km`,
+          `přibližně ${distanceKm} km`,
+          `about ${distanceKm} km`,
+        );
   return pickLocaleText(
     locale,
     `Ste od seba ${distance}. Nastavený dosah je ${radiusKm} km.`,

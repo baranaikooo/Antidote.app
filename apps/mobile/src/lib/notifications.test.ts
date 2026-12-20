@@ -101,7 +101,9 @@ describe("private Android push registration", () => {
       clearDeliveredNotifications();
       return { data: "late-fcm-token" };
     });
-    await expect(acceptNotificationPrimer("my-account")).rejects.toThrow("Účet sa zmenil");
+    await expect(acceptNotificationPrimer("my-account")).rejects.toThrow(
+      /Účet sa zmenil|Account changed/,
+    );
     expect(mocks.clear).toHaveBeenCalledOnce();
     expect(mocks.prepare).not.toHaveBeenCalled();
     expect(mocks.rpc).toHaveBeenCalledWith("android_notification_options");

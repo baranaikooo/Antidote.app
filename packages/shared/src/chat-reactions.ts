@@ -7,10 +7,20 @@ export const CHAT_GIFS = [
   { id: "EKrFksrzxQxlb5ahiq", label: "Ahoj", cs: "Ahoj", en: "Hi" },
   { id: "MPxg9U887PS0B8XT4J", label: "Pozdrav", cs: "Pozdrav", en: "Hello" },
   { id: "Wj116ZszUZEwRIoz0j", label: "Mávanie", cs: "Mávání", en: "Wave" },
-  { id: "9Ekme9q1d8rEImpvFu", label: "Prekvapená mačka", cs: "Překvapená kočka", en: "Surprised cat" },
+  {
+    id: "9Ekme9q1d8rEImpvFu",
+    label: "Prekvapená mačka",
+    cs: "Překvapená kočka",
+    en: "Surprised cat",
+  },
   { id: "VHtuGwzaT0p9uc1Fyi", label: "Kuk", cs: "Kuk", en: "Peek" },
   { id: "SLhS4qdH5XsissZ7cV", label: "Šokovaná mačka", cs: "Šokovaná kočka", en: "Shocked cat" },
-  { id: "TlK63ETpu0aX6eJBRu0", label: "Potlesk a konfety", cs: "Potlesk a konfety", en: "Applause and confetti" },
+  {
+    id: "TlK63ETpu0aX6eJBRu0",
+    label: "Potlesk a konfety",
+    cs: "Potlesk a konfety",
+    en: "Applause and confetti",
+  },
   { id: "l0K4m0mzkJDAIdhHW", label: "Potlesk", cs: "Potlesk", en: "Applause" },
   { id: "3o6Zt0KNPZgqZlCu6k", label: "Gratulujem", cs: "Gratuluji", en: "Congrats" },
   { id: "IdmZ0ECRI5OzJZwEpT", label: "Káva a žmurknutie", cs: "Káva a mrknutí", en: "Coffee wink" },
@@ -25,8 +35,18 @@ export const CHAT_GIFS = [
   { id: "XwEDiXDF4R6LLtyTFR", label: "Vďaka", cs: "Díky", en: "Thanks" },
   { id: "3ohs7Qa1M9DxGaI94A", label: "Tancujúca mačka", cs: "Tančící kočka", en: "Dancing cat" },
   { id: "QVvJOcVF7vxhOcL2N9", label: "Tancujúca kačka", cs: "Tančící kachna", en: "Dancing duck" },
-  { id: "Yle9Yz9izeVRyiwavn", label: "Objatie na diaľku", cs: "Objetí na dálku", en: "Virtual hug" },
-  { id: "bnOIY81AEMa4llyfFI", label: "Tancujúca lienka", cs: "Tančící beruška", en: "Dancing ladybug" },
+  {
+    id: "Yle9Yz9izeVRyiwavn",
+    label: "Objatie na diaľku",
+    cs: "Objetí na dálku",
+    en: "Virtual hug",
+  },
+  {
+    id: "bnOIY81AEMa4llyfFI",
+    label: "Tancujúca lienka",
+    cs: "Tančící beruška",
+    en: "Dancing ladybug",
+  },
   { id: "JRQeedL8rzLlSvimz9", label: "Mačacie trio", cs: "Kočičí trio", en: "Cat trio" },
 ] as const;
 
