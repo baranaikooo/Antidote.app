@@ -13,40 +13,7 @@ import { Radius } from "@/theme";
 
 export type PermissionPrimerKind = "notifications" | "location";
 
-const NOTIFICATION_CARDS = [
-  {
-    title: "Nová hlasová odpoveď",
-    meta: "teraz",
-    body: "Niekto odpovedal hlasom na spoločnú otázku.",
-  },
-  {
-    title: "Máš novú správu",
-    meta: "pred 4 min",
-    body: "Nadviazala na tvoju odpoveď v rozhovore.",
-  },
-  { title: "Nové spojenie", meta: "pred hodinou", body: "Pribudol profil s podobnými hodnotami." },
-];
-
-const LOCATION_CARDS = [
-  {
-    title: "Ľudia v reálnom dosahu",
-    meta: "teraz",
-    body: "Zobrazíme len spojenia zo vzdialenosti, ktorú si zvolíš.",
-    icon: MapPin,
-  },
-  {
-    title: "Mesto automaticky",
-    meta: "hneď",
-    body: "Uložíme aktuálne mesto bez ručného zadávania.",
-    icon: Compass,
-  },
-  {
-    title: "Adresa skrytá",
-    meta: "súkromie",
-    body: "Druhá strana vidí len mesto a orientačné kilometre.",
-    icon: ShieldCheck,
-  },
-];
+const LOCATION_ICONS = [MapPin, Compass, ShieldCheck] as const;
 
 const cardAnimations = [0, 70, 140].map((delay) =>
   FadeInUp.duration(320).delay(delay).reduceMotion(ReduceMotion.System),
@@ -313,7 +280,7 @@ function PrimerContent({ kind, busy, onEnable, onDismiss }: Props) {
             }}
           >
             {cards.map(({ title, meta, body }, index) => {
-              const Icon = notification ? null : LOCATION_CARDS[index].icon;
+              const Icon = notification ? null : LOCATION_ICONS[index];
               return (
                 <Animated.View
                   key={title}

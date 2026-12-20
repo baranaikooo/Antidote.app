@@ -247,7 +247,7 @@ const PRIVACY_BODY_CS: LegalSection[] = [
       "Databáze, přihlášení a soukromá úložiště médií (media-snippets, voice-messages, question-voices) běží na infrastruktuře Supabase s časově omezenými podepsanými URL adresami a přísnými pravidly přístupu (RLS).",
       "Pro přihlášení se využívá Google OAuth a pro doručování notifikací na Androidu Firebase Cloud Messaging. Webová část běží na platformě Vercel.",
       "Pro diagnostiku chyb ve webové a Android aplikaci používáme Sentry. Hlášení obsahují technické údaje, například verzi aplikace a místo chyby v kódu. Sentry nepoužíváme k nahrávání obrazovky ani rozhovorů.",
-      "Při ověření živosti snímá a analyzuje selfie služba Didit. Didit dostává náhodný identifikátor pokusu. Antidote ukládá stav ověření a identifikátor rozpracované relace. Didit tato údaje zpracovává v EU a má pro tento postup vypnuté porovnávání s databází tváří.",
+      "Při ověření živosti snímá a analyzuje selfie služba Didit. Didit dostává náhodný identifikátor pokusu. Antidote ukládá stav ověření a identifikátor rozpracované relace. Didit tyto údaje zpracovává v EU a má pro tento postup vypnuté porovnávání s databází tváří.",
       "Při živém vyhledávání GIFů posílá serverová funkce službě KLIPY pouze hledaný výraz a pseudonymní jednosměrný hash identifikátoru. Vyhledávání hudby používá veřejné vyhledávání skladeb (Apple iTunes) s odkazem na Spotify; instalátor Android aktualizací ověřuje nová vydání přes GitHub Releases a službu Antidote.",
     ],
   },

@@ -21,9 +21,9 @@ import { Radius } from "@/theme";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 const TABS = {
-  index: { label: "Spojenia", icon: AudioLines },
-  messages: { label: "Správy", icon: MessagesSquare },
-  profile: { label: "Profil", icon: CircleUserRound },
+  index: { icon: AudioLines },
+  messages: { icon: MessagesSquare },
+  profile: { icon: CircleUserRound },
 } as const;
 
 export function GlassDock({

@@ -20,14 +20,6 @@ import { ChoiceArt, GuessPair } from "./guess-art";
 
 type Players = { name: string; me: string; myId: string; partnerId: string };
 type Controls = ReturnType<typeof useGuessGame>;
-const labels = {
-  idle: "Odhadni ma",
-  sent: "Pozvánka odoslaná",
-  invited: "Pozvánka do hry",
-  play: "Pokračovať v hre",
-  waiting: "Čakáš na odpovede",
-  done: "Pozrieť výsledky",
-};
 const enter = FadeInDown.duration(230).reduceMotion(ReduceMotion.System);
 const title = { fontFamily: typography.title, fontSize: 36, lineHeight: 39, letterSpacing: -1.1 };
 const body = { fontFamily: typography.body, fontSize: 17, lineHeight: 24 };
@@ -74,12 +66,12 @@ export function GameNotice({
   const { game, act, busy, failed } = controls;
   if (!game) return null;
   const localizedLabels = {
-    idle: t(labels.idle, "Odhadni mě", "Guess me"),
-    sent: t(labels.sent, "Pozvánka odeslána", "Invite sent"),
-    invited: t(labels.invited, "Pozvánka do hry", "Game invite"),
-    play: t(labels.play, "Pokračovat ve hře", "Continue game"),
-    waiting: t(labels.waiting, "Čekáš na odpovědi", "Waiting for replies"),
-    done: t(labels.done, "Zobrazit výsledky", "View results"),
+    idle: t("Odhadni ma", "Odhadni mě", "Guess me"),
+    sent: t("Pozvánka odoslaná", "Pozvánka odeslána", "Invite sent"),
+    invited: t("Pozvánka do hry", "Pozvánka do hry", "Game invite"),
+    play: t("Pokračovať v hre", "Pokračovat ve hře", "Continue game"),
+    waiting: t("Čakáš na odpovede", "Čekáš na odpovědi", "Waiting for replies"),
+    done: t("Pozrieť výsledky", "Zobrazit výsledky", "View results"),
   };
   const proposal = game.phase === "idle" || (game.phase === "done" && seen);
   if (proposal && (!game.suggest || !quiet)) return null;
@@ -480,12 +472,12 @@ export function GamePanel({
   const [confirm, setConfirm] = useState(false);
   const [review, setReview] = useState(false);
   const localizedLabels = {
-    idle: t(labels.idle, "Odhadni mě", "Guess me"),
-    sent: t(labels.sent, "Pozvánka odeslána", "Invite sent"),
-    invited: t(labels.invited, "Pozvánka do hry", "Game invite"),
-    play: t(labels.play, "Pokračovat ve hře", "Continue game"),
-    waiting: t(labels.waiting, "Čekáš na odpovědi", "Waiting for replies"),
-    done: t(labels.done, "Zobrazit výsledky", "View results"),
+    idle: t("Odhadni ma", "Odhadni mě", "Guess me"),
+    sent: t("Pozvánka odoslaná", "Pozvánka odeslána", "Invite sent"),
+    invited: t("Pozvánka do hry", "Pozvánka do hry", "Game invite"),
+    play: t("Pokračovať v hre", "Pokračovat ve hře", "Continue game"),
+    waiting: t("Čakáš na odpovede", "Čekáš na odpovědi", "Waiting for replies"),
+    done: t("Pozrieť výsledky", "Zobrazit výsledky", "View results"),
   };
   const initial = useRef(game?.phase);
   useEffect(() => {

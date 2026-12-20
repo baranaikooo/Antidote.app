@@ -56,7 +56,7 @@ const decksCs = [
     ["Máme volnou sobotu. Kam jdeme?", "Na hory", "Do města"],
     ["Co si dáš o půlnoci?", "Hranolky", "Zmrzlinu"],
     ["V autě máš na starosti…", "Hudbu", "Navigaci"],
-    ["Kvůli čemu si přivstaneš?", "Mlhám nad lesem", "Moři za úsvitu"],
+    ["Kvůli čemu si přivstaneš?", "Mlze nad lesem", "Moři za úsvitu"],
     ["Kam si sedneš v kině?", "Do středu", "Úplně dozadu"],
     ["Prší. Co teď?", "Ven do deště", "Pod deku"],
   ],
