@@ -59,6 +59,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   getReportReasons,
+  localizeSharedQuestion,
   visibleProfileReflection,
   type ChatGif,
   type ChatMessage,
@@ -2172,7 +2173,9 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           partner={partner}
           videos={status.is_unlocked ? (videosQuery.data ?? []) : []}
           viewerTopPriority={profile?.topPriority}
-          sharedQuestionText={question && !question.skipped ? question.question : null}
+          sharedQuestionText={
+            question && !question.skipped ? localizeSharedQuestion(question.question, locale) : null
+          }
           onClose={() => setProfileOrigin(undefined)}
           onMessagePress={handleMessageFromProfile}
         />

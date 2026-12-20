@@ -7,6 +7,7 @@ import {
 import { submitQuestionVoiceFile, supabase } from "./supabase";
 
 export {
+  localizeSharedQuestion,
   QUESTION_VOICE_BUCKET,
   QUESTION_VOICE_MAX_SECONDS,
   type SharedQuestion,

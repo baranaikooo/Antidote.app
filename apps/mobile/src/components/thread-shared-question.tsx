@@ -1,6 +1,6 @@
 import { VoicePair } from "@/components/voice-pair";
 import { typography } from "@/typography";
-import { QUESTION_VOICE_MAX_SECONDS } from "@antidote/shared";
+import { localizeSharedQuestion, QUESTION_VOICE_MAX_SECONDS } from "@antidote/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Mic, Reply } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
@@ -151,7 +151,7 @@ export function ThreadSharedQuestion({
   onRecorderVisibility?: (open: boolean) => void;
 }) {
   const { palette } = useAppTheme();
-  const { t } = useAppLocale();
+  const { locale, t } = useAppLocale();
   const haptic = useHaptic();
   const client = useQueryClient();
   const [draft, setDraft] = useState(() => readLocalVoiceDraft(userId, matchId, "answer"));
@@ -274,7 +274,7 @@ export function ThreadSharedQuestion({
           textAlign: prompt ? "center" : "left",
         }}
       >
-        {question.question}
+        {localizeSharedQuestion(question.question, locale)}
       </Text>
       {question.voice_required ? (
         own ? (

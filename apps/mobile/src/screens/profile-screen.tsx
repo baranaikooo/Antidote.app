@@ -16,7 +16,6 @@ import {
   Moon,
   Music,
   Pencil,
-  Plus,
   Settings,
   Sun,
 } from "lucide-react-native";
@@ -82,21 +81,6 @@ import { Radius } from "@/theme";
 type Sheet = "editor" | "music" | "personality";
 type ProfileTab = "overview" | "security";
 type SaveStatus = "idle" | "pending" | "waiting" | "success" | "error";
-const ATTACHMENT_LABELS: Record<string, string> = {
-  Secure: "Bezpečný",
-  Anxious: "Úzkostný",
-  Avoidant: "Vyhýbavý",
-  Fearful: "Dezorganizovaný",
-};
-const cognitiveDepthLabel = (pct: number) =>
-  pct >= 70 ? "Hlbšie súvislosti" : pct >= 45 ? "Vyvážený pohľad" : "Priame reakcie";
-const SAVE_MESSAGES: Record<SaveStatus, string> = {
-  idle: "",
-  pending: "Ukladám zmeny…",
-  waiting: "Čakám na pripojenie.",
-  success: "Zmeny sú uložené.",
-  error: "Zmeny sa nepodarilo uložiť.",
-};
 
 export function ProfileScreen() {
   const { user, profile } = useAuth();
@@ -1017,7 +1001,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
 
         {activeTab === "overview" ? (
           <View style={{ gap: 12 }}>
-            <View style={{ gap: 10 }}>
+            <View style={{ flexDirection: "row", gap: 10 }}>
               <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -1027,145 +1011,76 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 }
                 onPress={() => openEditor("edit", "questions")}
                 style={{
+                  flex: 1,
+                  minWidth: 0,
+                  minHeight: 140,
                   backgroundColor: palette.surface,
                   borderWidth: 1,
                   borderColor: palette.border,
                   borderRadius: Radius.xl,
                   borderCurve: "continuous",
-                  paddingHorizontal: 16,
-                  paddingVertical: activeWeeklyNote ? 14 : 13,
-                  minHeight: 72,
-                  justifyContent: "center",
-                  gap: activeWeeklyNote ? 10 : 0,
+                  padding: 14,
+                  justifyContent: "space-between",
+                  gap: 14,
                 }}
               >
-                {activeWeeklyNote ? (
-                  <>
-                    <View
+                <View
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: Radius.md,
+                    borderCurve: "continuous",
+                    backgroundColor: palette.muted,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Clock size={20} color={palette.accentInk} strokeWidth={1.9} />
+                </View>
+                <View style={{ gap: 2 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: palette.mutedForeground,
+                      fontSize: 12.5,
+                      lineHeight: 16,
+                      fontFamily: typography.body,
+                    }}
+                  >
+                    {t("Týždenná stopa", "Týdenní stopa", "Weekly note")}
+                  </Text>
+                  <Text
+                    numberOfLines={activeWeeklyNote ? 2 : 1}
+                    style={{
+                      color: palette.foreground,
+                      fontSize: activeWeeklyNote ? 14.5 : 16,
+                      lineHeight: activeWeeklyNote ? 19 : 20,
+                      fontFamily: activeWeeklyNote ? typography.strong : typography.title,
+                    }}
+                  >
+                    {activeWeeklyNote
+                      ? activeWeeklyNote.text
+                      : weeklyNote?.expired
+                        ? t("Vypršala", "Vypršela", "Expired")
+                        : t("Pridať", "Přidat", "Add")}
+                  </Text>
+                  {(activeWeeklyNote || weeklyNote?.expired) && (
+                    <Text
+                      numberOfLines={1}
                       style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 8,
+                        color: palette.mutedForeground,
+                        fontSize: 12.5,
+                        lineHeight: 16,
+                        fontFamily: typography.body,
+                        fontVariant: ["tabular-nums"],
                       }}
                     >
-                      <View
-                        style={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: Radius.sm,
-                          borderCurve: "continuous",
-                          backgroundColor: palette.muted,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Clock size={15} color={palette.accentInk} strokeWidth={2} />
-                      </View>
-                      <Text
-                        numberOfLines={1}
-                        style={{
-                          flex: 1,
-                          color: palette.mutedForeground,
-                          fontSize: 13,
-                          lineHeight: 17,
-                          fontFamily: typography.strong,
-                        }}
-                      >
-                        {t("Týždenná stopa", "Týdenní stopa", "Weekly note")}
-                      </Text>
-                      <View
-                        style={{
-                          backgroundColor: palette.resonanceGlow,
-                          borderRadius: Radius.pill,
-                          paddingHorizontal: 9,
-                          paddingVertical: 3,
-                        }}
-                      >
-                        <Text
-                          numberOfLines={1}
-                          style={{
-                            color: palette.accentInk,
-                            fontSize: 11,
-                            lineHeight: 14,
-                            fontFamily: typography.strong,
-                            fontVariant: ["tabular-nums"],
-                          }}
-                        >
-                          {weeklyNoteExpiryLabel(activeWeeklyNote.daysLeft, locale)}
-                        </Text>
-                      </View>
-                    </View>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                      <Text
-                        numberOfLines={3}
-                        style={{
-                          flex: 1,
-                          color: palette.foreground,
-                          fontSize: 17,
-                          lineHeight: 23,
-                          fontFamily: typography.display,
-                        }}
-                      >
-                        {activeWeeklyNote.text}
-                      </Text>
-                      <ChevronRight size={18} color={palette.mutedForeground} strokeWidth={1.9} />
-                    </View>
-                  </>
-                ) : (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                    <View
-                      style={{
-                        width: 48,
-                        height: 48,
-                        borderRadius: Radius.md,
-                        borderCurve: "continuous",
-                        backgroundColor: palette.muted,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Clock size={20} color={palette.accentInk} strokeWidth={1.9} />
-                    </View>
-                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                      <Text
-                        numberOfLines={1}
-                        style={{
-                          color: palette.foreground,
-                          fontSize: 15,
-                          lineHeight: 20,
-                          fontFamily: typography.title,
-                        }}
-                      >
-                        {t("Týždenná stopa", "Týdenní stopa", "Weekly note")}
-                      </Text>
-                      <Text
-                        numberOfLines={1}
-                        style={{
-                          color: palette.mutedForeground,
-                          fontSize: 13,
-                          lineHeight: 18,
-                          fontFamily: typography.body,
-                        }}
-                      >
-                        {weeklyNote?.expired
-                          ? t("Vypršala · napíš novú", "Vypršela · napiš novou", "Expired · write a new one")
-                          : t("Krátka poznámka na 7 dní", "Krátká poznámka na 7 dní", "A short note for 7 days")}
-                      </Text>
-                    </View>
-                    <View
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: Radius.pill,
-                        backgroundColor: palette.muted,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Plus size={16} color={palette.foreground} strokeWidth={2.2} />
-                    </View>
-                  </View>
-                )}
+                      {activeWeeklyNote
+                        ? weeklyNoteExpiryLabel(activeWeeklyNote.daysLeft, locale)
+                        : t("Napísať novú", "Napsat novou", "Write a new one")}
+                    </Text>
+                  )}
+                </View>
               </MotionPressable>
 
               <MotionPressable
@@ -1177,25 +1092,25 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 )}
                 onPress={() => openSheet("music")}
                 style={{
+                  flex: 1,
+                  minWidth: 0,
+                  minHeight: 140,
                   backgroundColor: palette.surface,
                   borderWidth: 1,
                   borderColor: palette.border,
                   borderRadius: Radius.xl,
                   borderCurve: "continuous",
-                  padding: 13,
-                  paddingHorizontal: 16,
-                  minHeight: 74,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
+                  padding: 14,
+                  justifyContent: "space-between",
+                  gap: 14,
                 }}
               >
                 {profile.favoriteSong?.artworkUrl ? (
                   <Image
                     source={{ uri: profile.favoriteSong.artworkUrl }}
                     style={{
-                      width: 50,
-                      height: 50,
+                      width: 42,
+                      height: 42,
                       borderRadius: Radius.md,
                       borderWidth: 1,
                       borderColor: palette.border,
@@ -1205,8 +1120,8 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 ) : (
                   <View
                     style={{
-                      width: 48,
-                      height: 48,
+                      width: 42,
+                      height: 42,
                       borderRadius: Radius.md,
                       borderCurve: "continuous",
                       backgroundColor: palette.muted,
@@ -1217,48 +1132,43 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                     <Music size={20} color={palette.accentInk} strokeWidth={1.9} />
                   </View>
                 )}
-                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color: palette.foreground,
-                      fontSize: profile.favoriteSong ? 16 : 15,
-                      lineHeight: profile.favoriteSong ? 21 : 20,
-                      fontFamily: typography.title,
-                    }}
-                  >
-                    {profile.favoriteSong?.title ?? "Spotify"}
-                  </Text>
+                <View style={{ gap: 2 }}>
                   <Text
                     numberOfLines={1}
                     style={{
                       color: palette.mutedForeground,
-                      fontSize: 13,
-                      lineHeight: 18,
+                      fontSize: 12.5,
+                      lineHeight: 16,
                       fontFamily: typography.body,
                     }}
                   >
-                    {profile.favoriteSong
-                      ? `${profile.favoriteSong.artist} · Spotify`
-                      : t("Vyber obľúbenú skladbu", "Vyber oblíbenou skladbu", "Pick a favorite song")}
+                    Spotify
                   </Text>
-                </View>
-                {profile.favoriteSong ? (
-                  <ChevronRight size={18} color={palette.mutedForeground} strokeWidth={1.9} />
-                ) : (
-                  <View
+                  <Text
+                    numberOfLines={1}
                     style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: Radius.pill,
-                      backgroundColor: palette.muted,
-                      alignItems: "center",
-                      justifyContent: "center",
+                      color: palette.foreground,
+                      fontSize: 16,
+                      lineHeight: 20,
+                      fontFamily: typography.title,
                     }}
                   >
-                    <Plus size={16} color={palette.foreground} strokeWidth={2.2} />
-                  </View>
-                )}
+                    {profile.favoriteSong?.title ?? t("Pridať", "Přidat", "Add")}
+                  </Text>
+                  {!!profile.favoriteSong && (
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: palette.mutedForeground,
+                        fontSize: 12.5,
+                        lineHeight: 16,
+                        fontFamily: typography.body,
+                      }}
+                    >
+                      {profile.favoriteSong.artist}
+                    </Text>
+                  )}
+                </View>
               </MotionPressable>
             </View>
 
