@@ -1,8 +1,10 @@
 import { AudioModule } from "expo-audio";
 import { useEffect, useState } from "react";
 import { AppState, Linking } from "react-native";
+import { useAppLocale } from "./locale-context";
 
 export function useMicrophonePermission() {
+  const { t } = useAppLocale();
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState("");
 
@@ -20,7 +22,13 @@ export function useMicrophonePermission() {
       } catch {
         if (active) {
           setBlocked(false);
-          setError("Prístup k mikrofónu sa nepodarilo overiť. Skús to znova.");
+          setError(
+            t(
+              "Prístup k mikrofónu sa nepodarilo overiť. Skús to znova.",
+              "Přístup k mikrofonu se nepodařilo ověřit. Zkus to znovu.",
+              "Could not verify microphone access. Try again.",
+            ),
+          );
         }
       }
     });
@@ -28,7 +36,7 @@ export function useMicrophonePermission() {
       active = false;
       subscription.remove();
     };
-  }, [blocked]);
+  }, [blocked, t]);
 
   async function request() {
     setError("");
@@ -37,8 +45,16 @@ export function useMicrophonePermission() {
       setBlocked(!permission.canAskAgain);
       setError(
         permission.canAskAgain
-          ? "Na nahrávanie povoľ prístup k mikrofónu."
-          : "V nastaveniach aplikácie povoľ prístup k mikrofónu.",
+          ? t(
+              "Na nahrávanie povoľ prístup k mikrofónu.",
+              "Pro nahrávání povol přístup k mikrofonu.",
+              "Allow microphone access to record.",
+            )
+          : t(
+              "V nastaveniach aplikácie povoľ prístup k mikrofónu.",
+              "V nastavení aplikace povol přístup k mikrofonu.",
+              "Allow microphone access in app settings.",
+            ),
       );
     }
     return permission.granted;
@@ -48,7 +64,13 @@ export function useMicrophonePermission() {
     try {
       await Linking.openSettings();
     } catch {
-      setError("Otvor nastavenia telefónu a povoľ aplikácii Antidote prístup k mikrofónu.");
+      setError(
+        t(
+          "Otvor nastavenia telefónu a povoľ aplikácii Antidote prístup k mikrofónu.",
+          "Otevři nastavení telefonu a povol aplikaci Antidote přístup k mikrofonu.",
+          "Open your phone settings and allow Antidote microphone access.",
+        ),
+      );
     }
   }
 

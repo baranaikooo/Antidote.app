@@ -7,7 +7,8 @@ import { ActivityIndicator, AppState, Linking, Modal, Platform, Pressable, Text,
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHaptic } from "@/lib/haptics";
-import { SNIPPET_MAX_BYTES, SNIPPET_SECONDS, SNIPPET_SIZE_MESSAGE } from "@/lib/snippet-video-limits";
+import { useAppLocale } from "@/lib/locale-context";
+import { getSnippetSizeMessage, SNIPPET_MAX_BYTES, SNIPPET_SECONDS } from "@/lib/snippet-video-limits";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
@@ -37,6 +38,7 @@ function RecordedClipPreview({ uri }: { uri: string }) {
 }
 
 const RecordingBadge = React.memo(function RecordingBadge({ color }: { color: string }) {
+  const { t } = useAppLocale();
   const [secondsLeft, setSecondsLeft] = useState(SNIPPET_SECONDS);
 
   useEffect(() => {
@@ -59,7 +61,7 @@ const RecordingBadge = React.memo(function RecordingBadge({ color }: { color: st
       }}
     >
       <Text style={{ color: "#ffffff", fontFamily: typography.title, fontSize: 14 }}>
-        Nahrávam · {secondsLeft}s
+        {t(`Nahrávam · ${secondsLeft}s`, `Nahrávám · ${secondsLeft}s`, `Recording · ${secondsLeft}s`)}
       </Text>
     </View>
   );
@@ -67,11 +69,13 @@ const RecordingBadge = React.memo(function RecordingBadge({ color }: { color: st
 
 export function VideoRecorderModal({
   slotIndex,
-  title = "Moment do profilu",
+  title,
   onCapture,
   onClose,
 }: Props) {
   const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
+  const resolvedTitle = title ?? t("Moment do profilu", "Moment do profilu", "Profile moment");
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
@@ -133,7 +137,13 @@ export function VideoRecorderModal({
       try {
         await Linking.openSettings();
       } catch {
-        setErrorMsg("Otvor nastavenia telefónu a povoľ aplikácii Antidote kameru a mikrofón.");
+        setErrorMsg(
+          t(
+            "Otvor nastavenia telefónu a povoľ aplikácii Antidote kameru a mikrofón.",
+            "Otevři nastavení telefonu a povol aplikaci Antidote kameru a mikrofon.",
+            "Open your phone settings and allow Antidote camera and microphone access.",
+          ),
+        );
       }
       return;
     }
@@ -144,8 +154,16 @@ export function VideoRecorderModal({
       setSettingsBlocked(permanentlyDenied);
       setErrorMsg(
         permanentlyDenied
-          ? "V nastaveniach aplikácie povoľ prístup ku kamere a mikrofónu."
-          : "Na nahranie 3-sekundového videa je potrebný prístup ku kamere aj mikrofónu.",
+          ? t(
+              "V nastaveniach aplikácie povoľ prístup ku kamere a mikrofónu.",
+              "V nastavení aplikace povol přístup ke kameře a mikrofonu.",
+              "Allow camera and microphone access in app settings.",
+            )
+          : t(
+              "Na nahranie 3-sekundového videa je potrebný prístup ku kamere aj mikrofónu.",
+              "Pro nahrání 3sekundového videa je potřeba přístup ke kameře i mikrofonu.",
+              "Camera and microphone access are required to record a 3-second video.",
+            ),
       );
     } else {
       setSettingsBlocked(false);
@@ -168,7 +186,7 @@ export function VideoRecorderModal({
         if (recording.size > SNIPPET_MAX_BYTES) {
           recording.delete();
           setPhase("preview");
-          setErrorMsg(SNIPPET_SIZE_MESSAGE);
+          setErrorMsg(getSnippetSizeMessage(locale));
           return;
         }
         setRecordedUri(result.uri);
@@ -178,7 +196,13 @@ export function VideoRecorderModal({
       }
     } catch {
       setPhase("preview");
-      setErrorMsg("Nepodarilo sa nahrať video. Skús to znova.");
+      setErrorMsg(
+        t(
+          "Nepodarilo sa nahrať video. Skús to znova.",
+          "Nepodařilo se nahrát video. Zkus to znovu.",
+          "Could not record video. Try again.",
+        ),
+      );
     }
   };
 
@@ -199,7 +223,11 @@ export function VideoRecorderModal({
     } catch (err) {
       haptic("error");
       setPhase("review");
-      setErrorMsg(err instanceof Error ? err.message : "Video sa nepodarilo uložiť.");
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : t("Video sa nepodarilo uložiť.", "Video se nepodařilo uložit.", "Could not save video."),
+      );
     }
   };
 
@@ -234,7 +262,7 @@ export function VideoRecorderModal({
           >
             <X size={20} color="#ffffff" />
           </Pressable>
-          <Text style={{ color: "#ffffff", fontSize: 16, fontFamily: typography.strong }}>{title}</Text>
+          <Text style={{ color: "#ffffff", fontSize: 16, fontFamily: typography.strong }}>{resolvedTitle}</Text>
           {phase === "preview" ? (
             <Pressable
               onPress={() => {
@@ -278,7 +306,7 @@ export function VideoRecorderModal({
                   textAlign: "center",
                 }}
               >
-                Povoliť kameru a mikrofón
+                {t("Povoliť kameru a mikrofón", "Povolit kameru a mikrofon", "Allow camera and microphone")}
               </Text>
               <Text
                 style={{
@@ -288,8 +316,11 @@ export function VideoRecorderModal({
                   textAlign: "center",
                 }}
               >
-                Videomomenty majú dĺžku najviac 3 sekundy a zobrazujú sa len po vzájomnom súhlase v
-                rozhovore.
+                {t(
+                  "Videomomenty majú dĺžku najviac 3 sekundy a zobrazujú sa len po vzájomnom súhlase v rozhovore.",
+                  "Videomomenty mají délku nejvýše 3 sekundy a zobrazují se jen po vzájemném souhlasu v rozhovoru.",
+                  "Video moments are up to 3 seconds long and only appear after mutual consent in chat.",
+                )}
               </Text>
               {errorMsg && (
                 <Text style={{ color: palette.destructive, fontSize: 13, textAlign: "center" }}>
@@ -307,7 +338,9 @@ export function VideoRecorderModal({
                 }}
               >
                 <Text style={{ color: "#ffffff", fontFamily: typography.strong, fontSize: 15 }}>
-                  {permissionBlocked ? "Otvoriť nastavenia" : "Povoliť prístup"}
+                  {permissionBlocked
+                    ? t("Otvoriť nastavenia", "Otevřít nastavení", "Open settings")
+                    : t("Povoliť prístup", "Povolit přístup", "Allow access")}
                 </Text>
               </Pressable>
             </View>
@@ -337,7 +370,13 @@ export function VideoRecorderModal({
                   videoBitrate={Platform.OS === "android" ? 8_000_000 : undefined}
                   videoStabilizationMode={Platform.OS === "android" ? "off" : "auto"}
                   onMountError={() => {
-                    setErrorMsg("Kameru sa nepodarilo spustiť. Skús ju zavrieť a otvoriť znova.");
+                    setErrorMsg(
+                      t(
+                        "Kameru sa nepodarilo spustiť. Skús ju zavrieť a otvoriť znova.",
+                        "Kameru se nepodařilo spustit. Zkus ji zavřít a otevřít znovu.",
+                        "Could not start camera. Try closing and reopening it.",
+                      ),
+                    );
                   }}
                 />
               )}
@@ -375,7 +414,7 @@ export function VideoRecorderModal({
           {hasPermissions && phase === "preview" && (
             <Pressable
               onPress={() => void startRecording()}
-              accessibilityLabel="Spustiť nahrávanie"
+              accessibilityLabel={t("Spustiť nahrávanie", "Spustit nahrávání", "Start recording")}
               style={{
                 width: 76,
                 height: 76,
@@ -400,7 +439,7 @@ export function VideoRecorderModal({
           {hasPermissions && phase === "recording" && (
             <Pressable
               onPress={stopRecording}
-              accessibilityLabel="Zastaviť nahrávanie"
+              accessibilityLabel={t("Zastaviť nahrávanie", "Zastavit nahrávání", "Stop recording")}
               style={{
                 width: 76,
                 height: 76,
@@ -443,7 +482,9 @@ export function VideoRecorderModal({
                 }}
               >
                 <RotateCcw size={18} color="#ffffff" />
-                <Text style={{ color: "#ffffff", fontFamily: typography.strong, fontSize: 15 }}>Znova</Text>
+                <Text style={{ color: "#ffffff", fontFamily: typography.strong, fontSize: 15 }}>
+                  {t("Znova", "Znovu", "Retake")}
+                </Text>
               </Pressable>
 
               <Pressable
@@ -466,7 +507,7 @@ export function VideoRecorderModal({
                   <>
                     <Check size={18} color="#ffffff" />
                     <Text style={{ color: "#ffffff", fontFamily: typography.strong, fontSize: 15 }}>
-                      Použiť
+                      {t("Použiť", "Použít", "Use")}
                     </Text>
                   </>
                 )}

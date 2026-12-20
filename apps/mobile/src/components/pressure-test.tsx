@@ -3,7 +3,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { MotionPressable } from "@/components/motion-pressable";
+import { pickLocaleText, type AppLocale } from "@antidote/shared";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
@@ -91,6 +93,131 @@ export const PRESSURE_SCENARIOS: ReadonlyArray<PressureScenario> = [
   },
 ];
 
+const PRESSURE_SCENARIOS_CS: ReadonlyArray<PressureScenario> = [
+  {
+    id: "scenario_01_ghosting",
+    sender: "Partner",
+    context: "Odpoledne v pracovní den",
+    message: "Proč mi neodepisuješ celé odpoledne? Děje se něco?",
+    options: [
+      { text: "Jsem ponořený/á do práce, mobil mám bokem. Ozvu se večer.", style: "Avoidant" },
+      { text: "Promiň, nechtěl/a jsem, aby to vyznělo chladně. Jakmile skončím, volám.", style: "Anxious" },
+      { text: "Nic se neděje, jen mám dnes plnou hlavu. Večer jsem tvůj/tvá.", style: "Secure" },
+    ],
+  },
+  {
+    id: "scenario_02_cancellation",
+    sender: "Partner",
+    context: "Hodinu před setkáním",
+    message: "Promiň, dnes to nedávám. Jsem úplně vyčerpaný/á, musím to zrušit.",
+    options: [
+      { text: "V pořádku, aspoň si udělám vlastní večer.", style: "Avoidant" },
+      { text: "Mrzí mě to. Nechceš, abych se aspoň na chvíli zastavil/a?", style: "Anxious" },
+      { text: "Úplně chápu, odpočiň si. Přesuneme to na jiný den.", style: "Secure" },
+    ],
+  },
+  {
+    id: "scenario_03_jealousy",
+    sender: "Partner",
+    context: "Večerní zpráva",
+    message: "Kámoši říkali, že tě dnes viděli ve městě s někým na kávě.",
+    options: [
+      { text: "Bylo to pracovní. Nevidím důvod hlásit každou kávu.", style: "Avoidant" },
+      { text: "Pojďme si zavolat, nechci, abys o tom musel/a přemýšlet.", style: "Anxious" },
+      { text: "Jo, potkal/a jsem známého. Klidně ti řeknu víc, nic za tím není.", style: "Secure" },
+    ],
+  },
+  {
+    id: "scenario_04_control",
+    sender: "Partner",
+    context: "Společný víkend",
+    message: "Kdo ti dnes tolik píše? Doufám, že přede mnou nic neskrýváš.",
+    options: [
+      { text: "Svůj telefon si nechávám pro sebe. Nemám před tebou tajnosti.", style: "Avoidant" },
+      { text: "Podívej se klidně se mnou, ať máš jistotu, že se nic neděje.", style: "Anxious" },
+      { text: "Řeším jen pár věcí z práce. Odložím mobil, ať máme klid.", style: "Secure" },
+    ],
+  },
+  {
+    id: "scenario_05_distance",
+    sender: "Partner",
+    context: "Po náročném týdnu",
+    message: "Mám pocit, že jsi poslední dny nějaký/á vzdálený/á. Je mezi námi všechno ok?",
+    options: [
+      { text: "Je, jen teď potřebuju trochu ticha a prostoru pro sebe.", style: "Avoidant" },
+      { text: "Určitě ano — mrzí mě, jestli jsem působil/a odtažitě. Sejděme se dnes.", style: "Anxious" },
+      { text: "Ano, jen na mě dolehl těžký týden. Rád/a si o tom promluvím.", style: "Secure" },
+    ],
+  },
+];
+
+const PRESSURE_SCENARIOS_EN: ReadonlyArray<PressureScenario> = [
+  {
+    id: "scenario_01_ghosting",
+    sender: "Partner",
+    context: "Weekday afternoon",
+    message: "Why haven't you replied all afternoon? Is something wrong?",
+    options: [
+      { text: "I'm deep in work with my phone aside. I'll text you tonight.", style: "Avoidant" },
+      { text: "Sorry, I didn't mean to seem cold. Calling you the second I finish.", style: "Anxious" },
+      { text: "Nothing's wrong, just a busy head today. All yours tonight.", style: "Secure" },
+    ],
+  },
+  {
+    id: "scenario_02_cancellation",
+    sender: "Partner",
+    context: "An hour before meeting",
+    message: "Sorry, I can't make it today. I'm exhausted and need to cancel.",
+    options: [
+      { text: "Alright, I'll enjoy an evening to myself.", style: "Avoidant" },
+      { text: "I'm sorry to hear that. Want me to stop by for a bit?", style: "Anxious" },
+      { text: "Totally get it, get some rest. We'll reschedule.", style: "Secure" },
+    ],
+  },
+  {
+    id: "scenario_03_jealousy",
+    sender: "Partner",
+    context: "Evening text",
+    message: "Friends said they saw you having coffee with someone downtown today.",
+    options: [
+      { text: "It was work. I don't need to report every coffee.", style: "Avoidant" },
+      { text: "Let's call — I don't want you overthinking it.", style: "Anxious" },
+      { text: "Yeah, bumped into an acquaintance. Happy to tell you more, nothing behind it.", style: "Secure" },
+    ],
+  },
+  {
+    id: "scenario_04_control",
+    sender: "Partner",
+    context: "Weekend together",
+    message: "Who's texting you so much today? Hope you're not hiding anything.",
+    options: [
+      { text: "I keep my phone private. I'm not hiding anything from you.", style: "Avoidant" },
+      { text: "Look with me if you want, so you know nothing's going on.", style: "Anxious" },
+      { text: "Just sorting a couple work things. Putting my phone away so we can relax.", style: "Secure" },
+    ],
+  },
+  {
+    id: "scenario_05_distance",
+    sender: "Partner",
+    context: "After a rough week",
+    message: "I feel like you've been distant lately. Are we okay?",
+    options: [
+      { text: "We are, I just need some quiet space right now.", style: "Avoidant" },
+      { text: "Of course — sorry if I seemed distant. Let's meet today.", style: "Anxious" },
+      { text: "Yeah, just a heavy week catching up. Happy to talk about it.", style: "Secure" },
+    ],
+  },
+];
+
+export function getLocalizedPressureScenario(
+  scenario: PressureScenario,
+  locale: AppLocale = "sk",
+): PressureScenario {
+  if (locale === "sk") return scenario;
+  const list = locale === "cs" ? PRESSURE_SCENARIOS_CS : PRESSURE_SCENARIOS_EN;
+  return list.find((item) => item.id === scenario.id) ?? scenario;
+}
+
 export function pickPressureScenario(
   excluded: string[] = [],
   previousId?: string,
@@ -116,6 +243,7 @@ export function PressureTest({
   onDone: (result: PressureTestResult) => void;
 }) {
   const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
   const haptic = useHaptic();
   const hapticRef = useRef(haptic);
   useEffect(() => {
@@ -127,6 +255,7 @@ export function PressureTest({
   const lastTickRef = useRef<number>(0);
 
   const [scenario, setScenario] = useState(() => pickPressureScenario(excludeScenarioIds));
+  const localizedScenario = getLocalizedPressureScenario(scenario, locale);
   const [showIntro, setShowIntro] = useState(true);
   const [isTyping, setIsTyping] = useState(true);
   const [timeLeft, setTimeLeft] = useState(PRESSURE_TIME_LIMIT_SECONDS);
@@ -206,7 +335,7 @@ export function PressureTest({
     return (
       <View style={cardStyle}>
         <Text style={{ color: palette.accentInk, fontFamily: typography.strong, fontSize: 14 }}>
-          Spontánna reakcia · 3 z 3
+          {t("Spontánna reakcia · 3 z 3", "Spontánní reakce · 3 z 3", "Instinct check · 3 of 3")}
         </Text>
         <Text
           accessibilityRole="header"
@@ -218,7 +347,7 @@ export function PressureTest({
             lineHeight: 35,
           }}
         >
-          Ako odpovieš na správu?
+          {t("Ako odpovieš na správu?", "Jak odpovíš na zprávu?", "How would you reply?")}
         </Text>
         <Text
           style={{
@@ -228,7 +357,11 @@ export function PressureTest({
             lineHeight: 22,
           }}
         >
-          Predstav si, že ti píše niekto blízky. Vyber odpoveď, ktorá ti napadne ako prvá.
+          {t(
+            "Predstav si, že ti píše niekto blízky. Vyber odpoveď, ktorá ti napadne ako prvá.",
+            "Představ si, že ti píše někdo blízký. Vyber odpověď, která tě napadne jako první.",
+            "Picture someone close texting you. Pick the reply that comes to mind first.",
+          )}
         </Text>
         <View
           style={{
@@ -246,13 +379,16 @@ export function PressureTest({
               lineHeight: 19,
             }}
           >
-            Od zobrazenia správy máš {PRESSURE_TIME_LIMIT_SECONDS} sekúnd. Ak čas vyprší, dostaneš
-            inú situáciu.
+            {t(
+              `Od zobrazenia správy máš ${PRESSURE_TIME_LIMIT_SECONDS} sekúnd. Ak čas vyprší, dostaneš inú situáciu.`,
+              `Od zobrazení zprávy máš ${PRESSURE_TIME_LIMIT_SECONDS} sekund. Pokud čas vyprší, dostaneš jinou situaci.`,
+              `You have ${PRESSURE_TIME_LIMIT_SECONDS} seconds once the message appears. If time runs out, you'll get a new scenario.`,
+            )}
           </Text>
         </View>
         <MotionPressable
           accessibilityRole="button"
-          accessibilityLabel="Zobraziť správu"
+          accessibilityLabel={t("Zobraziť správu", "Zobrazit zprávu", "Show message")}
           onPress={() => {
             haptic("tap");
             setShowIntro(false);
@@ -275,7 +411,7 @@ export function PressureTest({
               fontFamily: typography.strong,
             }}
           >
-            Zobraziť správu
+            {t("Zobraziť správu", "Zobrazit zprávu", "Show message")}
           </Text>
           <ArrowRight size={18} color={palette.accentForeground} />
         </MotionPressable>
@@ -297,7 +433,7 @@ export function PressureTest({
               lineHeight: 34,
             }}
           >
-            Čas vypršal
+            {t("Čas vypršal", "Čas vypršel", "Time's up")}
           </Text>
           <Text
             style={{
@@ -307,12 +443,16 @@ export function PressureTest({
               lineHeight: 22,
             }}
           >
-            Odpoveď sa nezaznamenala. Skús inú situáciu.
+            {t(
+              "Odpoveď sa nezaznamenala. Skús inú situáciu.",
+              "Odpověď se nezaznamenala. Zkus jinou situaci.",
+              "No answer was recorded. Try another scenario.",
+            )}
           </Text>
         </View>
         <MotionPressable
           accessibilityRole="button"
-          accessibilityLabel="Zobraziť inú situáciu"
+          accessibilityLabel={t("Zobraziť inú situáciu", "Zobrazit jinou situaci", "Try another scenario")}
           onPress={retry}
           style={{
             minHeight: 54,
@@ -330,7 +470,7 @@ export function PressureTest({
               fontFamily: typography.strong,
             }}
           >
-            Zobraziť inú situáciu
+            {t("Zobraziť inú situáciu", "Zobrazit jinou situaci", "Try another scenario")}
           </Text>
         </MotionPressable>
       </View>
@@ -355,9 +495,9 @@ export function PressureTest({
       >
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ color: palette.accentInk, fontFamily: typography.strong, fontSize: 14 }}>
-            Spontánna reakcia · 3 z 3
+            {t("Spontánna reakcia · 3 z 3", "Spontánní reakce · 3 z 3", "Instinct check · 3 of 3")}
           </Text>
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>{scenario.context}</Text>
+          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>{localizedScenario.context}</Text>
         </View>
         <Text
           accessibilityLiveRegion="polite"
@@ -368,13 +508,15 @@ export function PressureTest({
             fontVariant: ["tabular-nums"],
           }}
         >
-          {isTyping ? "prichádza správa…" : `${Math.ceil(timeLeft)} s`}
+          {isTyping
+            ? t("prichádza správa…", "přichází zpráva…", "message incoming…")
+            : `${Math.ceil(timeLeft)} s`}
         </Text>
       </View>
 
       <View
         accessibilityRole="progressbar"
-        accessibilityLabel="Zostávajúci čas"
+        accessibilityLabel={t("Zostávajúci čas", "Zbývající čas", "Time left")}
         accessibilityValue={{
           min: 0,
           max: PRESSURE_TIME_LIMIT_SECONDS,
@@ -427,10 +569,12 @@ export function PressureTest({
             <Text
               style={{ color: palette.foreground, fontSize: 15, fontFamily: typography.strong }}
             >
-              {scenario.sender}
+              {localizedScenario.sender}
             </Text>
             <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
-              {isTyping ? "píše správu…" : "práve teraz"}
+              {isTyping
+                ? t("píše správu…", "píše zprávu…", "typing…")
+                : t("práve teraz", "právě teď", "just now")}
             </Text>
           </View>
         </View>
@@ -463,18 +607,20 @@ export function PressureTest({
                 letterSpacing: -0.4,
               }}
             >
-              „{scenario.message}“
+              „{localizedScenario.message}“
             </Text>
           )}
         </View>
       </View>
 
       <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
-        {isTyping ? "Počkaj na správu…" : "Ťuknutím odošleš vybranú odpoveď."}
+        {isTyping
+          ? t("Počkaj na správu…", "Počkej na zprávu…", "Wait for the message…")
+          : t("Ťuknutím odošleš vybranú odpoveď.", "Klepnutím odešleš vybranou odpověď.", "Tap to send your reply.")}
       </Text>
 
       <View style={{ gap: 10 }}>
-        {scenario.options.map((option) => (
+        {localizedScenario.options.map((option) => (
           <Pressable
             key={option.style}
             accessibilityRole="button"

@@ -3,30 +3,25 @@ import { X } from "lucide-react-native";
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  CONTACT_BODY,
-  COOKIES_BODY,
-  PRIVACY_BODY,
-  TERMS_BODY,
-  type LegalSection,
-} from "@antidote/shared";
+import { getLegalContent, type LegalDocKey } from "@antidote/shared";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
 
-const DOCS: Record<string, { title: string; body: LegalSection[] }> = {
-  privacy: { title: "Ochrana súkromia", body: PRIVACY_BODY },
-  terms: { title: "Podmienky používania", body: TERMS_BODY },
-  cookies: { title: "Cookies a úložisko", body: COOKIES_BODY },
-  contact: { title: "Kontakt a podpora", body: CONTACT_BODY },
-};
+const VALID_DOCS = new Set<LegalDocKey>(["privacy", "terms", "cookies", "contact"]);
 
 export default function LegalModalScreen() {
   const { doc } = useLocalSearchParams<{ doc: string }>();
   const router = useRouter();
   const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
   const insets = useSafeAreaInsets();
-  const entry = DOCS[typeof doc === "string" ? doc : "privacy"] ?? DOCS.privacy;
+  const docKey: LegalDocKey =
+    typeof doc === "string" && VALID_DOCS.has(doc as LegalDocKey)
+      ? (doc as LegalDocKey)
+      : "privacy";
+  const entry = getLegalContent(docKey, locale);
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
@@ -47,7 +42,7 @@ export default function LegalModalScreen() {
         </Text>
         <Pressable
           onPress={() => router.back()}
-          accessibilityLabel="Zavrieť"
+          accessibilityLabel={t("Zavrieť", "Zavřít", "Close")}
           style={{
             width: 36,
             height: 36,

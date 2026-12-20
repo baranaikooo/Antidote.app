@@ -11,6 +11,7 @@ import { useReducedMotion } from "react-native-reanimated";
 import { ThreadVoicePlayer } from "@/components/thread-voice-player";
 import { useMicrophonePermission } from "@/lib/use-microphone-permission";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
@@ -54,9 +55,9 @@ export function VoiceRecorderBox({
   initialUri = null,
   initialDuration = 0,
   sending = false,
-  submitLabel = "Odoslať",
-  recordingLabel = "Nahrávam",
-  previewLabel = "Hlasovka",
+  submitLabel,
+  recordingLabel,
+  previewLabel,
   autoStart = false,
   onRecordingChange,
   onDraftChange,
@@ -64,6 +65,10 @@ export function VoiceRecorderBox({
   onCancel,
 }: Props) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
+  const resolvedSubmitLabel = submitLabel ?? t("Odoslať", "Odeslat", "Send");
+  const resolvedRecordingLabel = recordingLabel ?? t("Nahrávam", "Nahrávám", "Recording");
+  const resolvedPreviewLabel = previewLabel ?? t("Hlasovka", "Hlasovka", "Voice note");
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
   const microphone = useMicrophonePermission();
@@ -139,7 +144,13 @@ export function VoiceRecorderBox({
       if (mounted.current) recorder.record();
     } catch {
       haptic("error");
-      setErrorMsg("Nahrávanie sa nepodarilo spustiť. Skús to znova.");
+      setErrorMsg(
+        t(
+          "Nahrávanie sa nepodarilo spustiť. Skús to znova.",
+          "Nahrávání se nepodařilo spustit. Zkus to znovu.",
+          "Could not start recording. Try again.",
+        ),
+      );
       await setAudioModeAsync(playbackMode).catch(() => {});
       recordingMode.current = false;
     } finally {
@@ -166,12 +177,24 @@ export function VoiceRecorderBox({
         try {
           onDraftChange?.({ uri: recorder.uri, duration: length });
         } catch {
-          setErrorMsg("Nahrávku sa nepodarilo uložiť do zariadenia. Môžeš ju ešte odoslať.");
+          setErrorMsg(
+            t(
+              "Nahrávku sa nepodarilo uložiť do zariadenia. Môžeš ju ešte odoslať.",
+              "Nahrávku se nepodařilo uložit do zařízení. Můžeš ji ještě odeslat.",
+              "Could not save draft locally. You can still send it.",
+            ),
+          );
         }
       }
     } catch {
       haptic("error");
-      setErrorMsg("Nahrávanie sa prerušilo. Skús to znova.");
+      setErrorMsg(
+        t(
+          "Nahrávanie sa prerušilo. Skús to znova.",
+          "Nahrávání se přerušilo. Zkus to znovu.",
+          "Recording was interrupted. Try again.",
+        ),
+      );
     } finally {
       await setAudioModeAsync(playbackMode).catch(() => {});
       recordingMode.current = false;
@@ -226,7 +249,7 @@ export function VoiceRecorderBox({
             key={uri}
             id={uri}
             url={uri}
-            label={previewLabel}
+            label={resolvedPreviewLabel}
             duration={duration}
             peaks={peaks}
             active={!sending}
@@ -237,7 +260,7 @@ export function VoiceRecorderBox({
             {onCancel && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Zavrieť"
+                accessibilityLabel={t("Zavrieť", "Zavřít", "Close")}
                 disabled={sending}
                 onPress={onCancel}
                 style={{
@@ -252,7 +275,7 @@ export function VoiceRecorderBox({
             )}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Zahodiť nahrávku"
+              accessibilityLabel={t("Zahodiť nahrávku", "Zahodit nahrávku", "Discard recording")}
               disabled={sending}
               style={{ ...button, width: 44, paddingHorizontal: 0, backgroundColor: palette.muted }}
               onPress={() => {
@@ -263,7 +286,13 @@ export function VoiceRecorderBox({
                   setDuration(0);
                   setErrorMsg(null);
                 } catch {
-                  setErrorMsg("Nahrávku sa nepodarilo zahodiť. Skús to znova.");
+                  setErrorMsg(
+                    t(
+                      "Nahrávku sa nepodarilo zahodiť. Skús to znova.",
+                      "Nahrávku se nepodařilo zahodit. Zkus to znovu.",
+                      "Could not discard recording. Try again.",
+                    ),
+                  );
                 }
               }}
             >
@@ -271,7 +300,11 @@ export function VoiceRecorderBox({
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={sending ? "Odosielam…" : submitLabel}
+              accessibilityLabel={
+                sending
+                  ? t("Odosielam…", "Odesílám…", "Sending…")
+                  : resolvedSubmitLabel
+              }
               disabled={sending}
               style={{ ...button, flex: 1, backgroundColor: palette.accent }}
               onPress={() => void onSubmit(uri, duration)}
@@ -283,7 +316,7 @@ export function VoiceRecorderBox({
                   <Text
                     style={{ color: palette.accentForeground, fontFamily: typography.strong, flexShrink: 1 }}
                   >
-                    {submitLabel}
+                    {resolvedSubmitLabel}
                   </Text>
                   <Send size={16} color={palette.accentForeground} />
                 </>
@@ -308,7 +341,7 @@ export function VoiceRecorderBox({
                 accessibilityLiveRegion="polite"
                 style={{ color: palette.accentInk, fontFamily: typography.strong }}
               >
-                {recordingLabel}
+                {resolvedRecordingLabel}
               </Text>
             </View>
             <Text style={{ color: palette.foreground, fontVariant: ["tabular-nums"] }}>
@@ -318,12 +351,16 @@ export function VoiceRecorderBox({
           <View
             accessible
             accessibilityRole="progressbar"
-            accessibilityLabel="Čas nahrávania"
+            accessibilityLabel={t("Čas nahrávania", "Čas nahrávání", "Recording time")}
             accessibilityValue={{
               min: 0,
               now: elapsed,
               max: maxSeconds,
-              text: `${elapsed} z ${maxSeconds} sekúnd`,
+              text: t(
+                `${elapsed} z ${maxSeconds} sekúnd`,
+                `${elapsed} z ${maxSeconds} sekund`,
+                `${elapsed} of ${maxSeconds} seconds`,
+              ),
             }}
             style={{
               height: 4,
@@ -376,7 +413,7 @@ export function VoiceRecorderBox({
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Zahodiť nahrávanie"
+              accessibilityLabel={t("Zahodiť nahrávanie", "Zahodit nahrávání", "Discard recording")}
               disabled={recordingSetup}
               style={{ ...button, width: 44, paddingHorizontal: 0, backgroundColor: palette.muted }}
               onPress={() => void finishRecording(false)}
@@ -385,14 +422,14 @@ export function VoiceRecorderBox({
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Zastaviť nahrávanie"
+              accessibilityLabel={t("Zastaviť nahrávanie", "Zastavit nahrávání", "Stop recording")}
               disabled={recordingSetup}
               style={{ ...button, flex: 1, backgroundColor: palette.accent }}
               onPress={() => void finishRecording(true)}
             >
               <Square size={14} color={palette.accentForeground} fill={palette.accentForeground} />
               <Text style={{ color: palette.accentForeground, fontFamily: typography.strong, flexShrink: 1 }}>
-                Hotovo
+                {t("Hotovo", "Hotovo", "Done")}
               </Text>
             </Pressable>
           </View>
@@ -401,7 +438,11 @@ export function VoiceRecorderBox({
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={microphone.blocked ? "Otvoriť nastavenia" : "Nahrať hlasovku"}
+            accessibilityLabel={
+              microphone.blocked
+                ? t("Otvoriť nastavenia", "Otevřít nastavení", "Open settings")
+                : t("Nahrať hlasovku", "Nahrát hlasovku", "Record voice note")
+            }
             disabled={recordingSetup}
             onPress={() => void (microphone.blocked ? microphone.openSettings() : startRecording())}
             style={{
@@ -416,7 +457,9 @@ export function VoiceRecorderBox({
               <>
                 <Mic size={18} color={palette.accentForeground} />
                 <Text style={{ color: palette.accentForeground, fontFamily: typography.strong, flexShrink: 1 }}>
-                  {microphone.blocked ? "Otvoriť nastavenia" : "Nahrať"}
+                  {microphone.blocked
+                    ? t("Otvoriť nastavenia", "Otevřít nastavení", "Open settings")
+                    : t("Nahrať", "Nahrát", "Record")}
                 </Text>
               </>
             )}
@@ -424,7 +467,7 @@ export function VoiceRecorderBox({
           {onCancel && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Zavrieť"
+              accessibilityLabel={t("Zavrieť", "Zavřít", "Close")}
               disabled={recordingSetup}
               onPress={onCancel}
               style={{ ...button, width: 44, paddingHorizontal: 0, backgroundColor: palette.muted }}

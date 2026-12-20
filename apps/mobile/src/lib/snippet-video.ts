@@ -2,12 +2,20 @@ import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { createVideoPlayer } from "expo-video";
 import { Platform } from "react-native";
-import { SNIPPET_MAX_BYTES, SNIPPET_SECONDS, SNIPPET_SIZE_MESSAGE } from "./snippet-video-limits";
+import { pickLocaleText, type AppLocale } from "@antidote/shared";
+import { getSnippetSizeMessage, SNIPPET_MAX_BYTES, SNIPPET_SECONDS } from "./snippet-video-limits";
 
 const MAX_DURATION_MS = SNIPPET_SECONDS * 1000 + 500;
 
-async function readDurationMs(uri: string): Promise<number> {
-  const failure = new Error("Nepodarilo sa overiť dĺžku videa. Skús vybrať iný klip.");
+async function readDurationMs(uri: string, locale: AppLocale = "sk"): Promise<number> {
+  const failure = new Error(
+    pickLocaleText(
+      locale,
+      "Nepodarilo sa overiť dĺžku videa. Skús vybrať iný klip.",
+      "Nepodařilo se ověřit délku videa. Zkus vybrat jiný klip.",
+      "Could not verify the video length. Try another clip.",
+    ),
+  );
   if (Platform.OS === "web") {
     const video = document.createElement("video");
     let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -54,7 +62,7 @@ async function readDurationMs(uri: string): Promise<number> {
   }
 }
 
-export async function pickSnippetVideo(): Promise<string | null> {
+export async function pickSnippetVideo(locale: AppLocale = "sk"): Promise<string | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["videos"],
     videoExportPreset: ImagePicker.VideoExportPreset.Passthrough,
@@ -65,12 +73,28 @@ export async function pickSnippetVideo(): Promise<string | null> {
   if (!asset) return null;
   const bytes =
     asset.fileSize ?? (Platform.OS === "web" ? asset.file?.size : new File(asset.uri).size);
-  if (bytes != null && bytes > SNIPPET_MAX_BYTES) throw new Error(SNIPPET_SIZE_MESSAGE);
+  if (bytes != null && bytes > SNIPPET_MAX_BYTES) throw new Error(getSnippetSizeMessage(locale));
   const duration =
-    asset.duration && asset.duration > 0 ? asset.duration : await readDurationMs(asset.uri);
+    asset.duration && asset.duration > 0 ? asset.duration : await readDurationMs(asset.uri, locale);
   if (!Number.isFinite(duration) || duration <= 0) {
-    throw new Error("Nepodarilo sa overiť dĺžku videa. Skús vybrať iný klip.");
+    throw new Error(
+      pickLocaleText(
+        locale,
+        "Nepodarilo sa overiť dĺžku videa. Skús vybrať iný klip.",
+        "Nepodařilo se ověřit délku videa. Zkus vybrat jiný klip.",
+        "Could not verify the video length. Try another clip.",
+      ),
+    );
   }
-  if (duration > MAX_DURATION_MS) throw new Error("Vyber video dlhé najviac 3 sekundy.");
+  if (duration > MAX_DURATION_MS) {
+    throw new Error(
+      pickLocaleText(
+        locale,
+        "Vyber video dlhé najviac 3 sekundy.",
+        "Vyber video dlouhé nejvýše 3 sekundy.",
+        "Choose a video up to 3 seconds long.",
+      ),
+    );
+  }
   return asset.uri;
 }

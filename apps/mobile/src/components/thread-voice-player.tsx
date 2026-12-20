@@ -9,6 +9,7 @@ import { Check, Pause, Play } from "lucide-react-native";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Platform, Pressable, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { useAppLocale } from "@/lib/locale-context";
 import { kv } from "@/lib/storage";
 import { signChatVoice } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
@@ -60,6 +61,7 @@ export function ThreadHistoryVoice({
   ...props
 }: Omit<Props, "onReload"> & { userId: string; path?: string }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const signedUrl = useQuery({
     queryKey: ["thread-voice", userId, path],
     queryFn: () => signChatVoice(path!),
@@ -89,10 +91,10 @@ export function ThreadHistoryVoice({
       <ThreadVoiceWaveformPreview id={id} color={palette.mutedForeground} />
       <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
         {signedUrl.isError
-          ? "Načítať hlasovku znova"
+          ? t("Načítať hlasovku znova", "Načíst hlasovku znovu", "Reload voice note")
           : path
-            ? "Načítavam hlasovku…"
-            : "Hlasovka nie je dostupná"}
+            ? t("Načítavam hlasovku…", "Načítám hlasovku…", "Loading voice note…")
+            : t("Hlasovka nie je dostupná", "Hlasovka není dostupná", "Voice note unavailable")}
       </Text>
     </Pressable>
   );
@@ -111,6 +113,7 @@ export function ThreadVoicePlayer({
   onReload,
 }: Props) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const haptic = useHaptic();
   const [initialSource] = useState(url);
   const loadedSource = useRef(initialSource);
@@ -290,7 +293,11 @@ export function ThreadVoicePlayer({
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={playing ? `Pozastaviť · ${label}` : `Prehrať · ${label}`}
+          accessibilityLabel={
+            playing
+              ? t(`Pozastaviť · ${label}`, `Pozastavit · ${label}`, `Pause · ${label}`)
+              : t(`Prehrať · ${label}`, `Přehrát · ${label}`, `Play · ${label}`)
+          }
           onPress={() => {
             if (playing) {
               haptic("tap");
@@ -315,7 +322,7 @@ export function ThreadVoicePlayer({
         <View {...pan.panHandlers} style={{ flex: 1 }}>
           <Pressable
             accessibilityRole="adjustable"
-            accessibilityLabel={`Priebeh · ${label}`}
+            accessibilityLabel={t(`Priebeh · ${label}`, `Průběh · ${label}`, `Progress · ${label}`)}
             accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
             accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
             onAccessibilityAction={(event) =>
@@ -345,7 +352,11 @@ export function ThreadVoicePlayer({
         {!preview && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Rýchlosť prehrávania · ${speed}×`}
+            accessibilityLabel={t(
+              `Rýchlosť prehrávania · ${speed}×`,
+              `Rychlost přehrávání · ${speed}×`,
+              `Playback speed · ${speed}×`,
+            )}
             onPress={() => {
               const next: 1 | 1.25 | 1.5 = speed === 1 ? 1.25 : speed === 1.25 ? 1.5 : 1;
               player.setPlaybackRate(next);
@@ -379,7 +390,8 @@ export function ThreadVoicePlayer({
         <Text style={{ color: palette.mutedForeground, flex: 1, fontSize: 12 }}>{label}</Text>
         {received && (listened || status.didJustFinish) && (
           <Text style={{ color: palette.accentInk, fontSize: 11 }}>
-            <Check size={11} color={palette.accentInk} /> vypočuté
+            <Check size={11} color={palette.accentInk} />{" "}
+            {t("vypočuté", "poslechnuto", "listened")}
           </Text>
         )}
         <Text
@@ -391,7 +403,11 @@ export function ThreadVoicePlayer({
       </View>
       {(failed || status.error) && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 12 }}>
-          Hlasovú správu sa nepodarilo prehrať. Skús to znova.
+          {t(
+            "Hlasovú správu sa nepodarilo prehrať. Skús to znova.",
+            "Hlasovou zprávu se nepodařilo přehrát. Zkus to znovu.",
+            "Could not play voice message. Try again.",
+          )}
         </Text>
       )}
     </View>

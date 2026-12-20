@@ -31,7 +31,20 @@ vi.mock("expo-camera", async () => {
     useMicrophonePermissions: () => [mocks.micPerm, mocks.requestMicPerm, mocks.getMicPerm],
   };
 });
-vi.mock("expo-file-system", () => ({ File: class { size = 1; } }));
+vi.mock("expo-file-system", () => ({
+  Directory: class {
+    exists = false;
+    create() {}
+  },
+  File: class {
+    size = 1;
+    exists = false;
+    extension = "";
+    copy() {}
+    delete() {}
+  },
+  Paths: { document: "/mock-document" },
+}));
 vi.mock("expo-video", async () => {
   const React = await import("react");
   return {

@@ -163,16 +163,20 @@ vi.mock("react-native-worklets", () => ({
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-vi.mock("@antidote/shared", () => ({
-  ARCHETYPES: { ANALYTIK: { label: "Analytik" } },
-  PRIORITY_CATEGORIES: [{ id: "rodina", label: "Rodina" }],
-  REFLECTION_MAX_LENGTH: 200,
-  REFLECTION_QUESTION: "Otázka",
-  orbSeedFor: () => ({ archetype: "ANALYTIK" }),
-  priorityDistributionFromPercentages: (p: Record<string, number>) => p,
-  readSituationScores: (scores: number[]) => scores,
-  scaleSituationWeight: (w: number) => w,
-}));
+vi.mock("@antidote/shared", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@antidote/shared")>();
+  return {
+    ...actual,
+    ARCHETYPES: { ANALYTIK: { label: "Analytik" } },
+    PRIORITY_CATEGORIES: [{ id: "rodina", label: "Rodina" }],
+    REFLECTION_MAX_LENGTH: 200,
+    REFLECTION_QUESTION: "Otázka",
+    orbSeedFor: () => ({ archetype: "ANALYTIK" }),
+    priorityDistributionFromPercentages: (p: Record<string, number>) => p,
+    readSituationScores: (scores: number[]) => scores,
+    scaleSituationWeight: (w: number) => w,
+  };
+});
 vi.mock("@/components/motion-pressable", () => ({
   MotionPressable: ({
     children,
@@ -194,9 +198,7 @@ vi.mock("@/components/music-sheet", () => ({ MusicSheet: () => null }));
 vi.mock("@/components/nebula-orb", () => ({ NebulaOrb: () => null }));
 vi.mock("@/components/profile-card-details", () => ({
   ProfileSong: () => null,
-  VoiceIntroPlayer: () => null,
 }));
-vi.mock("@/components/voice-intro-drawer", () => ({ VoiceIntroDrawer: () => null }));
 vi.mock("@/components/priority-bankroll", () => ({
   priorityDraftKey: (id: string) => `prio:${id}`,
   PriorityBankroll: ({ onConfirm }: { onConfirm: (values: Record<string, number>) => void }) => (
@@ -275,8 +277,6 @@ vi.mock("@/lib/startup-permissions", () => ({ useDetectedLocation: () => null })
 vi.mock("@/lib/snippet-video", () => ({ pickSnippetVideo: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({
   deleteSnippetVideo: vi.fn(),
-  removeProfileVoiceIntro: vi.fn(),
-  saveProfileVoiceIntroFile: vi.fn(),
   saveSnippetVideo: vi.fn().mockResolvedValue("user-1/0.mp4"),
   saveUserProfile: (...args: unknown[]) => mocks.saveUserProfile(...args),
 }));
@@ -367,7 +367,7 @@ describe("OnboardingScreen", () => {
   it("shows the video phase upfront and lets a user continue right after one video", async () => {
     const firstView = render(<OnboardingScreen userId="user-1" />);
     expect(screen.getByText("Profil")).toBeTruthy();
-    expect(screen.getByText("Video a hlas")).toBeTruthy();
+    expect(screen.getByText("Video a hudba")).toBeTruthy();
     expect(screen.getByText("Otázky")).toBeTruthy();
     firstView.unmount();
 
@@ -392,7 +392,7 @@ describe("OnboardingScreen", () => {
     });
 
     fireEvent.click(screen.getByLabelText("Pokračovať"));
-    await screen.findByText("Tvoj hlas a hudba");
+    await screen.findByText("Tvoja hudba");
   });
 
   it("runs PressureTest after PriorityBankroll and saves attachment results on completion", async () => {

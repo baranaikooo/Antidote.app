@@ -1,9 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { pickLocaleText, type AppLocale } from "@antidote/shared";
 import { supabase } from "./supabase";
 
 export const pauseNotice =
   "Pozastavujem objavovanie nových ľudí. Chcem ti venovať viac času a lepšie ťa spoznať.";
 export const resumeNotice = "Obnovujem objavovanie nových ľudí.";
+
+export function getPauseNotice(locale: AppLocale = "sk") {
+  return pickLocaleText(
+    locale,
+    pauseNotice,
+    "Pozastavuji objevování nových lidí. Chci ti věnovat víc času a líp tě poznat.",
+    "I'm pausing discovery of new people. I want to give you more time and get to know you better.",
+  );
+}
+
+export function getResumeNotice(locale: AppLocale = "sk") {
+  return pickLocaleText(
+    locale,
+    resumeNotice,
+    "Obnovuji objevování nových lidí.",
+    "I'm resuming discovery of new people.",
+  );
+}
 
 export function useDiscoveryPause(userId: string | undefined, enabled = true) {
   const client = useQueryClient();

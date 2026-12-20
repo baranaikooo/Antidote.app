@@ -4,6 +4,7 @@ import { ImageIcon, RotateCw } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
+import { useAppLocale } from "@/lib/locale-context";
 import { signChatImage } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { Radius } from "@/theme";
@@ -28,6 +29,7 @@ export function ThreadPhoto({
   onLongPress: (source: ImageSource) => void;
 }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const reduceMotion = useReducedMotion();
   const [failedUri, setFailedUri] = useState<string>();
   const [useRemote, setUseRemote] = useState(false);
@@ -60,7 +62,11 @@ export function ThreadPhoto({
     return (
       <Pressable
         accessibilityRole={failed ? "button" : "image"}
-        accessibilityLabel={failed ? "Znova načítať fotku" : "Fotka sa načítava"}
+        accessibilityLabel={
+          failed
+            ? t("Znova načítať fotku", "Znovu načíst fotku", "Reload photo")
+            : t("Fotka sa načítava", "Fotka se načítá", "Loading photo")
+        }
         accessibilityState={{ busy: !failed || retrying }}
         disabled={!failed || retrying}
         onPress={() => {
@@ -79,7 +85,9 @@ export function ThreadPhoto({
         {failed && !retrying ? (
           <>
             <RotateCw size={18} color={palette.mutedForeground} />
-            <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>Skúsiť znova</Text>
+            <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+              {t("Skúsiť znova", "Zkusit znovu", "Try again")}
+            </Text>
           </>
         ) : (
           <ImageIcon size={20} color={palette.mutedForeground} />
@@ -91,7 +99,11 @@ export function ThreadPhoto({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={uploading ? "Fotka sa odosiela" : "Zväčšiť fotku"}
+      accessibilityLabel={
+        uploading
+          ? t("Fotka sa odosiela", "Fotka se odesílá", "Sending photo")
+          : t("Zväčšiť fotku", "Zvětšit fotku", "Zoom photo")
+      }
       accessibilityState={{ busy: uploading }}
       onPress={() => onPreview(source)}
       onLongPress={uploading ? undefined : () => onLongPress(source)}
@@ -120,7 +132,9 @@ export function ThreadPhoto({
             paddingVertical: 5,
           }}
         >
-          <Text style={{ color: palette.foreground, fontSize: 12 }}>Odosiela sa…</Text>
+          <Text style={{ color: palette.foreground, fontSize: 12 }}>
+            {t("Odosiela sa…", "Odesílá se…", "Sending…")}
+          </Text>
         </View>
       )}
     </Pressable>

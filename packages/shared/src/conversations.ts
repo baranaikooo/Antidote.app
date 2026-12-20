@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { pickLocaleText, type AppLocale } from "./locale";
 
 export { REFLECTION_MAX_LENGTH, REFLECTION_QUESTION } from "./profile-customization";
 
@@ -7,6 +8,24 @@ export const REPORT_REASONS = {
   spam: "Spam alebo falošný profil",
   other: "Iný dôvod",
 } as const;
+
+export function getReportReasons(locale: AppLocale = "sk"): Record<ReportReason, string> {
+  return {
+    harassment: pickLocaleText(
+      locale,
+      REPORT_REASONS.harassment,
+      "Obtěžování nebo nevhodné chování",
+      "Harassment or inappropriate behavior",
+    ),
+    spam: pickLocaleText(
+      locale,
+      REPORT_REASONS.spam,
+      "Spam nebo falešný profil",
+      "Spam or fake profile",
+    ),
+    other: pickLocaleText(locale, REPORT_REASONS.other, "Jiný důvod", "Other reason"),
+  };
+}
 
 export type ReportReason = keyof typeof REPORT_REASONS;
 export type ConversationChoice = "share" | "withdraw" | "close" | ReportReason;

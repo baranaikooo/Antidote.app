@@ -1,9 +1,10 @@
 import * as Location from "expo-location";
 import React, { createContext, use, useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { haversineKm, type UserProfile } from "@antidote/shared";
+import { haversineKm, pickLocaleText, type AppLocale, type UserProfile } from "@antidote/shared";
 import { PermissionPrimer } from "@/components/permission-primer";
 import { useAuth } from "@/lib/auth-context";
+import { useAppLocale } from "@/lib/locale-context";
 import {
   acceptNotificationPrimer,
   dismissNotificationPrimer,
@@ -19,8 +20,15 @@ type DetectedLocation = { coords: Coords; city: string };
 type AccountLocation = DetectedLocation & { userId: string };
 
 export class LocationPermissionBlockedError extends Error {
-  constructor() {
-    super("Prístup k polohe je v nastaveniach zablokovaný.");
+  constructor(locale: AppLocale = "sk") {
+    super(
+      pickLocaleText(
+        locale,
+        "Prístup k polohe je v nastaveniach zablokovaný.",
+        "Přístup k poloze je v nastavení zablokován.",
+        "Location access is blocked in settings.",
+      ),
+    );
     this.name = "LocationPermissionBlockedError";
   }
 }
@@ -52,6 +60,7 @@ async function currentLocation(): Promise<DetectedLocation> {
 
 export function StartupPermissions({ children }: { children: React.ReactNode }) {
   const { ready, user, profile, setProfile } = useAuth();
+  const { locale, t } = useAppLocale();
   const userId = user?.id;
   const profileRef = useRef(profile);
   const accountRef = useRef(userId);
@@ -80,13 +89,21 @@ export function StartupPermissions({ children }: { children: React.ReactNode }) 
           ...(city ? { city } : {}),
         })
         .eq("id", id);
-      if (error) throw new Error("Polohu sa nepodarilo uložiť. Skús to znova.");
+      if (error) {
+        throw new Error(
+          t(
+            "Polohu sa nepodarilo uložiť. Skús to znova.",
+            "Polohu se nepodařilo uložit. Zkus to znovu.",
+            "Could not save location. Try again.",
+          ),
+        );
+      }
       setProfile((previous) =>
         previous?.id === id ? { ...previous, coords, ...(city ? { city } : {}) } : previous,
       );
       return true;
     },
-    [setProfile],
+    [setProfile, t],
   );
 
   const syncLocation = useCallback(
@@ -100,19 +117,39 @@ export function StartupPermissions({ children }: { children: React.ReactNode }) 
   );
 
   const refresh = useCallback(async () => {
-    if (!userId) throw new Error("Na aktualizáciu polohy sa najprv prihlás.");
+    if (!userId) {
+      throw new Error(
+        t(
+          "Na aktualizáciu polohy sa najprv prihlás.",
+          "Pro aktualizaci polohy se nejdřív přihlas.",
+          "Sign in first to update your location.",
+        ),
+      );
+    }
     const permission = await Location.requestForegroundPermissionsAsync().catch(() => {
-      throw new Error("Prístup k polohe sa nepodarilo zistiť. Skús to znova.");
+      throw new Error(
+        t(
+          "Prístup k polohe sa nepodarilo zistiť. Skús to znova.",
+          "Přístup k poloze se nepodařilo zjistit. Zkus to znovu.",
+          "Could not check location access. Try again.",
+        ),
+      );
     });
     setLocationGranted(permission.granted);
     if (!permission.granted) {
-      if (permission.canAskAgain === false) throw new LocationPermissionBlockedError();
-      throw new Error("Prístup k polohe nebol povolený.");
+      if (permission.canAskAgain === false) throw new LocationPermissionBlockedError(locale);
+      throw new Error(
+        t(
+          "Prístup k polohe nebol povolený.",
+          "Přístup k poloze nebyl povolen.",
+          "Location access was not granted.",
+        ),
+      );
     }
     kv.set(LOCATION_PRIMER_KEY, "granted");
     setLocationOpenFor(undefined);
     await syncLocation(userId);
-  }, [syncLocation, userId]);
+  }, [locale, syncLocation, t, userId]);
 
   useEffect(() => {
     if (!ready) return;

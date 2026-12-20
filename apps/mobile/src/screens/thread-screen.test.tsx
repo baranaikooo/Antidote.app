@@ -301,15 +301,22 @@ vi.mock("react-native-svg", () => ({
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-vi.mock("@antidote/shared", () => ({
-  FEATURED_GIFS: [{ label: "Ukážkový GIF", url: "https://cdn.example/a.gif", previewUrl: "https://cdn.example/preview.gif" }],
-  MESSAGE_REACTION_EMOJIS: ["❤️"],
-  PRIORITY_CATEGORIES: [{ id: "rodina", label: "Rodina" }],
-  REPORT_REASONS: { spam: "Spam" },
-  isKlipyGif: () => false,
-  matchFeaturedGifs: () => [],
-  visibleProfileReflection: (raw?: string | null) => raw?.trim() || null,
-}));
+vi.mock("@antidote/shared", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@antidote/shared")>();
+  const gifs = [{ label: "Ukážkový GIF", url: "https://cdn.example/a.gif", previewUrl: "https://cdn.example/preview.gif" }];
+  return {
+    ...actual,
+    FEATURED_GIFS: gifs,
+    MESSAGE_REACTION_EMOJIS: ["❤️"],
+    PRIORITY_CATEGORIES: [{ id: "rodina", label: "Rodina" }],
+    REPORT_REASONS: { spam: "Spam" },
+    getReportReasons: () => ({ spam: "Spam" }),
+    getFeaturedGifs: () => gifs,
+    isKlipyGif: () => false,
+    matchFeaturedGifs: () => [],
+    visibleProfileReflection: (raw?: string | null) => raw?.trim() || null,
+  };
+});
 vi.mock("@antidote/shared/match-intro", () => ({
   introductionFor: () => null,
 }));

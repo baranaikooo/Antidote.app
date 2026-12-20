@@ -2,7 +2,7 @@ import type { User } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import React, { createContext, use, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
-import { normalizeLocaleMode, type UserProfile } from "@antidote/shared";
+import { normalizeLocaleMode, pickLocaleText, type UserProfile } from "@antidote/shared";
 import { useAppLocale } from "./locale-context";
 import {
   clearDeliveredNotifications,
@@ -96,7 +96,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const handleCallback = (url: string) => {
       void handleNativeAuthCallbackUrl(url).catch((error: unknown) => {
         if (active) {
-          setAuthError(error instanceof Error ? error.message : "Prihlásenie sa nedokončilo.");
+          setAuthError(
+            error instanceof Error
+              ? error.message
+              : pickLocaleText(
+                  localResolvedLocale.current,
+                  "Prihlásenie sa nedokončilo.",
+                  "Přihlášení se nedokončilo.",
+                  "Sign-in did not finish.",
+                ),
+          );
         }
       });
     };
@@ -186,7 +195,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       setAuthError(
-        err instanceof Error ? err.message : `Prihlásenie cez ${provider} zlyhalo. Skús to znova.`,
+        err instanceof Error
+          ? err.message
+          : pickLocaleText(
+              localResolvedLocale.current,
+              `Prihlásenie cez ${provider} zlyhalo. Skús to znova.`,
+              `Přihlášení přes ${provider} selhalo. Zkus to znovu.`,
+              `Sign-in with ${provider} failed. Try again.`,
+            ),
       );
     } finally {
       signInPending.current = false;

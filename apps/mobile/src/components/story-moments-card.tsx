@@ -41,6 +41,7 @@ import {
   stableVideoKey,
   toCachedVideoSource,
 } from "@/lib/snippet-video-limits";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
@@ -304,6 +305,7 @@ export function StoryMomentsCard({
   busy?: boolean;
 }) {
   const { palette, isDark } = useAppTheme();
+  const { t } = useAppLocale();
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
 
@@ -517,7 +519,9 @@ export function StoryMomentsCard({
 
   if (!items.length) {
     return (
-      <Text style={{ color: palette.mutedForeground }}>Na profile zatiaľ nemáš žiadne videá.</Text>
+      <Text style={{ color: palette.mutedForeground }}>
+        {t("Na profile zatiaľ nemáš žiadne videá.", "Na profilu zatím nemáš žádná videa.", "No videos on this profile yet.")}
+      </Text>
     );
   }
 
@@ -573,7 +577,7 @@ export function StoryMomentsCard({
                 ]}
               >
                 <Text accessibilityRole="alert" style={{ color: "#ffffff", textAlign: "center" }}>
-                  Moment sa nepodarilo načítať.
+                  {t("Moment sa nepodarilo načítať.", "Moment se nepodařilo načíst.", "Could not load moment.")}
                 </Text>
               </View>
             )}
@@ -587,7 +591,11 @@ export function StoryMomentsCard({
     <GestureDetector gesture={swipe} touchAction="pan-y">
       <View
         onLayout={handleCardLayout}
-        accessibilityLabel={`Profilové video ${activeIndex + 1}`}
+        accessibilityLabel={t(
+          `Profilové video ${activeIndex + 1}`,
+          `Profilové video ${activeIndex + 1}`,
+          `Profile video ${activeIndex + 1}`,
+        )}
         style={{
           width: "100%",
           maxWidth: isHero ? undefined : 400,
@@ -635,14 +643,14 @@ export function StoryMomentsCard({
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Predošlý moment"
+            accessibilityLabel={t("Predošlý moment", "Předchozí moment", "Previous moment")}
             onPress={goPrev}
             style={{ flex: 1 }}
           />
           {onPressCard ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Zobraziť profil"
+              accessibilityLabel={t("Zobraziť profil", "Zobrazit profil", "View profile")}
               onPress={onPressCard}
               style={{ flex: 1 }}
             />
@@ -651,7 +659,7 @@ export function StoryMomentsCard({
           )}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Nasledujúci moment"
+            accessibilityLabel={t("Nasledujúci moment", "Následující moment", "Next moment")}
             onPress={goNext}
             style={{ flex: 1 }}
           />
@@ -705,7 +713,11 @@ export function StoryMomentsCard({
                 textAlign: "center",
               }}
             >
-              {`Video ${activeIndex + 1} z ${items.length}`}
+              {t(
+                `Video ${activeIndex + 1} z ${items.length}`,
+                `Video ${activeIndex + 1} z ${items.length}`,
+                `Video ${activeIndex + 1} of ${items.length}`,
+              )}
             </Text>
             <Text
               pointerEvents="none"
@@ -717,7 +729,11 @@ export function StoryMomentsCard({
                 marginTop: 4,
               }}
             >
-              Ukáž tri sekundy zo svojho dňa.
+              {t(
+                "Ukáž tri sekundy zo svojho dňa.",
+                "Ukaž tři sekundy ze svého dne.",
+                "Show three seconds from your day.",
+              )}
             </Text>
             <View
               style={{
@@ -731,7 +747,11 @@ export function StoryMomentsCard({
               {onRecord && (
                 <MotionPressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Nahrať video ${activeItem.slot + 1} kamerou`}
+                  accessibilityLabel={t(
+                    `Nahrať video ${activeItem.slot + 1} kamerou`,
+                    `Nahrát video ${activeItem.slot + 1} kamerou`,
+                    `Record video ${activeItem.slot + 1} with camera`,
+                  )}
                   accessibilityState={{ disabled: busy }}
                   disabled={busy}
                   onPress={() => onRecord(activeItem.slot)}
@@ -756,14 +776,18 @@ export function StoryMomentsCard({
                       fontFamily: typography.strong,
                     }}
                   >
-                    Nahrať
+                    {t("Nahrať", "Nahrát", "Record")}
                   </Text>
                 </MotionPressable>
               )}
               {onUpload && (
                 <MotionPressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Nahrať video ${activeItem.slot + 1} z galérie`}
+                  accessibilityLabel={t(
+                    `Nahrať video ${activeItem.slot + 1} z galérie`,
+                    `Nahrát video ${activeItem.slot + 1} z galerie`,
+                    `Upload video ${activeItem.slot + 1} from gallery`,
+                  )}
                   accessibilityState={{ disabled: busy }}
                   disabled={busy}
                   onPress={() => onUpload(activeItem.slot)}
@@ -790,7 +814,7 @@ export function StoryMomentsCard({
                       fontFamily: typography.strong,
                     }}
                   >
-                    Z galérie
+                    {t("Z galérie", "Z galerie", "Gallery")}
                   </Text>
                 </MotionPressable>
               )}
@@ -817,8 +841,12 @@ export function StoryMomentsCard({
                 accessibilityRole="button"
                 accessibilityLabel={
                   isLead
-                    ? "Profilový videomoment"
-                    : `Nastaviť video ${activeItem.slot + 1} ako profilové`
+                    ? t("Profilový videomoment", "Profilový videomoment", "Featured profile video")
+                    : t(
+                        `Nastaviť video ${activeItem.slot + 1} ako profilové`,
+                        `Nastavit video ${activeItem.slot + 1} jako profilové`,
+                        `Set video ${activeItem.slot + 1} as featured`,
+                      )
                 }
                 accessibilityState={{ selected: isLead, disabled: busy }}
                 disabled={busy}
@@ -850,7 +878,11 @@ export function StoryMomentsCard({
             {onRecord && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Nahrať video ${activeItem.slot + 1} znova`}
+                accessibilityLabel={t(
+                  `Nahrať video ${activeItem.slot + 1} znova`,
+                  `Nahrát video ${activeItem.slot + 1} znovu`,
+                  `Re-record video ${activeItem.slot + 1}`,
+                )}
                 accessibilityState={{ disabled: busy }}
                 disabled={busy}
                 hitSlop={6}
@@ -873,7 +905,11 @@ export function StoryMomentsCard({
             {onRemove && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Odstrániť video ${activeItem.slot + 1}`}
+                accessibilityLabel={t(
+                  `Odstrániť video ${activeItem.slot + 1}`,
+                  `Odstranit video ${activeItem.slot + 1}`,
+                  `Remove video ${activeItem.slot + 1}`,
+                )}
                 accessibilityState={{ disabled: busy }}
                 disabled={busy}
                 hitSlop={6}
@@ -901,7 +937,7 @@ export function StoryMomentsCard({
           <>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Predošlý moment"
+              accessibilityLabel={t("Predošlý moment", "Předchozí moment", "Previous moment")}
               hitSlop={10}
               onPress={goPrev}
               style={{
@@ -926,7 +962,7 @@ export function StoryMomentsCard({
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Nasledujúci moment"
+              accessibilityLabel={t("Nasledujúci moment", "Následující moment", "Next moment")}
               hitSlop={10}
               onPress={goNext}
               style={{
@@ -1021,7 +1057,11 @@ export function StoryMomentsCard({
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={muted ? "Zapnúť zvuk" : "Vypnúť zvuk"}
+                accessibilityLabel={
+                  muted
+                    ? t("Zapnúť zvuk", "Zapnout zvuk", "Unmute")
+                    : t("Vypnúť zvuk", "Vypnout zvuk", "Mute")
+                }
                 accessibilityState={{ selected: !muted }}
                 hitSlop={8}
                 onPress={() => {

@@ -11,7 +11,10 @@ vi.mock("expo-apple-authentication", () => ({}));
 vi.mock("expo-web-browser", () => ({ maybeCompleteAuthSession: vi.fn() }));
 vi.mock("expo-file-system", () => ({}));
 vi.mock("expo-secure-store", () => ({}));
-vi.mock("./storage", () => ({ secureAuthStorage: {} }));
+vi.mock("./storage", () => ({
+  secureAuthStorage: {},
+  kv: { get: () => null, set: () => {}, remove: () => {} },
+}));
 
 describe("native OAuth return", () => {
   beforeEach(() => {

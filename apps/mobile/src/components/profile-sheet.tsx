@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MotionPressable } from "@/components/motion-pressable";
 import { SheetModal } from "@/components/sheet-modal";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
@@ -35,6 +36,7 @@ export function ProfileAction({
   children?: ReactNode;
 }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   return (
     <MotionPressable
       accessibilityRole="button"
@@ -105,6 +107,7 @@ export function ProfileSheet({
   children: ReactNode;
 }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const insets = useSafeAreaInsets();
   return (
     <SheetModal
@@ -148,7 +151,7 @@ export function ProfileSheet({
           </Text>
           <MotionPressable
             accessibilityRole="button"
-            accessibilityLabel="Zavrieť"
+            accessibilityLabel={t("Zavrieť", "Zavřít", "Close")}
             accessibilityState={{ disabled: closeDisabled }}
             disabled={closeDisabled}
             onPress={onClose}

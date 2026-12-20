@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppUpdates } from "@/lib/app-updates";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
@@ -20,6 +21,7 @@ export function UpdateNotice() {
     androidDownloadMessage,
   } = useAppUpdates();
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const { top } = useSafeAreaInsets();
   const haptic = useHaptic();
 
@@ -60,10 +62,23 @@ export function UpdateNotice() {
         }}
       >
         {showAndroidNotice
-          ? androidDownloadMessage || `Dostupná je verzia ${androidRelease?.name}.`
+          ? androidDownloadMessage ||
+            t(
+              `Dostupná je verzia ${androidRelease?.name}.`,
+              `Dostupná je verze ${androidRelease?.name}.`,
+              `Version ${androidRelease?.name} is available.`,
+            )
           : noticeKind === "available"
-            ? "K dispozícii je nová verzia."
-            : "Aplikácia bola aktualizovaná."}
+            ? t(
+                "K dispozícii je nová verzia.",
+                "K dispozici je nová verze.",
+                "A new version is available.",
+              )
+            : t(
+                "Aplikácia bola aktualizovaná.",
+                "Aplikace byla aktualizována.",
+                "App updated.",
+              )}
       </Text>
       {(showAndroidNotice || noticeKind === "available") && (
         <Pressable
@@ -79,13 +94,15 @@ export function UpdateNotice() {
           <Text
             style={{ color: palette.accentInk, fontFamily: typography.strong, opacity: busy ? 0.6 : 1 }}
           >
-            {showAndroidNotice ? "Stiahnuť" : "Obnoviť"}
+            {showAndroidNotice
+              ? t("Stiahnuť", "Stáhnout", "Download")
+              : t("Obnoviť", "Obnovit", "Reload")}
           </Text>
         </Pressable>
       )}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Zavrieť oznámenie"
+        accessibilityLabel={t("Zavrieť oznámenie", "Zavřít oznámení", "Dismiss notice")}
         onPress={() => {
           haptic("tap");
           dismissNotice();
@@ -110,6 +127,7 @@ export function AppUpdateSettings() {
     downloadAndroidUpdate,
   } = useAppUpdates();
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const haptic = useHaptic();
 
   return (
@@ -123,7 +141,9 @@ export function AppUpdateSettings() {
           gap: 10,
         }}
       >
-        <Text style={{ color: palette.foreground, fontFamily: typography.emphasis }}>Verzia aplikácie</Text>
+        <Text style={{ color: palette.foreground, fontFamily: typography.emphasis }}>
+          {t("Verzia aplikácie", "Verze aplikace", "App version")}
+        </Text>
         <Text selectable style={{ color: palette.mutedForeground }}>
           {installedVersion}
         </Text>
@@ -170,10 +190,10 @@ export function AppUpdateSettings() {
           }}
         >
           {androidRelease
-            ? "Stiahnuť aktualizáciu"
+            ? t("Stiahnuť aktualizáciu", "Stáhnout aktualizaci", "Download update")
             : readyToReload
-              ? "Obnoviť na novú verziu"
-              : "Skontrolovať aktualizácie"}
+              ? t("Obnoviť na novú verziu", "Obnovit na novou verzi", "Reload to update")
+              : t("Skontrolovať aktualizácie", "Zkontrolovat aktualizace", "Check for updates")}
         </Text>
       </Pressable>
 

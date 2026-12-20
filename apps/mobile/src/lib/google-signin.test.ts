@@ -35,7 +35,10 @@ vi.mock("expo-web-browser", () => ({ maybeCompleteAuthSession: vi.fn() }));
 vi.mock("expo-file-system", () => ({}));
 vi.mock("expo-secure-store", () => ({}));
 vi.mock("expo-constants", () => ({ default: { expoConfig: { extra: {} } } }));
-vi.mock("./storage", () => ({ secureAuthStorage: {} }));
+vi.mock("./storage", () => ({
+  secureAuthStorage: {},
+  kv: { get: () => null, set: () => {}, remove: () => {} },
+}));
 vi.mock("@react-native-google-signin/google-signin", () => ({
   GoogleSignin: {
     configure,

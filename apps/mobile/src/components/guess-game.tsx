@@ -8,6 +8,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { dilemmas, type Game, type useGuessGame } from "@/lib/guess-game";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { useHaptic } from "@/lib/haptics";
 import { illustration, Radius } from "@/theme";
@@ -69,8 +70,17 @@ export function GameNotice({
   seen: boolean;
 }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const { game, act, busy, failed } = controls;
   if (!game) return null;
+  const localizedLabels = {
+    idle: t(labels.idle, "Odhadni mě", "Guess me"),
+    sent: t(labels.sent, "Pozvánka odeslána", "Invite sent"),
+    invited: t(labels.invited, "Pozvánka do hry", "Game invite"),
+    play: t(labels.play, "Pokračovat ve hře", "Continue game"),
+    waiting: t(labels.waiting, "Čekáš na odpovědi", "Waiting for replies"),
+    done: t(labels.done, "Zobrazit výsledky", "View results"),
+  };
   const proposal = game.phase === "idle" || (game.phase === "done" && seen);
   if (proposal && (!game.suggest || !quiet)) return null;
   return (
@@ -99,22 +109,28 @@ export function GameNotice({
               letterSpacing: -0.6,
             }}
           >
-            {proposal ? labels.idle : labels[game.phase]}
+            {proposal ? localizedLabels.idle : localizedLabels[game.phase]}
           </Text>
           <Text
             style={{ fontFamily: typography.body, color: palette.butterForeground, fontSize: 15 }}
           >
-            {proposal ? "Ako dobre sa už poznáte?" : "Odhadni ma · 3 otázky"}
+            {proposal
+              ? t("Ako dobre sa už poznáte?", "Jak dobře se už znáte?", "How well do you know each other?")
+              : t("Odhadni ma · 3 otázky", "Odhadni mě · 3 otázky", "Guess me · 3 questions")}
           </Text>
         </View>
         <Text style={{ color: palette.butterForeground, fontSize: 23 }}>→</Text>
       </MotionPressable>
       {proposal && (
-        <QuietAction disabled={busy} onPress={() => act("dismiss")} label="Možno neskôr" />
+        <QuietAction
+          disabled={busy}
+          onPress={() => act("dismiss")}
+          label={t("Možno neskôr", "Možná později", "Maybe later")}
+        />
       )}
       {failed && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-          Zmenu sa nepodarilo uložiť.
+          {t("Zmenu sa nepodarilo uložiť.", "Změnu se nepodařilo uložit.", "Could not save change.")}
         </Text>
       )}
     </Animated.View>
@@ -134,14 +150,16 @@ function Answers({
   other?: string;
 }) {
   const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
   const { fontScale, width } = useWindowDimensions();
+  const skItems = dilemmas(game, "sk");
   return (
     <View style={{ gap: 20 }}>
-      {dilemmas(game).map(([prompt, ...options], i) => {
+      {dilemmas(game, locale).map(([prompt, ...options], i) => {
         const j = 2 * i;
         const same = other && own[j] === other[j];
         return (
-          <View key={prompt} style={{ gap: 9 }}>
+          <View key={skItems[i][0]} style={{ gap: 9 }}>
             <Text
               style={{ fontFamily: typography.display, color: palette.foreground, fontSize: 20 }}
             >
@@ -174,7 +192,7 @@ function Answers({
                         fontSize: 14,
                       }}
                     >
-                      {k === 0 ? "Ty" : other ? name : "Tvoj tip"}
+                      {k === 0 ? t("Ty", "Ty", "You") : other ? name : t("Tvoj tip", "Tvůj tip", "Your guess")}
                     </Text>
                     <Text
                       style={{
@@ -193,7 +211,7 @@ function Answers({
                           fontSize: 14,
                         }}
                       >
-                        Tip · {options[Number(picks[j + 1])]}
+                        {t("Tip", "Tip", "Guess")} · {options[Number(picks[j + 1])]}
                         {correct ? " ✓" : ""}
                       </Text>
                     )}
@@ -203,7 +221,7 @@ function Answers({
             </View>
             {same && (
               <Text style={{ fontFamily: typography.emphasis, color: palette.accentInk }}>
-                Tu sa zhodnete.
+                {t("Tu sa zhodnete.", "Tady se shodnete.", "You agree on this one.")}
               </Text>
             )}
           </View>
@@ -222,6 +240,7 @@ function Results({
   seen,
 }: Players & { game: Game; seen: boolean }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const haptic = useHaptic();
   const turn = useSharedValue(0);
   const own = game.own!;
@@ -247,7 +266,8 @@ function Results({
         <Text
           style={{ flex: 1, fontSize: 26, fontFamily: typography.title, color: palette.foreground }}
         >
-          Tak čo, <Text style={{ color: palette.accentInk }}>vyšlo to?</Text>
+          {t("Tak čo, ", "Tak co, ", "So, ")}
+          <Text style={{ color: palette.accentInk }}>{t("vyšlo to?", "vyšlo to?", "did you nail it?")}</Text>
         </Text>
       </View>
       <Answers game={game} name={name} own={own} other={other} />
@@ -265,11 +285,13 @@ function Choices({
 }: Players & { game: Game; controls: Controls }) {
   const { bits, setBits } = controls;
   const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
   const { width, height, fontScale } = useWindowDimensions();
   const stack = width < 340 || fontScale > 1.25;
   const haptic = useHaptic();
   const index = Math.min(2, Math.floor(bits.length / 2));
-  const [prompt, ...options] = dilemmas(game)[index];
+  const [prompt, ...options] = dilemmas(game, locale)[index];
+  const [, ...artKeys] = dilemmas(game, "sk")[index];
   const tip = bits.length % 2 === 1;
   const split = prompt.lastIndexOf(". ") + 1;
   return (
@@ -301,13 +323,14 @@ function Choices({
       {bits.length === 6 ? (
         <Animated.View entering={enter} style={{ gap: 22, paddingTop: 10 }}>
           <Text style={{ ...title, color: palette.foreground }}>
-            Tvoje voľby <Text style={{ color: palette.accentInk }}>a tipy</Text>
+            {t("Tvoje voľby ", "Tvé volby ", "Your choices ")}
+            <Text style={{ color: palette.accentInk }}>{t("a tipy", "a tipy", "& guesses")}</Text>
           </Text>
           <Answers game={game} name={name} own={bits} />
           <ThreadAction
             primary
             fullWidth
-            label="Odoslať odpovede"
+            label={t("Odoslať odpovede", "Odeslat odpovědi", "Submit answers")}
             disabled={controls.busy}
             onPress={() => {
               haptic("medium");
@@ -320,7 +343,7 @@ function Choices({
           <Text
             style={{ fontFamily: typography.strong, color: palette.mutedForeground, fontSize: 15 }}
           >
-            Otázka {index + 1} z 3
+            {t(`Otázka ${index + 1} z 3`, `Otázka ${index + 1} z 3`, `Question ${index + 1} of 3`)}
           </Text>
           <Text
             accessibilityLiveRegion="polite"
@@ -347,7 +370,13 @@ function Choices({
                 color: palette.foreground,
               }}
             >
-              {tip ? "Čo podľa teba vyberie " + name + "?" : "Čo si vyberáš ty?"}
+              {tip
+                ? t(
+                    `Čo podľa teba vyberie ${name}?`,
+                    `Co podle tebe vybere ${name}?`,
+                    `What do you think ${name} picks?`,
+                  )
+                : t("Čo si vyberáš ty?", "Co si vybíráš ty?", "What do you pick?")}
             </Text>
           </View>
           <View style={{ flexDirection: stack ? "column" : "row", gap: 12, alignItems: "stretch" }}>
@@ -376,7 +405,7 @@ function Choices({
                 >
                   <View style={{ width: stack ? 100 : "100%" }}>
                     <ChoiceArt
-                      label={label}
+                      label={artKeys[i]}
                       right={i === 1}
                       height={stack ? 72 : Math.min(126, width * 0.26)}
                     />
@@ -405,7 +434,9 @@ function Choices({
                         transform: [{ rotate: "5deg" }],
                       }}
                     >
-                      <Text style={{ fontFamily: typography.strong, color: "#fff8e6" }}>Ty</Text>
+                      <Text style={{ fontFamily: typography.strong, color: "#fff8e6" }}>
+                        {t("Ty", "Ty", "You")}
+                      </Text>
                     </View>
                   )}
                 </MotionPressable>
@@ -415,13 +446,15 @@ function Choices({
           <Text
             style={{ ...body, fontSize: 15, color: palette.mutedForeground, textAlign: "center" }}
           >
-            {tip ? "Pokojne môžete vybrať to isté." : "V ďalšom kroku príde na rad tvoj tip."}
+            {tip
+              ? t("Pokojne môžete vybrať to isté.", "Klidně můžete vybrat totéž.", "It's fine to pick the same one.")
+              : t("V ďalšom kroku príde na rad tvoj tip.", "V dalším kroku přijde na řadu tvůj tip.", "Next up is your guess for them.")}
           </Text>
         </Animated.View>
       )}
       {bits.length > 0 && (
         <QuietAction
-          label="Späť o krok"
+          label={t("Späť o krok", "Zpět o krok", "Step back")}
           disabled={controls.busy}
           onPress={() => setBits(bits.slice(0, -1))}
         />
@@ -441,19 +474,33 @@ export function GamePanel({
 }: Players & { controls: Controls; seen: boolean; close: () => void }) {
   const { game, act, failed, busy, refresh } = controls;
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const { height } = useWindowDimensions();
   const haptic = useHaptic();
   const [confirm, setConfirm] = useState(false);
   const [review, setReview] = useState(false);
+  const localizedLabels = {
+    idle: t(labels.idle, "Odhadni mě", "Guess me"),
+    sent: t(labels.sent, "Pozvánka odeslána", "Invite sent"),
+    invited: t(labels.invited, "Pozvánka do hry", "Game invite"),
+    play: t(labels.play, "Pokračovat ve hře", "Continue game"),
+    waiting: t(labels.waiting, "Čekáš na odpovědi", "Waiting for replies"),
+    done: t(labels.done, "Zobrazit výsledky", "View results"),
+  };
   const initial = useRef(game?.phase);
   useEffect(() => {
     if (game?.phase === "idle" && initial.current && initial.current !== "idle") close();
   }, [game?.phase, close]);
   if (!game)
     return failed ? (
-      <ThreadAction label="Načítať hru znova" onPress={() => void refresh()} />
+      <ThreadAction
+        label={t("Načítať hru znova", "Načíst hru znovu", "Reload game")}
+        onPress={() => void refresh()}
+      />
     ) : (
-      <Text style={{ ...body, color: palette.foreground }}>Načítavam hru…</Text>
+      <Text style={{ ...body, color: palette.foreground }}>
+        {t("Načítavam hru…", "Načítám hru…", "Loading game…")}
+      </Text>
     );
   const phase = game.phase;
   const result =
@@ -465,13 +512,22 @@ export function GamePanel({
     <>
       {failed && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-          Hru sa nepodarilo aktualizovať. Skús to znova.
+          {t(
+            "Hru sa nepodarilo aktualizovať. Skús to znova.",
+            "Hru se nepodařilo aktualizovat. Zkus to znovu.",
+            "Could not update game. Try again.",
+          )}
         </Text>
       )}
       {result ? (
         <>
           <Results game={game} seen={seen} {...players} />
-          <ThreadAction label="Späť do rozhovoru" primary fullWidth onPress={close} />
+          <ThreadAction
+            label={t("Späť do rozhovoru", "Zpět do rozhovoru", "Back to chat")}
+            primary
+            fullWidth
+            onPress={close}
+          />
         </>
       ) : phase === "play" ? (
         <Choices game={game} controls={controls} {...players} />
@@ -484,41 +540,76 @@ export function GamePanel({
           </View>
           <Text style={{ ...title, color: palette.foreground }}>
             {phase === "invited" ? (
-              name + " ťa pozýva do hry"
+              t(
+                `${name} ťa pozýva do hry`,
+                `${name} tě zve do hry`,
+                `${name} invited you to play`,
+              )
             ) : intro ? (
               <>
-                Ako dobre sa už <Text style={{ color: palette.accentInk }}>poznáte?</Text>
+                {t("Ako dobre sa už ", "Jak dobře se už ", "How well do you ")}
+                <Text style={{ color: palette.accentInk }}>
+                  {t("poznáte?", "znáte?", "know each other?")}
+                </Text>
               </>
             ) : (
-              labels[phase]
+              localizedLabels[phase]
             )}
           </Text>
           <Text style={{ ...body, color: palette.mutedForeground }}>
             {intro
-              ? "Tri otázky pre vás dvoch. Najprv si vyber za seba, potom skús uhádnuť voľbu druhej osoby. Karty otočíme, keď odpoviete obaja."
+              ? t(
+                  "Tri otázky pre vás dvoch. Najprv si vyber za seba, potom skús uhádnuť voľbu druhej osoby. Karty otočíme, keď odpoviete obaja.",
+                  "Tři otázky pro vás dva. Nejdřív si vyber za sebe, pak zkus uhodnout volbu druhé osoby. Karty otočíme, až odpovíte oba.",
+                  "Three questions for both of you. First pick for yourself, then guess what they chose. Cards flip once you both answer.",
+                )
               : phase === "sent"
-                ? "Hra sa začne po prijatí pozvánky."
-                : "Tvoje odpovede sú uložené. Výsledky sa zobrazia, keď odpoviete obaja."}
+                ? t(
+                    "Hra sa začne po prijatí pozvánky.",
+                    "Hra začne po přijetí pozvánky.",
+                    "The game starts once the invite is accepted.",
+                  )
+                : t(
+                    "Tvoje odpovede sú uložené. Výsledky sa zobrazia, keď odpoviete obaja.",
+                    "Tvé odpovědi jsou uložené. Výsledky se zobrazí, až odpovíte oba.",
+                    "Your answers are saved. Results appear once you both reply.",
+                  )}
           </Text>
           {intro ? (
             <ThreadAction
               primary
               fullWidth
               disabled={busy}
-              label={phase === "invited" ? "Prijať pozvánku" : "Poslať pozvánku"}
+              label={
+                phase === "invited"
+                  ? t("Prijať pozvánku", "Přijmout pozvánku", "Accept invite")
+                  : t("Poslať pozvánku", "Poslat pozvánku", "Send invite")
+              }
               onPress={() => {
                 haptic();
                 act(phase === "invited" ? "accept" : "invite");
               }}
             />
           ) : (
-            <ThreadAction primary fullWidth label="Späť do rozhovoru" onPress={close} />
+            <ThreadAction
+              primary
+              fullWidth
+              label={t("Späť do rozhovoru", "Zpět do rozhovoru", "Back to chat")}
+              onPress={close}
+            />
           )}
           {phase === "invited" && (
-            <QuietAction disabled={busy} label="Odmietnuť" onPress={() => act("decline")} />
+            <QuietAction
+              disabled={busy}
+              label={t("Odmietnuť", "Odmítnout", "Decline")}
+              onPress={() => act("decline")}
+            />
           )}
           {phase === "done" && (
-            <QuietAction label="Posledné výsledky" onPress={() => setReview(true)} />
+            <QuietAction
+              label={t("Posledné výsledky", "Poslední výsledky", "Last results")}
+              onPress={() => setReview(true)}
+            />
           )}
         </Animated.View>
       )}
@@ -526,7 +617,11 @@ export function GamePanel({
         <QuietAction
           disabled={busy}
           label={
-            confirm ? "Potvrdiť zrušenie" : phase === "sent" ? "Stiahnuť pozvánku" : "Zrušiť hru"
+            confirm
+              ? t("Potvrdiť zrušenie", "Potvrdit zrušení", "Confirm cancel")
+              : phase === "sent"
+                ? t("Stiahnuť pozvánku", "Stáhnout pozvánku", "Withdraw invite")
+                : t("Zrušiť hru", "Zrušit hru", "Cancel game")
           }
           onPress={() => (confirm ? act("cancel") : setConfirm(true))}
         />

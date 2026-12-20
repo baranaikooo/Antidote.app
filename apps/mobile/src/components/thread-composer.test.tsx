@@ -82,11 +82,16 @@ vi.mock("react-native-reanimated", () => {
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-vi.mock("@antidote/shared", () => ({
-  FEATURED_GIFS: [],
-  isKlipyGif: () => false,
-  matchFeaturedGifs: () => [],
-}));
+vi.mock("@antidote/shared", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@antidote/shared")>();
+  return {
+    ...actual,
+    FEATURED_GIFS: [],
+    getFeaturedGifs: () => [],
+    isKlipyGif: () => false,
+    matchFeaturedGifs: () => [],
+  };
+});
 vi.mock("@/components/motion-pressable", () => ({
   MotionPressable: ({
     children,

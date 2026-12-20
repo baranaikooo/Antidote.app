@@ -68,7 +68,7 @@ function AntidoteWebApp() {
     <div className="app-shell relative min-h-[100dvh] w-full overflow-x-hidden bg-background">
       <OfflineBanner />
       <Toaster />
-      <div className="mx-auto max-w-2xl px-5">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-2xl flex-col px-5">
         {checking ? (
           <div
             className="flex min-h-[80vh] flex-col items-center justify-center text-center"

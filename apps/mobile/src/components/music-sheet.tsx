@@ -6,6 +6,7 @@ import { MotionPressable } from "@/components/motion-pressable";
 import { ProfileSong } from "@/components/profile-card-details";
 import { ProfileAction, ProfileSheet } from "@/components/profile-sheet";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { useFavoriteSongSearch } from "@/lib/use-favorite-song-search";
 import { typography } from "@/typography";
@@ -25,6 +26,7 @@ export function MusicSheet({
   onSave: (song: FavoriteSong | null) => Promise<void>;
 }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const haptic = useHaptic();
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
@@ -50,7 +52,13 @@ export function MusicSheet({
       onClose();
     } catch {
       haptic("error");
-      setError("Skladbu sa nepodarilo uložiť.");
+      setError(
+        t(
+          "Skladbu sa nepodarilo uložiť.",
+          "Skladbu se nepodařilo uložit.",
+          "Could not save song.",
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -71,7 +79,11 @@ export function MusicSheet({
           fontFamily: typography.body,
         }}
       >
-        Vyhľadaj skladbu, interpreta alebo vlož odkaz zo Spotify.
+        {t(
+          "Vyhľadaj skladbu, interpreta alebo vlož odkaz zo Spotify.",
+          "Vyhledej skladbu, interpreta nebo vlož odkaz ze Spotify.",
+          "Search for a song, artist, or paste a Spotify link.",
+        )}
       </Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View
@@ -100,9 +112,17 @@ export function MusicSheet({
             autoCapitalize="none"
             autoCorrect={false}
             maxLength={200}
-            placeholder="Názov skladby, interpret alebo link…"
+            placeholder={t(
+              "Názov skladby, interpret alebo link…",
+              "Název skladby, interpret nebo odkaz…",
+              "Song title, artist, or link…",
+            )}
             placeholderTextColor={palette.mutedForeground}
-            accessibilityLabel="Hľadať skladbu alebo interpreta"
+            accessibilityLabel={t(
+              "Hľadať skladbu alebo interpreta",
+              "Hledat skladbu nebo interpreta",
+              "Search song or artist",
+            )}
             style={{
               flex: 1,
               color: palette.foreground,
@@ -114,7 +134,7 @@ export function MusicSheet({
           {query.length > 0 && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Vymazať hľadanie"
+              accessibilityLabel={t("Vymazať hľadanie", "Vymazat hledání", "Clear search")}
               hitSlop={6}
               onPress={() => {
                 haptic("tap");
@@ -135,7 +155,7 @@ export function MusicSheet({
         </View>
         <MotionPressable
           accessibilityRole="button"
-          accessibilityLabel="Hľadať"
+          accessibilityLabel={t("Hľadať", "Hledat", "Search")}
           accessibilityState={{ disabled: searching || !canSearch }}
           disabled={searching || !canSearch}
           onPress={() => {
@@ -168,7 +188,7 @@ export function MusicSheet({
                 fontFamily: typography.strong,
               }}
             >
-              Hľadať
+              {t("Hľadať", "Hledat", "Search")}
             </Text>
           )}
         </MotionPressable>
@@ -178,7 +198,7 @@ export function MusicSheet({
 
   return (
     <ProfileSheet
-      title="Obľúbená skladba"
+      title={t("Obľúbená skladba", "Oblíbená skladba", "Favorite song")}
       visible={visible}
       onClose={close}
       onClosed={onClosed}
@@ -212,7 +232,7 @@ export function MusicSheet({
               fontFamily: typography.strong,
             }}
           >
-            Aktuálne na profile
+            {t("Aktuálne na profile", "Aktuálně na profilu", "Currently on profile")}
           </Text>
           <ProfileSong
             song={current}
@@ -223,7 +243,7 @@ export function MusicSheet({
             }}
             selectionAction={
               <ProfileAction
-                label="Vybraná"
+                label={t("Vybraná", "Vybraná", "Selected")}
                 sage
                 disabled
                 onPress={() => {}}
@@ -234,7 +254,11 @@ export function MusicSheet({
             }
           />
           <ProfileAction
-            label="Odstrániť skladbu z profilu"
+            label={t(
+              "Odstrániť skladbu z profilu",
+              "Odstranit skladbu z profilu",
+              "Remove song from profile",
+            )}
             danger
             disabled={busy}
             onPress={() => void save(null)}
@@ -255,7 +279,7 @@ export function MusicSheet({
                 fontFamily: typography.body,
               }}
             >
-              Hľadám skladby…
+              {t("Hľadám skladby…", "Hledám skladby…", "Searching songs…")}
             </Text>
           </View>
           {[0, 1, 2].map((index) => (
@@ -322,10 +346,14 @@ export function MusicSheet({
             accessibilityRole="alert"
             style={{ color: palette.destructive, fontSize: 14, fontFamily: typography.strong }}
           >
-            Skladby sa nepodarilo načítať. Skús to znova.
+            {t(
+              "Skladby sa nepodarilo načítať. Skús to znova.",
+              "Skladby se nepodařilo načíst. Zkus to znovu.",
+              "Could not load songs. Try again.",
+            )}
           </Text>
           <ProfileAction
-            label="Skúsiť znova"
+            label={t("Skúsiť znova", "Zkusit znovu", "Try again")}
             disabled={busy}
             onPress={() => {
               haptic("tap");
@@ -358,7 +386,11 @@ export function MusicSheet({
               textAlign: "center",
             }}
           >
-            Nenašli sa žiadne skladby
+            {t(
+              "Nenašli sa žiadne skladby",
+              "Nenašly se žádné skladby",
+              "No songs found",
+            )}
           </Text>
           <Text
             style={{
@@ -369,7 +401,11 @@ export function MusicSheet({
               textAlign: "center",
             }}
           >
-            Skús iný názov, interpreta alebo vlož odkaz priamo zo Spotify.
+            {t(
+              "Skús iný názov, interpreta alebo vlož odkaz priamo zo Spotify.",
+              "Zkus jiný název, interpreta nebo vlož odkaz přímo ze Spotify.",
+              "Try another title, artist, or paste a Spotify link directly.",
+            )}
           </Text>
         </View>
       )}
@@ -385,7 +421,13 @@ export function MusicSheet({
               marginTop: current && isDefaultView ? 4 : 0,
             }}
           >
-            {isDefaultView ? "Návrhy skladieb" : `Výsledky vyhľadávania (${results.length})`}
+            {isDefaultView
+              ? t("Návrhy skladieb", "Návrhy skladeb", "Suggested songs")
+              : t(
+                  `Výsledky vyhľadávania (${results.length})`,
+                  `Výsledky hledání (${results.length})`,
+                  `Search results (${results.length})`,
+                )}
           </Text>
           {results.map((song) => {
             const selected = isSelectedSong(song);
@@ -400,7 +442,11 @@ export function MusicSheet({
                 }}
                 selectionAction={
                   <ProfileAction
-                    label={selected ? "Vybraná" : "Vybrať"}
+                    label={
+                      selected
+                        ? t("Vybraná", "Vybraná", "Selected")
+                        : t("Vybrať", "Vybrat", "Select")
+                    }
                     primary={!selected}
                     sage={selected}
                     disabled={busy}
@@ -418,7 +464,11 @@ export function MusicSheet({
 
       {current && !isDefaultView && (
         <ProfileAction
-          label="Odstrániť skladbu z profilu"
+          label={t(
+            "Odstrániť skladbu z profilu",
+            "Odstranit skladbu z profilu",
+            "Remove song from profile",
+          )}
           danger
           disabled={busy}
           onPress={() => void save(null)}
