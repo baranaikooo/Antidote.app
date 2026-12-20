@@ -3,11 +3,15 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import * as WebBrowser from "expo-web-browser";
 import { File } from "expo-file-system";
 import {
+  detectSystemLocale,
+  normalizeLocaleMode,
   parseFavoriteSong,
+  pickLocaleText,
   readChatGif,
   readPriorityDistribution,
   readProfileCustomization,
   readSituationScores,
+  resolveLocale,
   type ChatMessage,
   type MessageReaction,
   type ProfileCustomization,
@@ -15,10 +19,15 @@ import {
   featuredProfileAnswer,
 } from "@antidote/shared";
 import { chatImageFormat } from "./chat-image-format";
-import { secureAuthStorage } from "./storage";
-import { SNIPPET_MAX_BYTES, SNIPPET_SIZE_MESSAGE } from "./snippet-video-limits";
+import { kv, secureAuthStorage } from "./storage";
+import { getSnippetSizeMessage, SNIPPET_MAX_BYTES } from "./snippet-video-limits";
 import { createUuid } from "./uuid";
 import { playbackUrl } from "./video-cache";
+
+function activeLocale() {
+  const mode = normalizeLocaleMode(kv.get("reson:locale")) ?? "system";
+  return resolveLocale(mode, detectSystemLocale("en"), "en");
+}
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -53,7 +62,17 @@ export async function handleNativeAuthCallbackUrl(url: string): Promise<boolean>
   if (parsed.protocol !== "antidote:" || parsed.host !== "auth") return false;
 
   const code = parsed.searchParams.get("code");
-  if (!code) throw new Error("Prihlásenie sa nedokončilo. Skús to znova.");
+  if (!code) {
+    const locale = activeLocale();
+    throw new Error(
+      pickLocaleText(
+        locale,
+        "Prihlásenie sa nedokončilo. Skús to znova.",
+        "Přihlášení se nedokončilo. Zkus to znovu.",
+        "Sign-in did not finish. Try again.",
+      ),
+    );
+  }
   if (authCallback?.code === code) return authCallback.exchange;
 
   const exchange = (async () => {
@@ -120,7 +139,15 @@ export async function signInWithGoogleNative(): Promise<void> {
 
     const idToken = response.data.idToken;
     if (!idToken) {
-      throw new Error("Google neposkytol prihlasovací token. Skús to znova.");
+      const locale = activeLocale();
+      throw new Error(
+        pickLocaleText(
+          locale,
+          "Google neposkytol prihlasovací token. Skús to znova.",
+          "Google neposkytl přihlašovací token. Zkus to znovu.",
+          "Google did not return a sign-in token. Try again.",
+        ),
+      );
     }
 
     const { error } = await supabase.auth.signInWithIdToken({
@@ -132,7 +159,15 @@ export async function signInWithGoogleNative(): Promise<void> {
     if (isErrorWithCode(err)) {
       if (err.code === statusCodes.SIGN_IN_CANCELLED) return;
       if (err.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        throw new Error("Služby Google Play nie sú dostupné alebo sú zastarané.");
+        const locale = activeLocale();
+        throw new Error(
+          pickLocaleText(
+            locale,
+            "Služby Google Play nie sú dostupné alebo sú zastarané.",
+            "Služby Google Play nejsou dostupné nebo jsou zastaralé.",
+            "Google Play services are unavailable or outdated.",
+          ),
+        );
       }
     }
     throw err;
@@ -155,7 +190,15 @@ export async function signInWithAppleNative(): Promise<void> {
     ],
   });
   if (!credential.identityToken) {
-    throw new Error("Apple neposkytol prihlasovací token. Skús to znova.");
+    const locale = activeLocale();
+    throw new Error(
+      pickLocaleText(
+        locale,
+        "Apple neposkytol prihlasovací token. Skús to znova.",
+        "Apple neposkytl přihlašovací token. Zkus to znovu.",
+        "Apple did not return a sign-in token. Try again.",
+      ),
+    );
   }
 
   const { data, error } = await supabase.auth.signInWithIdToken({
@@ -250,10 +293,11 @@ export async function saveSnippetVideo(userId: string, slotIndex: number, uri: s
     .maybeSingle();
   if (readError) throw new Error(readError.message);
 
+  const locale = activeLocale();
   const file = new File(uri);
-  if (file.size > SNIPPET_MAX_BYTES) throw new Error(SNIPPET_SIZE_MESSAGE);
+  if (file.size > SNIPPET_MAX_BYTES) throw new Error(getSnippetSizeMessage(locale));
   const bytes = await file.bytes();
-  if (bytes.byteLength > SNIPPET_MAX_BYTES) throw new Error(SNIPPET_SIZE_MESSAGE);
+  if (bytes.byteLength > SNIPPET_MAX_BYTES) throw new Error(getSnippetSizeMessage(locale));
   const { contentType, ext } = inferMimeFromUri(uri, "video/mp4");
   const path = `${userId}/snippet_${slotIndex}_${createUuid()}.${ext}`;
   const bucket = supabase.storage.from(snippetBucket);
@@ -277,7 +321,16 @@ export async function saveSnippetVideo(userId: string, slotIndex: number, uri: s
           .insert({ user_id: userId, slot_index: slotIndex, video_url: path })
           .select("slot_index");
     if (error) throw new Error(error.message);
-    if (!data.length) throw new Error("Video sa medzitým zmenilo. Skús to znova.");
+    if (!data.length) {
+      throw new Error(
+        pickLocaleText(
+          locale,
+          "Video sa medzitým zmenilo. Skús to znova.",
+          "Video se mezitím změnilo. Zkus to znovu.",
+          "Video changed in the meantime. Try again.",
+        ),
+      );
+    }
     if (previous) await removeUnusedSnippet(userId, previous.video_url);
     return url;
   } catch (error) {
@@ -415,69 +468,14 @@ export async function saveProfileCustomization(
   if (error) throw error;
 }
 
-export async function saveProfileVoiceIntroFile(
-  userId: string,
-  fileUri: string,
-  durationSeconds: number,
-  previousPath?: string | null,
-): Promise<{ path: string; url: string; duration: number }> {
-  const duration = Math.max(1, Math.min(10, Math.round(durationSeconds)));
-  const bytes = await readFileBytes(fileUri);
-  const { contentType, ext } = inferMimeFromUri(fileUri, "audio/mp4");
-  const path = `${userId}/intro_${Date.now()}_${createUuid().toLowerCase()}.${ext}`;
-
-  const { error: uploadError } = await supabase.storage.from("voice-intros").upload(path, bytes, {
-    contentType,
-    upsert: false,
-  });
-  if (uploadError) throw uploadError;
-
-  const { error: updateError } = await supabase
-    .from("profiles")
-    .update({ voice_intro_path: path, voice_intro_duration: duration })
-    .eq("id", userId);
-  if (updateError) {
-    await supabase.storage
-      .from("voice-intros")
-      .remove([path])
-      .catch(() => {});
-    throw updateError;
-  }
-
-  if (previousPath && previousPath !== path) {
-    await supabase.storage
-      .from("voice-intros")
-      .remove([previousPath])
-      .catch(() => {});
-  }
-
-  const url = await getSignedMediaUrl("voice-intros", path);
-  return { path, url, duration };
-}
-
-export async function removeProfileVoiceIntro(
-  userId: string,
-  currentPath?: string | null,
-): Promise<void> {
-  const { error } = await supabase
-    .from("profiles")
-    .update({ voice_intro_path: null, voice_intro_duration: null })
-    .eq("id", userId);
-  if (error) throw error;
-  if (currentPath) {
-    await supabase.storage
-      .from("voice-intros")
-      .remove([currentPath])
-      .catch(() => {});
-  }
-}
-
 export async function saveUserProfile(
   userId: string,
   profileData: Partial<UserProfile> & { birthDate?: string },
 ): Promise<void> {
   const baseProfile = {
-    name: profileData.name || "Používateľ",
+    name:
+      profileData.name ||
+      pickLocaleText(activeLocale(), "Používateľ", "Uživatel", "User"),
     age: profileData.age || 18,
     birth_date: profileData.birthDate || "2000-01-01",
     city: profileData.city || "",
@@ -551,22 +549,13 @@ export async function fetchUserProfile(
   const validSnippets = (snippetsData ?? []).filter(
     (snippet) => snippet.slot_index >= 1 && snippet.slot_index <= 4,
   );
-  const voiceIntroPath =
-    typeof data.voice_intro_path === "string" && data.voice_intro_path.trim()
-      ? data.voice_intro_path.trim()
-      : null;
-  const [signedUrls, voiceIntroUrl] = await Promise.all([
-    getSignedMediaUrls("media-snippets", validSnippets.map((snippet) => snippet.video_url))
-      .then((urls) => Promise.all(urls.map((url) => playbackUrl(url, userId, 60 * 60 * 24 * 7)))),
-    voiceIntroPath ? getSignedMediaUrl("voice-intros", voiceIntroPath) : null,
-  ]);
+  const signedUrls = await getSignedMediaUrls(
+    "media-snippets",
+    validSnippets.map((snippet) => snippet.video_url),
+  ).then((urls) => Promise.all(urls.map((url) => playbackUrl(url, userId, 60 * 60 * 24 * 7))));
   validSnippets.forEach((snippet, i) => {
     videoUrls[snippet.slot_index - 1] = signedUrls[i] ?? "";
   });
-  const voiceIntroDuration =
-    typeof data.voice_intro_duration === "number" && data.voice_intro_duration > 0
-      ? data.voice_intro_duration
-      : null;
 
   return {
     id: data.id,
@@ -587,9 +576,6 @@ export async function fetchUserProfile(
       data.shared_reflection,
     ),
     favoriteSong: parseFavoriteSong(data.favorite_song),
-    voiceIntroPath,
-    voiceIntroUrl,
-    voiceIntroDuration,
     verifiedOnly: Boolean(data.verified_only),
     cognitiveDepth: data.cognitive_depth,
     conscientiousness: data.conscientiousness,
@@ -690,13 +676,33 @@ const CHAT_IMAGE_PREFIX = "chat-images/";
 
 export async function signChatImage(path: string) {
   const { data, error } = await supabase.storage.from("chat-images").createSignedUrl(path, 3600);
-  if (error || !data?.signedUrl) throw new Error("Fotku sa nepodarilo načítať.");
+  if (error || !data?.signedUrl) {
+    const locale = activeLocale();
+    throw new Error(
+      pickLocaleText(
+        locale,
+        "Fotku sa nepodarilo načítať.",
+        "Fotku se nepodařilo načíst.",
+        "Could not load photo.",
+      ),
+    );
+  }
   return data.signedUrl;
 }
 
 export async function signChatVoice(path: string) {
   const url = await getSignedMediaUrl("voice-messages", path, 3600);
-  if (!url) throw new Error("Hlasovku sa nepodarilo načítať.");
+  if (!url) {
+    const locale = activeLocale();
+    throw new Error(
+      pickLocaleText(
+        locale,
+        "Hlasovku sa nepodarilo načítať.",
+        "Hlasovku se nepodařilo načíst.",
+        "Could not load voice note.",
+      ),
+    );
+  }
   return url;
 }
 
@@ -734,6 +740,7 @@ export async function fetchChatMessages(
     myUserId,
   ).catch(() => undefined);
 
+  const locale = activeLocale();
   const messages: ThreadMessage[] = orderedRows.map((m) => {
     const imagePath = m.media_url?.startsWith(CHAT_IMAGE_PREFIX)
       ? m.media_url.slice(CHAT_IMAGE_PREFIX.length)
@@ -743,17 +750,31 @@ export async function fetchChatMessages(
       voicePath
         ? { kind: "audio" as const, url: "", duration: m.duration }
         : imagePath
-          ? { kind: "image" as const, url: "", label: "Fotka" }
-          : readChatGif(m.media_url);
+          ? {
+              kind: "image" as const,
+              url: "",
+              label: pickLocaleText(locale, "Fotka", "Fotka", "Photo"),
+            }
+          : readChatGif(m.media_url, locale);
     return {
       id: m.id,
       from: m.sender_id === myUserId ? "me" : "them",
       text:
         m.message_text ||
         (!media && m.duration != null
-          ? "Hlasová správa už nie je dostupná."
+          ? pickLocaleText(
+              locale,
+              "Hlasová správa už nie je dostupná.",
+              "Hlasová zpráva už není dostupná.",
+              "This voice message is no longer available.",
+            )
           : m.media_url && !media
-            ? "Staršia obrazová príloha už nie je dostupná."
+            ? pickLocaleText(
+                locale,
+                "Staršia obrazová príloha už nie je dostupná.",
+                "Starší obrazová příloha už není dostupná.",
+                "This older image attachment is no longer available.",
+              )
             : ""),
       replyContext: m.reply_context || undefined,
       replyToMessageId: m.reply_to_message_id || undefined,
@@ -876,11 +897,19 @@ export async function sendChatImageFile(
   messageId: string = createUuid(),
   replyToMessageId?: string,
 ): Promise<SavedMessageRow> {
+  const locale = activeLocale();
   const bytes = await readFileBytes(fileUri);
   if (bytes.byteLength > 8_388_608) {
-    throw new Error("Obrázok môže mať najviac 8 MB.");
+    throw new Error(
+      pickLocaleText(
+        locale,
+        "Obrázok môže mať najviac 8 MB.",
+        "Obrázek může mít nejvýše 8 MB.",
+        "Images can be up to 8 MB.",
+      ),
+    );
   }
-  const { contentType, ext } = chatImageFormat(bytes);
+  const { contentType, ext } = chatImageFormat(bytes, locale);
   const path = `${senderId}/${matchId}_${messageId}.${ext}`;
   const { error: uploadError } = await supabase.storage
     .from("chat-images")

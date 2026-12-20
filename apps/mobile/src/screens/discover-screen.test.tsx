@@ -113,13 +113,18 @@ vi.mock("react-native-safe-area-context", () => ({
 vi.mock("react-native-worklets", () => ({
   scheduleOnRN: vi.fn(),
 }));
-vi.mock("@antidote/shared", () => ({
-  PRIORITY_CATEGORIES: [{ id: "rodina", label: "Rodina" }],
-  REPORT_REASONS: [],
-  computeMatchCompatibility: () => null,
-  recommendationReason: () => null,
-  toRankedMatch: (row: unknown) => row,
-}));
+vi.mock("@antidote/shared", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@antidote/shared")>();
+  return {
+    ...actual,
+    PRIORITY_CATEGORIES: [{ id: "rodina", label: "Rodina" }],
+    REPORT_REASONS: [],
+    getReportReasons: () => [],
+    computeMatchCompatibility: () => null,
+    recommendationReason: () => null,
+    toRankedMatch: (row: unknown) => row,
+  };
+});
 vi.mock("@/components/antidote-logo", () => ({ AntidoteLogo: () => null }));
 vi.mock("@/components/app-switch", () => ({ AppSwitch: () => null }));
 vi.mock("@/components/motion-pressable", () => ({

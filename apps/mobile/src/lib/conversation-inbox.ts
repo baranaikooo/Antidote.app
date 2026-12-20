@@ -1,3 +1,4 @@
+import { pickLocaleText, type AppLocale } from "@antidote/shared";
 import type { Conversation } from "@antidote/shared/resonance";
 import { listLocalVoiceDraftKeys } from "./storage";
 import { supabase } from "./supabase";
@@ -130,9 +131,12 @@ export async function submitConversationPilotResponse(matchId: string, wouldCont
   if (error || data !== true) throw error ?? new Error("Feedback unavailable");
 }
 
-export function inboxMessageLabel(message: InboxMessage) {
+export function inboxMessageLabel(message: InboxMessage, locale: AppLocale = "sk") {
   return (
-    (message.from === "me" ? "Ty: " : "") +
-    (message.text || (message.kind === "voice" ? "Hlasová správa" : "Príloha"))
+    (message.from === "me" ? pickLocaleText(locale, "Ty: ", "Ty: ", "You: ") : "") +
+    (message.text ||
+      (message.kind === "voice"
+        ? pickLocaleText(locale, "Hlasová správa", "Hlasová zpráva", "Voice message")
+        : pickLocaleText(locale, "Príloha", "Příloha", "Attachment")))
   );
 }

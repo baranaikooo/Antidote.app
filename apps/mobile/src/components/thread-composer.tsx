@@ -33,10 +33,11 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
-import { FEATURED_GIFS, isKlipyGif, matchFeaturedGifs, type ChatGif } from "@antidote/shared";
+import { getFeaturedGifs, isKlipyGif, matchFeaturedGifs, type ChatGif } from "@antidote/shared";
 import { MotionPressable } from "@/components/motion-pressable";
 import { VoiceRecorderBox } from "@/components/voice-recorder-box";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import { deleteLocalVoiceDraft, saveLocalVoiceDraft, type LocalVoiceDraft } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
@@ -152,6 +153,7 @@ export const ThreadComposer = memo(function ThreadComposer({
   onHeightChange?: (height: number) => void;
 }) {
   const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
   const insets = useSafeAreaInsets();
   const haptic = useHaptic();
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -227,7 +229,7 @@ export const ThreadComposer = memo(function ThreadComposer({
   }, [focusInput, reply]);
 
   const gifQueryResult = useQuery({
-    queryKey: ["chat-gifs", gifSearch],
+    queryKey: ["chat-gifs", gifSearch, locale],
     enabled: showGifs && gifSearch.length >= 2,
     queryFn: async () => {
       try {
@@ -245,7 +247,7 @@ export const ThreadComposer = memo(function ThreadComposer({
       } catch {
         // Keep the built-in catalog available when the live search fails.
       }
-      return { live: false, gifs: matchFeaturedGifs(gifSearch) };
+      return { live: false, gifs: matchFeaturedGifs(gifSearch, locale) };
     },
   });
 
@@ -254,7 +256,7 @@ export const ThreadComposer = memo(function ThreadComposer({
   const gifResults = gifPending
     ? []
     : gifSearch.length < 2
-      ? FEATURED_GIFS
+      ? getFeaturedGifs(locale)
       : (gifQueryResult.data?.gifs ?? []);
 
   const hasText = input.trim().length > 0;
@@ -313,7 +315,13 @@ export const ThreadComposer = memo(function ThreadComposer({
             <Reply size={14} color={palette.accent} />
             <View style={{ flex: 1 }}>
               <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
-                {replyPreview.messageId ? "Odpovedáš na správu" : "Reaguješ na zdieľanú odpoveď"}
+                {replyPreview.messageId
+                  ? t("Odpovedáš na správu", "Odpovídáš na zprávu", "Replying to message")
+                  : t(
+                      "Reaguješ na zdieľanú odpoveď",
+                      "Reaguješ na sdílenou odpověď",
+                      "Replying to shared answer",
+                    )}
               </Text>
               <Text numberOfLines={1} style={{ color: palette.mutedForeground, fontSize: 12 }}>
                 {replyPreview.text}
@@ -322,7 +330,7 @@ export const ThreadComposer = memo(function ThreadComposer({
           </View>
           <MotionPressable
             accessibilityRole="button"
-            accessibilityLabel="Zrušiť odpoveď"
+            accessibilityLabel={t("Zrušiť odpoveď", "Zrušit odpověď", "Cancel reply")}
             hitSlop={12}
             disabled={sending}
             onPress={onClearReply}
@@ -338,7 +346,11 @@ export const ThreadComposer = memo(function ThreadComposer({
       )}
       {voiceFailed && showVoiceRecorder && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-          Hlasovú správu sa nepodarilo odoslať. Skús to znova.
+          {t(
+            "Hlasovú správu sa nepodarilo odoslať. Skús to znova.",
+            "Hlasovou zprávu se nepodařilo odeslat. Zkus to znovu.",
+            "Could not send voice message. Try again.",
+          )}
         </Text>
       )}
 
@@ -350,8 +362,12 @@ export const ThreadComposer = memo(function ThreadComposer({
             initialDuration={savedMsgDraft ? savedMsgDraft.duration : undefined}
             sending={sending}
             autoStart={!savedMsgDraft}
-            previewLabel="Hlasovka"
-            submitLabel={voiceFailed ? "Skúsiť znova" : "Odoslať"}
+            previewLabel={t("Hlasovka", "Hlasovka", "Voice note")}
+            submitLabel={
+              voiceFailed
+                ? t("Skúsiť znova", "Zkusit znovu", "Try again")
+                : t("Odoslať", "Odeslat", "Send")
+            }
             onRecordingChange={(recording) => onBroadcastActivity(recording ? "recording" : null)}
             onCancel={() => {
               onVoiceCancel();
@@ -398,7 +414,7 @@ export const ThreadComposer = memo(function ThreadComposer({
           {!showVoiceRecorder && (
             <MotionPressable
               accessibilityRole="button"
-              accessibilityLabel="Poslať fotku"
+              accessibilityLabel={t("Poslať fotku", "Poslat fotku", "Send photo")}
               hitSlop={4}
               disabled={sending}
               onPress={() => void onSendPhoto()}
@@ -418,7 +434,7 @@ export const ThreadComposer = memo(function ThreadComposer({
           <TextInput
             ref={inputRef}
             nativeID="thread-composer-input"
-            accessibilityLabel="Správa"
+            accessibilityLabel={t("Správa", "Zpráva", "Message")}
             value={input}
             onChangeText={(next) => {
               const typing = next.trim().length > 0;
@@ -434,7 +450,11 @@ export const ThreadComposer = memo(function ThreadComposer({
             multiline
             blurOnSubmit={false}
             maxLength={messageLimit}
-            placeholder={replyPreview ? "Napíš, čo ťa zaujalo…" : "Napíš správu…"}
+            placeholder={
+              replyPreview
+                ? t("Napíš, čo ťa zaujalo…", "Napiš, co tě zaujalo…", "Write what caught your eye…")
+                : t("Napíš správu…", "Napiš zprávu…", "Write a message…")
+            }
             placeholderTextColor={palette.mutedForeground}
             style={{
               flex: 1,
@@ -458,7 +478,11 @@ export const ThreadComposer = memo(function ThreadComposer({
               >
                 <MotionPressable
                   accessibilityRole="button"
-                  accessibilityLabel="Nahrať hlasovú správu"
+                  accessibilityLabel={t(
+                    "Nahrať hlasovú správu",
+                    "Nahrát hlasovou zprávu",
+                    "Record voice message",
+                  )}
                   disabled={sending}
                   onPress={() => {
                     haptic("tap");
@@ -479,7 +503,7 @@ export const ThreadComposer = memo(function ThreadComposer({
                 </MotionPressable>
                 <MotionPressable
                   accessibilityRole="button"
-                  accessibilityLabel="GIFy"
+                  accessibilityLabel={t("GIFy", "GIFy", "GIFs")}
                   accessibilityState={{ expanded: showGifs }}
                   onPress={() => {
                     haptic("tap");
@@ -503,7 +527,7 @@ export const ThreadComposer = memo(function ThreadComposer({
               <Animated.View entering={actionEnter} exiting={actionExit} style={{ position: "absolute", right: 0 }}>
                 <MotionPressable
                   accessibilityRole="button"
-                  accessibilityLabel="Odoslať správu"
+                  accessibilityLabel={t("Odoslať správu", "Odeslat zprávu", "Send message")}
                   onPress={submitText}
                   disabled={sending}
                   style={{
@@ -518,7 +542,7 @@ export const ThreadComposer = memo(function ThreadComposer({
                     <ActivityIndicator size="small" color={palette.accentInk} />
                   ) : (
                     <Text style={{ color: palette.accentInk, fontSize: 14, fontFamily: typography.strong }}>
-                      Odoslať
+                      {t("Odoslať", "Odeslat", "Send")}
                     </Text>
                   )}
                 </MotionPressable>
@@ -535,10 +559,10 @@ export const ThreadComposer = memo(function ThreadComposer({
           style={{ gap: 8, paddingTop: 4 }}
         >
           <TextInput
-            accessibilityLabel="Hľadať GIFy"
+            accessibilityLabel={t("Hľadať GIFy", "Hledat GIFy", "Search GIFs")}
             value={gifQuery}
             onChangeText={setGifQuery}
-            placeholder="Hľadať GIFy…"
+            placeholder={t("Hľadať GIFy…", "Hledat GIFy…", "Search GIFs…")}
             maxLength={80}
             placeholderTextColor={palette.mutedForeground}
             style={{
@@ -552,14 +576,22 @@ export const ThreadComposer = memo(function ThreadComposer({
           />
           <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
             {gifPending
-              ? "Hľadám GIFy…"
+              ? t("Hľadám GIFy…", "Hledám GIFy…", "Searching GIFs…")
               : gifSearch.length < 2
-                ? "Odporúčané GIFy"
+                ? t("Odporúčané GIFy", "Doporučené GIFy", "Featured GIFs")
                 : !gifQueryResult.data?.live
-                  ? "Výsledky z obľúbeného výberu GIFov."
+                  ? t(
+                      "Výsledky z obľúbeného výberu GIFov.",
+                      "Výsledky z oblíbeného výběru GIFů.",
+                      "Results from featured GIFs.",
+                    )
                   : gifResults.length
-                    ? "Výsledky z KLIPY"
-                    : "Žiadne GIFy. Skús iné slovo."}
+                    ? t("Výsledky z KLIPY", "Výsledky z KLIPY", "Results from KLIPY")
+                    : t(
+                        "Žiadne GIFy. Skús iné slovo.",
+                        "Žádné GIFy. Zkus jiné slovo.",
+                        "No GIFs found. Try another word.",
+                      )}
           </Text>
           <ScrollView
             horizontal
@@ -570,7 +602,9 @@ export const ThreadComposer = memo(function ThreadComposer({
             {gifResults.map((gif) => (
               <MotionPressable
                 accessibilityRole="button"
-                accessibilityLabel={"Odoslať GIF – " + gif.label}
+                accessibilityLabel={
+                  t("Odoslať GIF – ", "Odeslat GIF – ", "Send GIF – ") + gif.label
+                }
                 disabled={sending}
                 key={gif.url}
                 onPress={() => {

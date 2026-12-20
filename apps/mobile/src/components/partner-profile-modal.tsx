@@ -1,5 +1,5 @@
 import {
-  PRIORITY_CATEGORIES,
+  getPriorityCategoryLabel,
   visibleProfileReflection,
   type ConversationPartner,
 } from "@antidote/shared";
@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { MotionPressable } from "@/components/motion-pressable";
 import { StoryMomentsCard } from "@/components/story-moments-card";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { useChatModalMotion } from "@/lib/use-chat-modal-motion";
 import { typography } from "@/typography";
@@ -45,6 +46,7 @@ export function PartnerProfileModal({
   onMessagePress?: () => void;
 }) {
   const { palette, isDark } = useAppTheme();
+  const { locale, t } = useAppLocale();
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const { progress, onShow, dismiss } = useChatModalMotion(visible && Boolean(partner), onClose);
@@ -65,7 +67,7 @@ export function PartnerProfileModal({
 
   if (!visible || !partner) return null;
 
-  const priorityLabel = PRIORITY_CATEGORIES.find((c) => c.id === partner.top_priority)?.label;
+  const priorityLabel = getPriorityCategoryLabel(partner.top_priority, locale);
   const sharedPriority = Boolean(
     viewerTopPriority && partner.top_priority && viewerTopPriority === partner.top_priority,
   );
@@ -161,7 +163,7 @@ export function PartnerProfileModal({
                   }}
                 >
                   <Text style={{ color: palette.mutedForeground, fontSize: 14 }}>
-                    Profil nemá dostupné videá.
+                    {t("Profil nemá dostupné videá.", "Profil nemá dostupná videa.", "No videos available.")}
                   </Text>
                 </View>
               )}
@@ -198,7 +200,7 @@ export function PartnerProfileModal({
               >
                 {partner.liveness_verified && (
                   <View
-                    accessibilityLabel="Overený profil"
+                    accessibilityLabel={t("Overený profil", "Ověřený profil", "Verified profile")}
                     style={{
                       width: 24,
                       height: 24,
@@ -231,7 +233,7 @@ export function PartnerProfileModal({
               {/* Top-right close button */}
               <MotionPressable
                 accessibilityRole="button"
-                accessibilityLabel="Zavrieť profil"
+                accessibilityLabel={t("Zavrieť profil", "Zavřít profil", "Close profile")}
                 hitSlop={8}
                 onPress={() => dismiss()}
                 style={{
@@ -264,7 +266,7 @@ export function PartnerProfileModal({
                       fontFamily: typography.emphasis,
                     }}
                   >
-                    Poloha
+                    {t("Poloha", "Poloha", "Location")}
                   </Text>
                   <Text
                     style={{
@@ -278,7 +280,7 @@ export function PartnerProfileModal({
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                     <MapPin size={13} color={palette.mutedForeground} />
                     <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
-                      Aktuálna poloha
+                      {t("Aktuálna poloha", "Aktuální poloha", "Current location")}
                     </Text>
                   </View>
                 </View>
@@ -293,7 +295,7 @@ export function PartnerProfileModal({
                       fontFamily: typography.emphasis,
                     }}
                   >
-                    O mne
+                    {t("O mne", "O mně", "About")}
                   </Text>
                   <Text
                     selectable
@@ -318,7 +320,7 @@ export function PartnerProfileModal({
                       fontFamily: typography.emphasis,
                     }}
                   >
-                    Hlavná priorita
+                    {t("Hlavná priorita", "Hlavní priorita", "Top priority")}
                   </Text>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                     <View
@@ -364,7 +366,7 @@ export function PartnerProfileModal({
                             fontFamily: typography.emphasis,
                           }}
                         >
-                          Rovnaká priorita
+                          {t("Rovnaká priorita", "Stejná priorita", "Shared priority")}
                         </Text>
                       </View>
                     )}
@@ -389,7 +391,7 @@ export function PartnerProfileModal({
                       fontFamily: typography.emphasis,
                     }}
                   >
-                    Spoločná otázka
+                    {t("Spoločná otázka", "Společná otázka", "Shared question")}
                   </Text>
                   <Text
                     style={{
@@ -419,7 +421,7 @@ export function PartnerProfileModal({
           >
             <MotionPressable
               accessibilityRole="button"
-              accessibilityLabel="Napísať správu"
+              accessibilityLabel={t("Napísať správu", "Napsat zprávu", "Send a message")}
               onPress={() => dismiss(onMessagePress)}
               style={{
                 width: 54,

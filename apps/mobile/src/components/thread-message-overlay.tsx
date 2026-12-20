@@ -21,6 +21,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MotionPressable } from "@/components/motion-pressable";
 import { ThreadVoiceWaveformPreview } from "@/components/thread-voice-player";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
@@ -32,10 +33,10 @@ export type MessageAnchorRect = {
   height: number;
 };
 
-const messageTime = new Intl.DateTimeFormat("sk-SK", {
-  hour: "2-digit",
-  minute: "2-digit",
-});
+function formatMessageTime(ts: number, locale: string) {
+  const tag = locale === "cs" ? "cs-CZ" : locale === "en" ? "en-US" : "sk-SK";
+  return new Intl.DateTimeFormat(tag, { hour: "2-digit", minute: "2-digit" }).format(ts);
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -59,6 +60,7 @@ export function ThreadMessageOverlay({
   onPreviewImage?: (source: ImageSource) => void;
 }) {
   const { palette, isDark } = useAppTheme();
+  const { locale, t } = useAppLocale();
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
@@ -152,7 +154,7 @@ export function ThreadMessageOverlay({
 
   const horizontalMargin = 14;
   const menuWidth = Math.min(238, screenWidth - horizontalMargin * 2);
-  const timeLabel = Number.isFinite(message.ts) ? messageTime.format(message.ts) : "";
+  const timeLabel = Number.isFinite(message.ts) ? formatMessageTime(message.ts, locale) : "";
 
   const handleShareText = () => {
     const text = message.text.trim();
@@ -226,7 +228,7 @@ export function ThreadMessageOverlay({
                 <MotionPressable
                   key={emoji}
                   accessibilityRole="button"
-                  accessibilityLabel={`Reagovať ${emoji}`}
+                  accessibilityLabel={t(`Reagovať ${emoji}`, `Reagovat ${emoji}`, `React ${emoji}`)}
                   accessibilityState={{ selected }}
                   onPress={() => onToggleReaction(message, emoji)}
                   style={{
@@ -298,7 +300,9 @@ export function ThreadMessageOverlay({
                     fontFamily: typography.emphasis,
                   }}
                 >
-                  {mine ? "Tvoja hlasovka" : "Hlasová správa"}
+                  {mine
+                    ? t("Tvoja hlasovka", "Tvá hlasovka", "Your voice note")
+                    : t("Hlasová správa", "Hlasová zpráva", "Voice message")}
                 </Text>
               </View>
             )}
@@ -362,7 +366,7 @@ export function ThreadMessageOverlay({
 
             <MotionPressable
               accessibilityRole="button"
-              accessibilityLabel="Odpovedať na správu"
+              accessibilityLabel={t("Odpovedať na správu", "Odpovědět na zprávu", "Reply to message")}
               onPress={() => onReply(message)}
               style={{
                 minHeight: 48,
@@ -374,14 +378,14 @@ export function ThreadMessageOverlay({
             >
               <Reply size={18} color={palette.foreground} />
               <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: typography.emphasis }}>
-                Odpovedať
+                {t("Odpovedať", "Odpovědět", "Reply")}
               </Text>
             </MotionPressable>
 
             {isImage && photo && onPreviewImage && (
               <MotionPressable
                 accessibilityRole="button"
-                accessibilityLabel="Zväčšiť fotku"
+                accessibilityLabel={t("Zväčšiť fotku", "Zvětšit fotku", "Zoom photo")}
                 onPress={() => {
                   onClose();
                   onPreviewImage(photo);
@@ -398,7 +402,7 @@ export function ThreadMessageOverlay({
               >
                 <Maximize2 size={18} color={palette.foreground} />
                 <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: typography.emphasis }}>
-                  Zväčšiť fotku
+                  {t("Zväčšiť fotku", "Zvětšit fotku", "Zoom photo")}
                 </Text>
               </MotionPressable>
             )}
@@ -406,7 +410,7 @@ export function ThreadMessageOverlay({
             {hasText && (
               <MotionPressable
                 accessibilityRole="button"
-                accessibilityLabel="Zdieľať text správy"
+                accessibilityLabel={t("Zdieľať text správy", "Sdílet text zprávy", "Share message text")}
                 onPress={handleShareText}
                 style={{
                   minHeight: 48,
@@ -420,7 +424,7 @@ export function ThreadMessageOverlay({
               >
                 <Share2 size={18} color={palette.foreground} />
                 <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: typography.emphasis }}>
-                  Zdieľať text
+                  {t("Zdieľať text", "Sdílet text", "Share text")}
                 </Text>
               </MotionPressable>
             )}

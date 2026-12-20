@@ -1695,10 +1695,13 @@ html.dark {
 }
 .welcome-screen {
   display: grid;
-  flex: none;
+  flex: 1;
   width: 100%;
+  min-height: 100dvh;
+  grid-template-rows: auto 1fr auto auto;
   max-width: 36rem;
-  margin: auto;
+  margin-inline: auto;
+  padding-block: max(1.25rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-bottom));
   gap: clamp(1.25rem, 4dvh, 2.5rem);
 }
 .welcome-brand {
@@ -1895,6 +1898,7 @@ html.dark {
   .welcome-screen {
     max-width: none;
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    grid-template-rows: auto 1fr auto;
     align-items: center;
     gap: clamp(2rem, 8dvh, 5rem) clamp(2rem, 6vw, 5rem);
   }

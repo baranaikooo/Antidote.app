@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-nativ
 import { ThreadVoicePlayer } from "@/components/thread-voice-player";
 import { VoiceRecorderBox } from "@/components/voice-recorder-box";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import {
   respondToSharedQuestion,
   signQuestionVoice,
@@ -40,6 +41,7 @@ export function ThreadAction({
   row?: boolean;
 }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   return (
     <Pressable
       accessibilityRole="button"
@@ -92,6 +94,7 @@ function QuestionRecording({
   onPlay: (id: string) => void;
 }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const url = useQuery({
     queryKey: ["question-recording", userId, path],
     queryFn: () => signQuestionVoice(path),
@@ -100,10 +103,20 @@ function QuestionRecording({
     gcTime: 8 * 60_000,
   });
   if (url.isError && !url.data) {
-    return <ThreadAction label="Načítať nahrávku znova" onPress={() => void url.refetch()} />;
+    return (
+      <ThreadAction
+        label={t("Načítať nahrávku znova", "Načíst nahrávku znovu", "Reload recording")}
+        onPress={() => void url.refetch()}
+      />
+    );
   }
   if (!url.data)
-    return <ActivityIndicator accessibilityLabel="Načítavam nahrávku…" color={palette.accent} />;
+    return (
+      <ActivityIndicator
+        accessibilityLabel={t("Načítavam nahrávku…", "Načítám nahrávku…", "Loading recording…")}
+        color={palette.accent}
+      />
+    );
   return (
     <ThreadVoicePlayer
       id={path}
@@ -138,6 +151,7 @@ export function ThreadSharedQuestion({
   onRecorderVisibility?: (open: boolean) => void;
 }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const haptic = useHaptic();
   const client = useQueryClient();
   const [draft, setDraft] = useState(() => readLocalVoiceDraft(userId, matchId, "answer"));
@@ -202,7 +216,13 @@ export function ThreadSharedQuestion({
       setEditing(false);
       setAnswer("");
       return next;
-    }, "Zmenu sa nepodarilo uložiť. Skús to znova.");
+    },
+      t(
+        "Zmenu sa nepodarilo uložiť. Skús to znova.",
+        "Změnu se nepodařilo uložit. Zkus to znovu.",
+        "Could not save change. Try again.",
+      ),
+    );
 
   if (question.skipped && !question.voice_required) return null;
 
@@ -241,7 +261,7 @@ export function ThreadSharedQuestion({
           textAlign: prompt ? "center" : "left",
         }}
       >
-        Spoločná otázka
+        {t("Spoločná otázka", "Společná otázka", "Shared question")}
       </Text>
       <Text
         accessibilityRole="header"
@@ -277,7 +297,7 @@ export function ThreadSharedQuestion({
                       fontFamily: typography.strong,
                     }}
                   >
-                    Odomknuté hlasy
+                    {t("Odomknuté hlasy", "Odemčené hlasy", "Voices unlocked")}
                   </Text>
                 </View>
                 <QuestionRecording
@@ -295,14 +315,20 @@ export function ThreadSharedQuestion({
                   accessibilityRole="header"
                   style={{ color: palette.foreground, fontSize: 17, fontFamily: typography.strong }}
                 >
-                  Čakáš na odpoveď
+                  {t("Čakáš na odpoveď", "Čekáš na odpověď", "Waiting for their reply")}
                 </Text>
-                <Text style={{ color: palette.mutedForeground }}>Tvoja nahrávka je uložená.</Text>
+                <Text style={{ color: palette.mutedForeground }}>
+                  {t(
+                    "Tvoja nahrávka je uložená.",
+                    "Tvá nahrávka je uložená.",
+                    "Your recording is saved.",
+                  )}
+                </Text>
               </>
             )}
             {partner && (
               <ThreadAction
-                label="Tvoja nahrávka"
+                label={t("Tvoja nahrávka", "Tvá nahrávka", "Your recording")}
                 onPress={() => setShowOwn(!showOwn)}
                 icon={<ChevronDown size={16} color={palette.foreground} />}
               />
@@ -313,18 +339,22 @@ export function ThreadSharedQuestion({
                   key={own}
                   path={own}
                   userId={userId}
-                  label="Tvoja odpoveď"
+                  label={t("Tvoja odpoveď", "Tvá odpověď", "Your answer")}
                   playingId={playingId}
                   onPlay={onPlay}
                 />
                 {!partner && (
                   <ThreadAction
-                    label="Vziať odpoveď späť"
+                    label={t("Vziať odpoveď späť", "Vzít odpověď zpět", "Withdraw answer")}
                     disabled={pending}
                     onPress={() =>
                       void save(
                         () => withdrawQuestionVoice(matchId, own),
-                        "Odpoveď sa nepodarilo vziať späť. Skús to znova.",
+                        t(
+                          "Odpoveď sa nepodarilo vziať späť. Skús to znova.",
+                          "Odpověď se nepodařilo vzít zpět. Zkus to znovu.",
+                          "Could not withdraw answer. Try again.",
+                        ),
                       )
                     }
                   />
@@ -340,8 +370,12 @@ export function ThreadSharedQuestion({
             initialDuration={draft ? draft.duration : undefined}
             sending={pending}
             autoStart={!draft}
-            previewLabel="Tvoja odpoveď"
-            submitLabel={error ? "Skúsiť znova" : "Odoslať odpoveď"}
+            previewLabel={t("Tvoja odpoveď", "Tvá odpověď", "Your answer")}
+            submitLabel={
+              error
+                ? t("Skúsiť znova", "Zkusit znovu", "Try again")
+                : t("Odoslať odpoveď", "Odeslat odpověď", "Send answer")
+            }
             onRecordingChange={onRecordingChange}
             onCancel={() => {
               onRecordingChange?.(false);
@@ -388,7 +422,13 @@ export function ThreadSharedQuestion({
                   // The response is already saved on the server.
                 }
                 return next;
-              }, "Odpoveď sa nepodarilo odoslať. Skús to znova.")
+              },
+                t(
+                  "Odpoveď sa nepodarilo odoslať. Skús to znova.",
+                  "Odpověď se nepodařilo odeslat. Zkus to znovu.",
+                  "Could not send answer. Try again.",
+                ),
+              )
             }
           />
         ) : (
@@ -408,13 +448,21 @@ export function ThreadSharedQuestion({
                 {
                   step: "1",
                   title: draft
-                    ? "Dokonči uloženú nahrávku"
-                    : `Nahraj odpoveď · do ${QUESTION_VOICE_MAX_SECONDS} s`,
+                    ? t("Dokonči uloženú nahrávku", "Dokonči uloženou nahrávku", "Finish your saved recording")
+                    : t(
+                        `Nahraj odpoveď · do ${QUESTION_VOICE_MAX_SECONDS} s`,
+                        `Nahraj odpověď · do ${QUESTION_VOICE_MAX_SECONDS} s`,
+                        `Record your answer · up to ${QUESTION_VOICE_MAX_SECONDS} s`,
+                      ),
                   active: true,
                 },
                 {
                   step: "2",
-                  title: "Chat a nahrávky sa sprístupnia, keď odpoviete obaja",
+                  title: t(
+                    "Chat a nahrávky sa sprístupnia, keď odpoviete obaja",
+                    "Chat a nahrávky se zpřístupní, až odpovíte oba",
+                    "Chat and recordings unlock once both of you answer",
+                  ),
                   active: false,
                 },
               ].map(({ step, title, active }) => (
@@ -455,7 +503,11 @@ export function ThreadSharedQuestion({
               ))}
             </View>
             <ThreadAction
-              label={draft ? "Pokračovať v odpovedi" : "Nahrať odpoveď"}
+              label={
+                draft
+                  ? t("Pokračovať v odpovedi", "Pokračovat v odpovědi", "Continue answer")
+                  : t("Nahrať odpoveď", "Nahrát odpověď", "Record answer")
+              }
               fullWidth
               primary
               onPress={() => {
@@ -470,7 +522,9 @@ export function ThreadSharedQuestion({
         <>
           {question.own_answer && (
             <View style={{ backgroundColor: palette.muted, borderRadius: Radius.md, padding: 12, gap: 4 }}>
-              <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Ty</Text>
+              <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
+                {t("Ty", "Ty", "You")}
+              </Text>
               <Text selectable style={{ color: palette.foreground }}>
                 {question.own_answer}
               </Text>
@@ -487,7 +541,7 @@ export function ThreadSharedQuestion({
                 </Text>
               </View>
               <ThreadAction
-                label="Nadviazať na odpoveď"
+                label={t("Nadviazať na odpoveď", "Navázat na odpověď", "Reply to answer")}
                 onPress={() => onReply(legacyPartnerAnswer)}
                 icon={<Reply size={17} color={palette.foreground} />}
               />
@@ -497,16 +551,32 @@ export function ThreadSharedQuestion({
               <Text style={{ color: palette.mutedForeground }}>
                 {question.own_answer
                   ? question.required
-                    ? "Odpoveď je uložená. Chat sa otvorí, keď odpovie aj druhý človek."
-                    : "Odpoveď je uložená. Obaja ich uvidíte, keď odpovie aj druhý človek."
+                    ? t(
+                        "Odpoveď je uložená. Chat sa otvorí, keď odpovie aj druhý človek.",
+                        "Odpověď je uložená. Chat se otevře, až odpoví i druhý člověk.",
+                        "Answer saved. Chat opens once they reply too.",
+                      )
+                    : t(
+                        "Odpoveď je uložená. Obaja ich uvidíte, keď odpovie aj druhý človek.",
+                        "Odpověď je uložená. Oba je uvidíte, až odpoví i druhý člověk.",
+                        "Answer saved. You'll both see them once they reply too.",
+                      )
                   : question.required
-                    ? "Keď odpoviete obaja, uvidíte svoje odpovede a otvorí sa chat."
-                    : "Odpovede sa zobrazia, keď odpoviete obaja."}
+                    ? t(
+                        "Keď odpoviete obaja, uvidíte svoje odpovede a otvorí sa chat.",
+                        "Až odpovíte oba, uvidíte své odpovědi a otevře se chat.",
+                        "Once both of you reply, answers reveal and chat opens.",
+                      )
+                    : t(
+                        "Odpovede sa zobrazia, keď odpoviete obaja.",
+                        "Odpovědi se zobrazí, až odpovíte oba.",
+                        "Answers reveal once both of you reply.",
+                      )}
               </Text>
               {!question.own_answer && showEditor && (
                 <TextInput
-                  accessibilityLabel="Tvoja odpoveď"
-                  placeholder="Tvoja odpoveď"
+                  accessibilityLabel={t("Tvoja odpoveď", "Tvá odpověď", "Your answer")}
+                  placeholder={t("Tvoja odpoveď", "Tvá odpověď", "Your answer")}
                   placeholderTextColor={palette.mutedForeground}
                   editable={!pending}
                   multiline
@@ -525,14 +595,22 @@ export function ThreadSharedQuestion({
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {!question.own_answer && (
                   <ThreadAction
-                    label={showEditor ? "Odoslať odpoveď" : "Odpovedať"}
+                    label={
+                      showEditor
+                        ? t("Odoslať odpoveď", "Odeslat odpověď", "Send answer")
+                        : t("Odpovedať", "Odpovědět", "Answer")
+                    }
                     disabled={pending || (showEditor && !answer.trim())}
                     onPress={() => (showEditor ? void respond(answer.trim()) : setEditing(true))}
                   />
                 )}
                 {(!question.required || question.own_answer) && (
                   <ThreadAction
-                    label={question.own_answer ? "Stiahnuť odpoveď" : "Preskočiť"}
+                    label={
+                      question.own_answer
+                        ? t("Stiahnuť odpoveď", "Stáhnout odpověď", "Withdraw answer")
+                        : t("Preskočiť", "Přeskočit", "Skip")
+                    }
                     disabled={pending}
                     onPress={() => void respond(null)}
                   />

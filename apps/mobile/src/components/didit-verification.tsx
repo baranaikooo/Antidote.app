@@ -1,11 +1,11 @@
 import {
   canWithdrawLiveness,
-  livenessConsent,
-  livenessMessages,
+  getLivenessCopy,
   livenessRequest,
   livenessStatus,
   type LivenessVerification,
 } from "@antidote/shared/liveness-verification";
+import type { AppLocale } from "@antidote/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -16,6 +16,7 @@ import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { AppSwitch } from "@/components/app-switch";
 import { MotionPressable } from "@/components/motion-pressable";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import { supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
@@ -59,27 +60,33 @@ function Action({
   );
 }
 
-async function loadVerification(action: "status" | "start" | "withdraw") {
+async function loadVerification(
+  action: "status" | "start" | "withdraw",
+  locale: AppLocale = "sk",
+) {
   const { data, error } = await supabase.functions.invoke<LivenessVerification>("didit-live", {
     body: livenessRequest(action),
   });
-  if (error || !data) throw new Error(livenessMessages.unavailable);
+  if (error || !data) throw new Error(getLivenessCopy(locale).messages.unavailable);
   return data;
 }
 
 const verificationKey = (userId: string) => ["didit-live", userId];
 
 export function useLivenessStatus(userId: string) {
+  const { locale } = useAppLocale();
   return useQuery({
     queryKey: verificationKey(userId),
     retry: false,
     gcTime: 0,
-    queryFn: () => loadVerification("status"),
+    queryFn: () => loadVerification("status", locale),
   });
 }
 
 export function ProfileLivenessVerification({ userId }: { userId: string }) {
   const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
+  const livenessCopy = getLivenessCopy(locale);
   const haptic = useHaptic();
   const queryKey = verificationKey(userId);
   const queryClient = useQueryClient();
@@ -133,7 +140,7 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
   const change = useMutation({
     mutationFn: async (action: "start" | "withdraw") => {
       await queryClient.cancelQueries({ queryKey });
-      return loadVerification(action);
+      return loadVerification(action, locale);
     },
     onSuccess: (next) => {
       setConsent(false);
@@ -150,10 +157,16 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
   const canStart = state === "ready";
   const verified = state === "verified";
   const message = busy
-    ? "Načítavam…"
+    ? t("Načítavam…", "Načítám…", "Loading…")
     : state === "pending"
-      ? "Overenie prebieha. Po návrate sa stav načíta automaticky."
-      : verification ? livenessStatus(verification) : "";
+      ? t(
+          "Overenie prebieha. Po návrate sa stav načíta automaticky.",
+          "Ověření probíhá. Po návratu se stav načte automaticky.",
+          "Verification in progress. Status refreshes automatically when you return.",
+        )
+      : verification
+        ? livenessStatus(verification, locale)
+        : "";
   const showRefresh = !verified && !canStart && !confirmWithdrawal && (!!verification || status.isError);
   const StatusIcon = verified ? ShieldCheck : ScanFace;
 
@@ -185,12 +198,15 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
           accessibilityRole="header"
           style={{ flex: 1, color: palette.foreground, fontSize: 23, fontFamily: typography.display }}
         >
-          Overenie živosti
+          {t("Overenie živosti", "Ověření živosti", "Liveness verification")}
         </Text>
       </View>
       <Text style={{ color: palette.mutedForeground, fontSize: 15, lineHeight: 22 }}>
-        Didit pomocou krátkej selfie overí, či je pred kamerou živý človek.
-        Overenie je dobrovoľné a výsledok potvrdzuje iba živosť.
+        {t(
+          "Didit pomocou krátkej selfie overí, či je pred kamerou živý človek. Overenie je dobrovoľné a výsledok potvrdzuje iba živosť.",
+          "Didit pomocí krátké selfie ověří, zda je před kamerou živý člověk. Ověření je dobrovolné a výsledek potvrzuje pouze živost.",
+          "Didit uses a quick selfie to check that a real person is in front of the camera. It is optional and only verifies liveness.",
+        )}
       </Text>
       {!!message && (
         <Animated.Text
@@ -204,7 +220,17 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
       )}
       {(openFailed || change.isError || status.isError) && (
         <Text accessibilityLiveRegion="polite" style={{ color: palette.destructive }}>
-          {openFailed ? "Didit sa nepodarilo otvoriť." : "Požiadavka sa nepodarila. Skús to znova."}
+          {openFailed
+            ? t(
+                "Didit sa nepodarilo otvoriť.",
+                "Didit se nepodařilo otevřít.",
+                "Could not open Didit.",
+              )
+            : t(
+                "Požiadavka sa nepodarila. Skús to znova.",
+                "Požadavek se nezdařil. Zkus to znovu.",
+                "Request failed. Try again.",
+              )}
         </Text>
       )}
       {canStart && (
@@ -220,7 +246,11 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
             }}
           >
             <AppSwitch
-              accessibilityLabel="Súhlas so spracovaním selfie a biometrickou analýzou"
+              accessibilityLabel={t(
+                "Súhlas so spracovaním selfie a biometrickou analýzou",
+                "Souhlas se zpracováním selfie a biometrickou analýzou",
+                "Consent to selfie processing and biometric analysis",
+              )}
               value={consent}
               onValueChange={(next) => {
                 haptic("tick");
@@ -229,17 +259,17 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
               disabled={busy}
             />
             <Text style={{ flex: 1, color: palette.foreground, lineHeight: 20 }}>
-              {livenessConsent}{" "}
+              {livenessCopy.consent}{" "}
               <Link
                 href="/legal/privacy"
                 style={{ color: palette.accentInk, textDecorationLine: "underline" }}
               >
-                Ochrana súkromia
+                {t("Ochrana súkromia", "Ochrana soukromí", "Privacy policy")}
               </Link>
             </Text>
           </View>
           <Action
-            label="Spustiť overenie"
+            label={t("Spustiť overenie", "Spustit ověření", "Start verification")}
             primary
             disabled={busy || !consent}
             onPress={() => {
@@ -255,7 +285,7 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
       )}
       {state === "pending" && url && !confirmWithdrawal && (
         <Action
-          label="Pokračovať v overení"
+          label={t("Pokračovať v overení", "Pokračovat v ověření", "Continue verification")}
           primary
           disabled={busy}
           onPress={() => void openVerification(url)}
@@ -263,7 +293,7 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
       )}
       {showRefresh && (
         <Action
-          label="Skontrolovať výsledok"
+          label={t("Skontrolovať výsledok", "Zkontrolovat výsledek", "Check result")}
           disabled={busy}
           onPress={() => {
             haptic("tap");
@@ -275,12 +305,24 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
       )}
       {confirmWithdrawal && (
         <Text style={{ color: palette.foreground }}>
-          Odvolaním súhlasu odstrániš výsledok overenia a rozpracovanú reláciu v Didit.
+          {t(
+            "Odvolaním súhlasu odstrániš výsledok overenia a rozpracovanú reláciu v Didit.",
+            "Odvoláním souhlasu odstraníš výsledek ověření a rozpracovanou relaci v Didit.",
+            "Withdrawing consent deletes your verification result and any active Didit session.",
+          )}
         </Text>
       )}
       {canWithdrawLiveness(state) && (
         <Action
-          label={confirmWithdrawal ? "Potvrdiť odvolanie súhlasu" : "Odvolať súhlas"}
+          label={
+            confirmWithdrawal
+              ? t(
+                  "Potvrdiť odvolanie súhlasu",
+                  "Potvrdit odvolání souhlasu",
+                  "Confirm withdrawal",
+                )
+              : t("Odvolať súhlas", "Odvolat souhlas", "Withdraw consent")
+          }
           disabled={busy}
           onPress={() => {
             if (confirmWithdrawal) {
@@ -294,7 +336,11 @@ export function ProfileLivenessVerification({ userId }: { userId: string }) {
         />
       )}
       {confirmWithdrawal && (
-        <Action label="Späť" disabled={busy} onPress={() => setConfirmWithdrawal(false)} />
+        <Action
+          label={t("Späť", "Zpět", "Back")}
+          disabled={busy}
+          onPress={() => setConfirmWithdrawal(false)}
+        />
       )}
     </View>
   );

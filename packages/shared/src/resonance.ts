@@ -5,6 +5,7 @@ import { readPriorityDistribution, type PriorityDistribution } from "./priority-
 import type { SituationScores } from "./situation-scores";
 import { parseFavoriteSong, type FavoriteSong } from "./favorite-song";
 import type { ProfileCustomization } from "./profile-customization";
+import { pickLocaleText, type AppLocale } from "./locale";
 
 export type Answer = "A" | "B";
 export type Answers = Partial<Record<`q${1 | 2 | 3 | 4 | 5 | 6}`, Answer>>;
@@ -1081,6 +1082,19 @@ export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
     accent2: "#8a8a8a",
   },
 };
+
+export function getArchetypeLabel(id: ArchetypeId, locale: AppLocale = "sk"): string {
+  switch (id) {
+    case "ANALYTIK":
+      return pickLocaleText(locale, "ANALYTIK", "ANALYTIK", "ANALYST");
+    case "STRATEG":
+      return pickLocaleText(locale, "STRATÉG", "STRATÉG", "STRATEGIST");
+    case "STRAZCA":
+      return pickLocaleText(locale, "STRÁŽCA", "STRÁŽCE", "GUARDIAN");
+    case "SNILEK":
+      return pickLocaleText(locale, "SNÍLEK", "SNÍLEK", "DREAMER");
+  }
+}
 
 export function archetypeOf(a: FullAnswers): Archetype {
   const head = a.q2 === "A";

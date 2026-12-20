@@ -27,6 +27,7 @@ import {
   shouldRunAutoUpdateCheck,
   type UpdateNoticeKind,
 } from "./app-updates-logic";
+import { useAppLocale } from "./locale-context";
 import { kv } from "./storage";
 
 type AppUpdatesContextValue = {
@@ -48,6 +49,7 @@ type AppUpdatesContextValue = {
 const AppUpdatesContext = createContext<AppUpdatesContextValue | null>(null);
 
 export function AppUpdatesProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useAppLocale();
   const otaEnabled = canCheckForOtaUpdates({
     isDev: __DEV__,
     platform: Platform.OS,
@@ -185,67 +187,113 @@ export function AppUpdatesProvider({ children }: { children: React.ReactNode }) 
       return;
     }
     setManualBusy(true);
-    setStatusMessage("Kontrolujem aktualizácie…");
+    setStatusMessage(t("Kontrolujem aktualizácie…", "Kontroluji aktualizace…", "Checking for updates…"));
     try {
       if (Platform.OS === "android" && !__DEV__) {
         const release = await checkAndroidRelease();
         lastAndroidCheckAt.current = Date.now();
         if (release) {
           setDismissedAndroidCode(null);
-          setStatusMessage(`K dispozícii je verzia ${release.name}.`);
+          setStatusMessage(
+            t(
+              `K dispozícii je verzia ${release.name}.`,
+              `K dispozici je verze ${release.name}.`,
+              `Version ${release.name} is available.`,
+            ),
+          );
           return;
         }
         if (!otaEnabled) {
-          setStatusMessage("Máš najnovšiu verziu aplikácie.");
+          setStatusMessage(
+            t(
+              "Máš najnovšiu verziu aplikácie.",
+              "Máš nejnovější verzi aplikace.",
+              "You have the latest version of the app.",
+            ),
+          );
           return;
         }
       } else if (!otaEnabled) {
-        setStatusMessage("Aktualizácie OTA sú dostupné vo vydanom zostavení aplikácie.");
+        setStatusMessage(
+          t(
+            "Aktualizácie OTA sú dostupné vo vydanom zostavení aplikácie.",
+            "Aktualizace OTA jsou dostupné ve vydaném sestavení aplikace.",
+            "OTA updates are available in release builds.",
+          ),
+        );
         return;
       }
       lastAutoCheckAt.current = Date.now();
       const result = await Updates.checkForUpdateAsync();
       if (result.isAvailable) {
         setDismissedOtaId(null);
-        setStatusMessage("Sťahujem aktualizáciu…");
+        setStatusMessage(t("Sťahujem aktualizáciu…", "Stahuji aktualizaci…", "Downloading update…"));
         await Updates.fetchUpdateAsync();
-        setStatusMessage("Aktualizácia je pripravená na obnovenie.");
+        setStatusMessage(
+          t(
+            "Aktualizácia je pripravená na obnovenie.",
+            "Aktualizace je připravena k obnovení.",
+            "Update is ready to reload.",
+          ),
+        );
       } else {
-        setStatusMessage("Máš najnovšiu verziu.");
+        setStatusMessage(
+          t("Máš najnovšiu verziu.", "Máš nejnovější verzi.", "You are up to date."),
+        );
       }
     } catch {
-      setStatusMessage("Aktualizácie sa nepodarilo skontrolovať. Skús to znova.");
+      setStatusMessage(
+        t(
+          "Aktualizácie sa nepodarilo skontrolovať. Skús to znova.",
+          "Aktualizace se nepodařilo zkontrolovat. Zkus to znovu.",
+          "Could not check for updates. Try again.",
+        ),
+      );
     } finally {
       setManualBusy(false);
     }
-  }, [checkAndroidRelease, isChecking, isDownloading, manualBusy, otaEnabled]);
+  }, [checkAndroidRelease, isChecking, isDownloading, manualBusy, otaEnabled, t]);
 
   const downloadAndroidUpdate = useCallback(async () => {
     if (!androidRelease) return;
     try {
       await Linking.openURL(androidReleaseDownloadUrl(androidRelease));
-      const message = "Po stiahnutí otvor APK a potvrď aktualizáciu v Androide.";
+      const message = t(
+        "Po stiahnutí otvor APK a potvrď aktualizáciu v Androide.",
+        "Po stažení otevři APK a potvrď aktualizaci v Androidu.",
+        "After downloading, open the APK to confirm the update on Android.",
+      );
       setAndroidDownloadMessage(message);
       setStatusMessage(message);
     } catch (error) {
       console.warn("Opening Android update failed", error);
-      const message = "Stiahnutie sa nepodarilo otvoriť. Skús to znova.";
+      const message = t(
+        "Stiahnutie sa nepodarilo otvoriť. Skús to znova.",
+        "Stažení se nepodařilo otevřít. Zkus to znovu.",
+        "Could not open download. Try again.",
+      );
       setAndroidDownloadMessage(message);
       setStatusMessage(message);
     }
-  }, [androidRelease]);
+  }, [androidRelease, t]);
 
   const applyUpdate = useCallback(async () => {
     if (!readyToReload) return;
     setManualBusy(true);
-    setStatusMessage("Obnovujem aplikáciu…");
+    setStatusMessage(t("Obnovujem aplikáciu…", "Obnovuji aplikaci…", "Reloading app…"));
     try {
       await Updates.reloadAsync();
     } catch {
       setManualBusy(false);
-      setStatusMessage("Aktualizáciu sa nepodarilo použiť. Skús aplikáciu reštartovať.");
+      setStatusMessage(
+        t(
+          "Aktualizáciu sa nepodarilo použiť. Skús aplikáciu reštartovať.",
+          "Aktualizaci se nepodařilo použít. Zkus aplikaci restartovat.",
+          "Could not apply update. Try restarting the app.",
+        ),
+      );
     }
-  }, [readyToReload]);
+  }, [readyToReload, t]);
 
   const noticeKind = resolveUpdateNoticeKind({
     availableUpdateId: readyUpdateId,

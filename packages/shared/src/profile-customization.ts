@@ -1,3 +1,5 @@
+import { pickLocaleText, type AppLocale } from "./locale";
+
 export const PROFILE_SLOTS = [0, 1, 2, 3];
 
 export const REFLECTION_QUESTION =
@@ -17,8 +19,32 @@ export type ProfileCustomization = {
   videoOrder: number[];
 };
 
-export function profilePromptQuestion(id: unknown) {
-  return PROFILE_PROMPTS.find((prompt) => prompt.id === id)?.question;
+export function profilePromptQuestion(id: unknown, locale: AppLocale = "sk") {
+  if (id === "values") {
+    return pickLocaleText(
+      locale,
+      REFLECTION_QUESTION,
+      "Kterou hodnotu jsi kdysi považoval/a za svou a časem jsi zjistil/a, že jsi ji jen převzal/a?",
+      "Which value did you once think was yours, only to realize you had simply inherited it?",
+    );
+  }
+  if (id === "free_day") {
+    return pickLocaleText(
+      locale,
+      "Ako vyzerá tvoj ideálny voľný deň?",
+      "Jak vypadá tvůj ideální volný den?",
+      "What does your ideal day off look like?",
+    );
+  }
+  if (id === "curiosity") {
+    return pickLocaleText(
+      locale,
+      "O čom dokážeš rozprávať celé hodiny?",
+      "O čem dokážeš mluvit celé hodiny?",
+      "What can you talk about for hours?",
+    );
+  }
+  return undefined;
 }
 
 export function readProfileCustomization(
@@ -128,11 +154,25 @@ export function readWeeklyNote(
   return parseWeeklyNote(customization.answers[WEEKLY_NOTE_PROMPT_ID], now);
 }
 
-export function weeklyNoteExpiryLabel(daysLeft: number): string {
-  if (daysLeft <= 0) return "Vypršala";
-  if (daysLeft === 1) return "Zmizne zajtra";
-  if (daysLeft <= 4) return `Zostávajú ${daysLeft} dni`;
-  return `Zostáva ${daysLeft} dní`;
+export function weeklyNoteExpiryLabel(daysLeft: number, locale: AppLocale = "sk"): string {
+  if (daysLeft <= 0) return pickLocaleText(locale, "Vypršala", "Vypršela", "Expired");
+  if (daysLeft === 1) {
+    return pickLocaleText(locale, "Zmizne zajtra", "Zmizí zítra", "Expires tomorrow");
+  }
+  if (daysLeft <= 4) {
+    return pickLocaleText(
+      locale,
+      `Zostávajú ${daysLeft} dni`,
+      `Zbývají ${daysLeft} dny`,
+      `${daysLeft} days left`,
+    );
+  }
+  return pickLocaleText(
+    locale,
+    `Zostáva ${daysLeft} dní`,
+    `Zbývá ${daysLeft} dní`,
+    `${daysLeft} days left`,
+  );
 }
 
 export function visibleProfileReflection(raw?: string | null, now = Date.now()): string | null {

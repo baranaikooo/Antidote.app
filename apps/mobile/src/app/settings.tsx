@@ -279,7 +279,13 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
     if (deviceStatus && !deviceStatus.canAskAgain && !deviceStatus.granted) {
       haptic("tap");
       await Linking.openSettings().catch(() => {
-        setNotice("Otvor nastavenia zariadenia a povoľ upozornenia pre Antidote.");
+        setNotice(
+          t(
+            "Otvor nastavenia zariadenia a povoľ upozornenia pre Antidote.",
+            "Otevři nastavení zařízení a povol oznámení pro Antidote.",
+            "Open device settings and allow notifications for Antidote.",
+          ),
+        );
       });
       return;
     }
@@ -289,14 +295,28 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
       await Promise.all([deviceStatusQuery.refetch(), notificationOptionsQuery.refetch()]);
       if (granted) {
         haptic("success");
-        setNotice("Upozornenia boli zapnuté.");
+        setNotice(t("Upozornenia boli zapnuté.", "Oznámení byla zapnuta.", "Notifications enabled."));
       } else {
         haptic("warning");
-        setNotice("Upozornenia nie sú v zariadení povolené.");
+        setNotice(
+          t(
+            "Upozornenia nie sú v zariadení povolené.",
+            "Oznámení nejsou v zařízení povolena.",
+            "Notifications are not enabled on this device.",
+          ),
+        );
       }
     } catch (error) {
       haptic("error");
-      setNotice(error instanceof Error ? error.message : "Upozornenia sa nepodarilo zapnúť.");
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : t(
+              "Upozornenia sa nepodarilo zapnúť.",
+              "Oznámení se nepodařilo zapnout.",
+              "Could not enable notifications.",
+            ),
+      );
     } finally {
       setPushBusy(false);
     }
@@ -327,7 +347,13 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
         }
         haptic("error");
         setNotice(
-          error instanceof Error ? error.message : "Nastavenie upozornení sa nepodarilo uložiť.",
+          error instanceof Error
+            ? error.message
+            : t(
+                "Nastavenie upozornení sa nepodarilo uložiť.",
+                "Nastavení oznámení se nepodařilo uložit.",
+                "Could not save notification settings.",
+              ),
         );
       } finally {
         pendingPushSavesRef.current = Math.max(0, pendingPushSavesRef.current - 1);
@@ -347,14 +373,28 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
         haptic("success");
         setNotice(
           change.status === "FROZEN"
-            ? "Tvoj profil je dočasne skrytý."
-            : "Ostatní už znova vidia tvoj profil.",
+            ? t(
+                "Tvoj profil je dočasne skrytý.",
+                "Tvůj profil je dočasně skrytý.",
+                "Your profile is temporarily hidden.",
+              )
+            : t(
+                "Ostatní už znova vidia tvoj profil.",
+                "Ostatní už znovu vidí tvůj profil.",
+                "Others can see your profile again.",
+              ),
         );
       }
     },
     onError: () => {
       haptic("error");
-      setNotice("Nastavenie sa nepodarilo uložiť. Skús to znova.");
+      setNotice(
+        t(
+          "Nastavenie sa nepodarilo uložiť. Skús to znova.",
+          "Nastavení se nepodařilo uložit. Zkus to znovu.",
+          "Could not save setting. Try again.",
+        ),
+      );
     },
   });
   const locate = useMutation({
@@ -362,11 +402,19 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["discover", userId] });
       haptic("success");
-      setNotice("Poloha bola aktualizovaná.");
+      setNotice(
+        t("Poloha bola aktualizovaná.", "Poloha byla aktualizována.", "Location updated."),
+      );
     },
     onError: () => {
       haptic("error");
-      setNotice("Polohu sa nepodarilo zistiť. Zapni polohu v zariadení a povoľ k nej prístup.");
+      setNotice(
+        t(
+          "Polohu sa nepodarilo zistiť. Zapni polohu v zariadení a povoľ k nej prístup.",
+          "Polohu se nepodařilo zjistit. Zapni polohu v zařízení a povol k ní přístup.",
+          "Could not determine location. Enable location services and grant access.",
+        ),
+      );
     },
   });
 
@@ -395,12 +443,20 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
       router.replace("/landing");
     } catch (error) {
       Alert.alert(
-        "Chyba",
+        t("Chyba", "Chyba", "Error"),
         error instanceof Error
           ? error.message
           : deleting
-            ? "Účet sa nepodarilo zmazať."
-            : "Odhlásenie sa nepodarilo. Skús to znova.",
+            ? t(
+                "Účet sa nepodarilo zmazať.",
+                "Účet se nepodařilo smazat.",
+                "Could not delete account.",
+              )
+            : t(
+                "Odhlásenie sa nepodarilo. Skús to znova.",
+                "Odhlášení se nepodařilo. Zkus to znovu.",
+                "Could not sign out. Try again.",
+              ),
       );
     } finally {
       setAccountBusy(false);
@@ -409,14 +465,26 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
 
   const confirm = (deleting: boolean) => {
     Alert.alert(
-      deleting ? "Naozaj chceš vymazať účet?" : "Naozaj sa chceš odhlásiť?",
       deleting
-        ? "Všetky informácie, výsledky testov a správy budú natrvalo vymazané. Táto akcia je nevratná."
-        : "K svojmu profilu sa môžeš kedykoľvek znova prihlásiť.",
+        ? t("Naozaj chceš vymazať účet?", "Opravdu chceš smazat účet?", "Delete your account?")
+        : t("Naozaj sa chceš odhlásiť?", "Opravdu se chceš odhlásit?", "Sign out?"),
+      deleting
+        ? t(
+            "Všetky informácie, výsledky testov a správy budú natrvalo vymazané. Táto akcia je nevratná.",
+            "Všechny informace, výsledky testů a zprávy budou trvale smazány. Tato akce je nevratná.",
+            "All your profile data, test results, and messages will be permanently deleted. This cannot be undone.",
+          )
+        : t(
+            "K svojmu profilu sa môžeš kedykoľvek znova prihlásiť.",
+            "Ke svému profilu se můžeš kdykoli znovu přihlásit.",
+            "You can sign back into your profile anytime.",
+          ),
       [
-        { text: "Zrušiť", style: "cancel" },
+        { text: t("Zrušiť", "Zrušit", "Cancel"), style: "cancel" },
         {
-          text: deleting ? "Vymazať účet" : "Odhlásiť sa",
+          text: deleting
+            ? t("Vymazať účet", "Smazat účet", "Delete account")
+            : t("Odhlásiť sa", "Odhlásit se", "Sign out"),
           style: deleting ? "destructive" : "default",
           onPress: () => void leave(deleting),
         },
@@ -438,7 +506,7 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Späť na profil"
+        accessibilityLabel={t("Späť na profil", "Zpět na profil", "Back to profile")}
         onPress={() => {
           haptic("tap");
           if (router.canGoBack()) router.back();
@@ -455,7 +523,9 @@ function SettingsForUser({ userId, profile }: { userId: string; profile: UserPro
         }}
       >
         <ArrowLeft size={18} color={palette.foreground} />
-        <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Profil</Text>
+        <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
+          {t("Profil", "Profil", "Profile")}
+        </Text>
       </Pressable>
       <Text
         accessibilityRole="header"

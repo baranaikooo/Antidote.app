@@ -11,18 +11,22 @@ import {
 } from "@/lib/notifications";
 import { readSharedQuestion } from "@/lib/shared-question";
 import { supabase } from "@/lib/supabase";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
 
 export function ForegroundMessageAlert({ userId }: { userId: string }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const { top } = useSafeAreaInsets();
   const pathname = usePathname();
   const router = useRouter();
   const client = useQueryClient();
   const [alertMatchId, setAlertMatchId] = useState<string | null>(null);
-  const [alertText, setAlertText] = useState("Prišla nová správa");
+  const [alertText, setAlertText] = useState(() =>
+    t("Prišla nová správa", "Přišla nová zpráva", "New message"),
+  );
   const [visible, setVisible] = useState(false);
   const pathnameRef = useRef(pathname);
 
@@ -83,7 +87,15 @@ export function ForegroundMessageAlert({ userId }: { userId: string }) {
         .then((q) => {
           if (!active || !q || q.skipped) return;
           if (q.partner_voice_path) {
-            showAlert("Máš novú hlasovú odpoveď", "voice-replies-private", matchId);
+            showAlert(
+              t(
+                "Máš novú hlasovú odpoveď",
+                "Máš novou hlasovou odpověď",
+                "You have a new voice reply",
+              ),
+              "voice-replies-private",
+              matchId,
+            );
           }
         })
         .catch(() => {});
@@ -97,7 +109,9 @@ export function ForegroundMessageAlert({ userId }: { userId: string }) {
           refresh();
           if (!active || !row.sender_id || row.sender_id === userId) return;
           const matchId = typeof row.match_id === "string" ? row.match_id : undefined;
-          const body = row.duration ? "Prišla nová hlasová správa" : "Prišla nová správa";
+          const body = row.duration
+            ? t("Prišla nová hlasová správa", "Přišla nová hlasová zpráva", "New voice message")
+            : t("Prišla nová správa", "Přišla nová zpráva", "New message");
           showAlert(body, "chat-messages-private", matchId);
         },
       )
@@ -135,7 +149,7 @@ export function ForegroundMessageAlert({ userId }: { userId: string }) {
       appState.remove();
       void supabase.removeChannel(channel);
     };
-  }, [client, userId]);
+  }, [client, t, userId]);
 
   if (!visible) return null;
   return (
@@ -177,12 +191,14 @@ export function ForegroundMessageAlert({ userId }: { userId: string }) {
         style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: "center" }}
       >
         <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
-          {alertMatchId ? "Otvoriť" : "Správy"}
+          {alertMatchId
+            ? t("Otvoriť", "Otevřít", "Open")
+            : t("Správy", "Zprávy", "Messages")}
         </Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Zavrieť upozornenie"
+        accessibilityLabel={t("Zavrieť upozornenie", "Zavřít upozornění", "Dismiss alert")}
         onPress={() => setVisible(false)}
         style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
       >

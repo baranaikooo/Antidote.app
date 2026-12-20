@@ -40,11 +40,12 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import {
-  PRIORITY_CATEGORIES,
-  REPORT_REASONS,
+  getPriorityCategoryLabel,
+  getReportReasons,
   computeMatchCompatibility,
   recommendationReason,
   toRankedMatch,
+  type AppLocale,
   type Orientation,
   type RankedMatch,
   type RecommendationRow,
@@ -62,8 +63,9 @@ import { useDockScroll } from "@/lib/dock-scroll";
 import { fetchConversationInbox } from "@/lib/conversation-inbox";
 import { fetchConversationPartners, reportDiscoveredProfile } from "@/lib/conversations";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import { useRefreshLocation } from "@/lib/startup-permissions";
-import { getOrCreateMatch, getSignedMediaUrl, supabase } from "@/lib/supabase";
+import { getOrCreateMatch, supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
@@ -87,8 +89,11 @@ const SEARCH_TARGETS = [
   { value: "all", label: "Všetkých" },
 ] as const;
 
-function formatSearchRange(radius: number) {
-  return radius >= WORLDWIDE_RADIUS ? "Celý svet" : `Do ${radius} km`;
+function formatSearchRange(radius: number, locale: AppLocale = "sk") {
+  if (radius >= WORLDWIDE_RADIUS) {
+    return locale === "cs" ? "Celý svět" : locale === "en" ? "Worldwide" : "Celý svet";
+  }
+  return locale === "en" ? `Up to ${radius} km` : `Do ${radius} km`;
 }
 
 function normalizeSearchRadius(radius: number) {
@@ -100,6 +105,8 @@ function normalizeSearchRadius(radius: number) {
 export function DiscoverScreen() {
   const onDockScroll = useDockScroll("index");
   const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
+  const reportReasons = getReportReasons(locale);
   const { user, profile, setProfile } = useAuth();
   const pause = useDiscoveryPause(user?.id);
   const router = useRouter();
@@ -200,13 +207,6 @@ export function DiscoverScreen() {
       })
       .then(() => {});
   }, [currentId, activeIndex, user?.id]);
-
-  const voiceQuery = useQuery({
-    queryKey: ["voice-intro-url", user?.id, current?.voiceIntroPath],
-    enabled: Boolean(current?.voiceIntroPath),
-    queryFn: () => getSignedMediaUrl("voice-intros", current!.voiceIntroPath!),
-    staleTime: 60_000,
-  });
 
   function selectProfile(position: number) {
     if (position === activeIndex || position < 0 || position >= candidates.length) return;
@@ -392,13 +392,26 @@ export function DiscoverScreen() {
 
   const sharedReason =
     current &&
-    recommendationReason(profile?.topPriority, current.top_priority, undefined, current.distanceKm);
+    recommendationReason(
+      profile?.topPriority,
+      current.top_priority,
+      undefined,
+      current.distanceKm,
+      locale,
+    );
   const distanceReason =
     current &&
-    recommendationReason(undefined, current.top_priority, savedRadius, current.distanceKm);
-  const priorityLabel = PRIORITY_CATEGORIES.find(({ id }) => id === current?.top_priority)?.label;
+    recommendationReason(undefined, current.top_priority, savedRadius, current.distanceKm, locale);
+  const priorityLabel = getPriorityCategoryLabel(current?.top_priority, locale);
   const reason =
-    sharedReason ?? distanceReason ?? (priorityLabel && `Najvyššia priorita: ${priorityLabel}`);
+    sharedReason ??
+    distanceReason ??
+    (priorityLabel &&
+      t(
+        `Najvyššia priorita: ${priorityLabel}`,
+        `Nejvyšší priorita: ${priorityLabel}`,
+        `Top priority: ${priorityLabel}`,
+      ));
   const compatibility = current
     ? computeMatchCompatibility({
         viewerPriorities: profile?.priorityDistribution,
@@ -407,6 +420,7 @@ export function DiscoverScreen() {
         candidateTopPriority: current.top_priority,
         viewerSong: profile?.favoriteSong,
         candidateSong: current.favoriteSong,
+        locale,
       })
     : null;
 
@@ -489,11 +503,15 @@ export function DiscoverScreen() {
               flexShrink: 1,
             }}
           >
-            Spojenia
+            {t("Spojenia", "Spojení", "Matches")}
           </Text>
           <MotionPressable
             accessibilityRole="button"
-            accessibilityLabel={`Filtre odporúčaní, aktuálne ${formatSearchRange(savedRadius)}`}
+            accessibilityLabel={t(
+              `Filtre odporúčaní, aktuálne ${formatSearchRange(savedRadius, locale)}`,
+              `Filtry doporučení, aktuálně ${formatSearchRange(savedRadius, locale)}`,
+              `Match filters, currently ${formatSearchRange(savedRadius, locale)}`,
+            )}
             accessibilityState={{ expanded: filterOpen }}
             onPress={openFilters}
             style={{
@@ -505,10 +523,10 @@ export function DiscoverScreen() {
           >
             <SlidersHorizontal size={15} color={palette.foreground} strokeWidth={1.9} />
             <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: typography.strong }}>
-              Filtre
+              {t("Filtre", "Filtry", "Filters")}
             </Text>
             <Text style={{ color: palette.mutedForeground, fontSize: 13, fontVariant: ["tabular-nums"] }}>
-              {formatSearchRange(savedRadius)}
+              {formatSearchRange(savedRadius, locale)}
             </Text>
           </MotionPressable>
         </View>
@@ -521,7 +539,7 @@ export function DiscoverScreen() {
           >
             <MessageCircle size={18} color={palette.accentInk} strokeWidth={1.9} />
             <Text numberOfLines={1} style={{ color: palette.foreground, flex: 1, fontSize: 14, fontFamily: typography.emphasis }}>
-              Nová správa · {replyPartner.name}
+              {t("Nová správa", "Nová zpráva", "New message")} · {replyPartner.name}
             </Text>
             <ChevronRight size={18} color={palette.mutedForeground} />
           </MotionPressable>
@@ -537,18 +555,34 @@ export function DiscoverScreen() {
                 <MapPin size={18} color={palette.accentInk} strokeWidth={1.9} />
                 <Text style={{ color: palette.foreground, flex: 1, fontSize: 13, lineHeight: 18 }}>
                   {locating
-                    ? "Zisťujem polohu…"
+                    ? t("Zisťujem polohu…", "Zjišťuji polohu…", "Finding location…")
                     : locationBlocked
-                      ? "Poloha je v nastaveniach zakázaná. Ťukni pre otvorenie nastavení."
-                      : "Bez polohy ťa nevidia ľudia s filtrom okruhu. Ťukni pre zapnutie."}
+                      ? t(
+                          "Poloha je v nastaveniach zakázaná. Ťukni pre otvorenie nastavení.",
+                          "Poloha je v nastavení zakázaná. Klepni pro otevření nastavení.",
+                          "Location is blocked in settings. Tap to open settings.",
+                        )
+                      : t(
+                          "Bez polohy ťa nevidia ľudia s filtrom okruhu. Ťukni pre zapnutie.",
+                          "Bez polohy tě nevidí lidé s filtrem okruhu. Klepni pro zapnutí.",
+                          "Without location, people using a distance filter can't see you. Tap to enable.",
+                        )}
                 </Text>
                 <ChevronRight size={18} color={palette.mutedForeground} />
               </MotionPressable>
               {locationError && (
                 <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 13 }}>
                   {locationBlocked
-                    ? "Otvor nastavenia zariadenia a povoľ aplikácii Antidote prístup k polohe."
-                    : "Polohu sa nepodarilo získať. Povoľ k nej prístup v nastaveniach zariadenia."}
+                    ? t(
+                        "Otvor nastavenia zariadenia a povoľ aplikácii Antidote prístup k polohe.",
+                        "Otevři nastavení zařízení a povol aplikaci Antidote přístup k poloze.",
+                        "Open device settings and allow Antidote access to location.",
+                      )
+                    : t(
+                        "Polohu sa nepodarilo získať. Povoľ k nej prístup v nastaveniach zariadenia.",
+                        "Polohu se nepodařilo získat. Povol k ní přístup v nastavení zařízení.",
+                        "Could not get location. Allow access in device settings.",
+                      )}
                 </Text>
               )}
             </View>
@@ -562,11 +596,14 @@ export function DiscoverScreen() {
               accessibilityRole="header"
               style={{ fontFamily: typography.title, fontSize: 25, color: palette.foreground }}
             >
-              Objavovanie je pozastavené
+              {t("Objavovanie je pozastavené", "Objevování je pozastavené", "Discovery is paused")}
             </Text>
             <Text style={{ color: palette.mutedForeground, lineHeight: 22 }}>
-              Tvoj profil sa nezobrazuje v nových odporúčaniach. Všetky svoje rozhovory nájdeš v
-              Správach. Po obnovení dostane pôvodné spojenie správu, že objavovanie obnovuješ.
+              {t(
+                "Tvoj profil sa nezobrazuje v nových odporúčaniach. Všetky svoje rozhovory nájdeš v Správach. Po obnovení dostane pôvodné spojenie správu, že objavovanie obnovuješ.",
+                "Tvůj profil se nezobrazuje v nových doporučeních. Všechny své rozhovory najdeš ve Zprávách. Po obnovení dostane původní spojení zprávu, že objevování obnovuješ.",
+                "Your profile is hidden from new recommendations. All your chats remain in Messages. When resumed, your previous match will be notified.",
+              )}
             </Text>
             <MotionPressable
               accessibilityRole="button"
@@ -575,12 +612,18 @@ export function DiscoverScreen() {
               onPress={() => pause.change.mutate(null)}
             >
               <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
-                {pause.change.isPending ? "Obnovujem…" : "Obnoviť objavovanie"}
+                {pause.change.isPending
+                  ? t("Obnovujem…", "Obnovuji…", "Resuming…")
+                  : t("Obnoviť objavovanie", "Obnovit objevování", "Resume discovery")}
               </Text>
             </MotionPressable>
             {pause.change.isError && (
               <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                Obnovenie sa nepodarilo. Skús to znova.
+                {t(
+                  "Obnovenie sa nepodarilo. Skús to znova.",
+                  "Obnovení se nepodařilo. Zkus to znovu.",
+                  "Could not resume. Try again.",
+                )}
               </Text>
             )}
           </View>
@@ -596,7 +639,11 @@ export function DiscoverScreen() {
               >
                 <MotionPressable
                   accessibilityRole="button"
-                  accessibilityLabel="Predchádzajúci profil"
+                  accessibilityLabel={t(
+                    "Predchádzajúci profil",
+                    "Předchozí profil",
+                    "Previous profile",
+                  )}
                   disabled={!canGoBack}
                   onPress={() => selectProfile(activeIndex - 1)}
                   style={{ ...arrowButton, opacity: canGoBack ? 1 : 0.45 }}
@@ -606,17 +653,29 @@ export function DiscoverScreen() {
                 <View style={{ flex: 1, alignItems: "center", gap: 7 }}>
                   <Text
                     accessibilityLiveRegion="polite"
-                    accessibilityLabel={`Profil ${activeIndex + 1} z ${candidates.length}, ${current.name}`}
+                    accessibilityLabel={t(
+                      `Profil ${activeIndex + 1} z ${candidates.length}, ${current.name}`,
+                      `Profil ${activeIndex + 1} z ${candidates.length}, ${current.name}`,
+                      `Profile ${activeIndex + 1} of ${candidates.length}, ${current.name}`,
+                    )}
                     style={{ color: palette.foreground, fontFamily: typography.emphasis, textAlign: "center" }}
                   >
-                    Dnešný výber · {activeIndex + 1} z {candidates.length}
+                    {t(
+                      `Dnešný výber · ${activeIndex + 1} z ${candidates.length}`,
+                      `Dnešní výběr · ${activeIndex + 1} z ${candidates.length}`,
+                      `Today's picks · ${activeIndex + 1} of ${candidates.length}`,
+                    )}
                   </Text>
                   <View style={{ flexDirection: "row", gap: 6 }}>
                     {candidates.map(({ id }, position) => (
                       <MotionPressable
                         key={id}
                         accessibilityRole="button"
-                        accessibilityLabel={`Profil ${position + 1} z ${candidates.length}`}
+                        accessibilityLabel={t(
+                          `Profil ${position + 1} z ${candidates.length}`,
+                          `Profil ${position + 1} z ${candidates.length}`,
+                          `Profile ${position + 1} of ${candidates.length}`,
+                        )}
                         accessibilityState={{ selected: position === activeIndex }}
                         hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }}
                         onPress={() => selectProfile(position)}
@@ -632,7 +691,7 @@ export function DiscoverScreen() {
                 </View>
                 <MotionPressable
                   accessibilityRole="button"
-                  accessibilityLabel="Ďalší profil"
+                  accessibilityLabel={t("Ďalší profil", "Další profil", "Next profile")}
                   disabled={!canGoForward}
                   onPress={() => selectProfile(activeIndex + 1)}
                   style={{ ...arrowButton, opacity: canGoForward ? 1 : 0.45 }}
@@ -717,9 +776,6 @@ export function DiscoverScreen() {
                       prompt={current.featured_prompt}
                       compatibility={compatibility}
                       favoriteSong={current.favoriteSong}
-                      voiceIntroUrl={voiceQuery.data}
-                      voiceIntroDuration={current.voiceIntroDuration}
-                      voiceIntroLoading={voiceQuery.isLoading}
                       partnerName={current.name}
                       opener={
                         <MotionPressable
@@ -737,7 +793,13 @@ export function DiscoverScreen() {
                               fontSize: 16,
                             }}
                           >
-                            {startingChat ? "Otváram rozhovor…" : "Otvoriť spoločnú otázku"}
+                            {startingChat
+                              ? t("Otváram rozhovor…", "Otevírám rozhovor…", "Opening chat…")
+                              : t(
+                                  "Otvoriť spoločnú otázku",
+                                  "Otevřít společnou otázku",
+                                  "Open shared question",
+                                )}
                           </Text>
                           <MessageCircle size={18} color={palette.accentForeground} />
                         </MotionPressable>
@@ -750,21 +812,37 @@ export function DiscoverScreen() {
             </View>
             {openError && (
               <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                Rozhovor sa nepodarilo otvoriť. Skús to znova.
+                {t(
+                  "Rozhovor sa nepodarilo otvoriť. Skús to znova.",
+                  "Rozhovor se nepodařilo otevřít. Zkus to znovu.",
+                  "Could not open conversation. Try again.",
+                )}
               </Text>
             )}
             {candidates.length > 0 && activeIndex === candidates.length - 1 && (
               <Text style={{ color: palette.mutedForeground, textAlign: "center" }}>
                 {hasMoreBeyondDailyLimit
-                  ? "Dnes máš na výber najviac 3 ľudí. Ďalší sa ukážu zajtra."
+                  ? t(
+                      "Dnes máš na výber najviac 3 ľudí. Ďalší sa ukážu zajtra.",
+                      "Dnes máš na výběr nejvýše 3 lidi. Další se ukážou zítra.",
+                      "You get up to 3 people today. More appear tomorrow.",
+                    )
                   : candidates.length === 1
-                    ? "Zatiaľ je tu jeden vhodný profil."
-                    : "Tu sa končí dnešný výber."}
+                    ? t(
+                        "Zatiaľ je tu jeden vhodný profil.",
+                        "Zatím je tu jeden vhodný profil.",
+                        "One matching profile for now.",
+                      )
+                    : t(
+                        "Tu sa končí dnešný výber.",
+                        "Tady dnešní výběr končí.",
+                        "That's all for today's picks.",
+                      )}
               </Text>
             )}
             <MotionPressable
               accessibilityRole="button"
-              accessibilityLabel="Nahlásiť profil"
+              accessibilityLabel={t("Nahlásiť profil", "Nahlásit profil", "Report profile")}
               hitSlop={6}
               onPress={() => {
                 haptic("tap");
@@ -782,7 +860,7 @@ export function DiscoverScreen() {
             >
               <Flag size={14} color={palette.mutedForeground} />
               <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
-                Nahlásiť profil
+                {t("Nahlásiť profil", "Nahlásit profil", "Report profile")}
               </Text>
             </MotionPressable>
           </View>
@@ -800,37 +878,81 @@ export function DiscoverScreen() {
               style={{ color: palette.foreground, fontSize: 24, fontFamily: typography.title }}
             >
               {savingFilters
-                ? "Ukladám filtre…"
+                ? t("Ukladám filtre…", "Ukládám filtry…", "Saving filters…")
                 : loadingMatches
-                  ? "Hľadám nové spojenia…"
+                  ? t("Hľadám nové spojenia…", "Hledám nová spojení…", "Finding new matches…")
                   : matchesQuery.isError
-                    ? "Spojenia sa nepodarilo načítať"
+                    ? t(
+                        "Spojenia sa nepodarilo načítať",
+                        "Spojení se nepodařilo načíst",
+                        "Could not load matches",
+                      )
                     : needsLocation
-                      ? "Chýba tvoja poloha"
+                      ? t("Chýba tvoja poloha", "Chybí tvá poloha", "Location needed")
                       : reachedDailyLimit
-                        ? "Dnešný výber je vyčerpaný"
-                        : "Zatiaľ žiadne nové spojenia"}
+                        ? t(
+                            "Dnešný výber je vyčerpaný",
+                            "Dnešní výběr je vyčerpán",
+                            "Today's picks are done",
+                          )
+                        : t(
+                            "Zatiaľ žiadne nové spojenia",
+                            "Zatím žádná nová spojení",
+                            "No new matches yet",
+                          )}
             </Text>
             <Text style={{ color: palette.mutedForeground }}>
               {matchesQuery.isError
-                ? "Skontroluj pripojenie a skús hľadať znova."
+                ? t(
+                    "Skontroluj pripojenie a skús hľadať znova.",
+                    "Zkontroluj připojení a zkus hledat znovu.",
+                    "Check your connection and try again.",
+                  )
                 : needsLocation
-                  ? `Pre spojenia v okruhu do ${savedRadius} km potrebujeme tvoju polohu. Bez nej neuvidíš ľudí v okolí a ostatní v ich okruhu neuvidia teba.`
+                  ? t(
+                      `Pre spojenia v okruhu do ${savedRadius} km potrebujeme tvoju polohu. Bez nej neuvidíš ľudí v okolí a ostatní v ich okruhu neuvidia teba.`,
+                      `Pro spojení v okruhu do ${savedRadius} km potřebujeme tvou polohu. Bez ní neuvidíš lidi v okolí a ostatní v jejich okruhu neuvidí tebe.`,
+                      `We need your location to show matches within ${savedRadius} km. Without it, you won't see nearby people and they won't see you.`,
+                    )
                   : reachedDailyLimit
-                    ? "Dnes si už prešiel všetkých 3 ľudí. Nové profily sa zobrazia zajtra."
+                    ? t(
+                        "Dnes si už prešiel všetkých 3 ľudí. Nové profily sa zobrazia zajtra.",
+                        "Dnes jsi už prošel všech 3 lidí. Nové profily se zobrazí zítra.",
+                        "You've seen all 3 picks for today. New profiles arrive tomorrow.",
+                      )
                     : savedRadius < WORLDWIDE_RADIUS
-                      ? "Skús vo filtroch zväčšiť okruh."
+                      ? t(
+                          "Skús vo filtroch zväčšiť okruh.",
+                          "Zkus ve filtrech zvětšit okruh.",
+                          "Try increasing your distance range in filters.",
+                        )
                       : hasNarrowFilters
-                        ? "Skús upraviť filtre alebo sa sem vráť neskôr."
-                        : "Skús sa sem vrátiť neskôr."}
+                        ? t(
+                            "Skús upraviť filtre alebo sa sem vráť neskôr.",
+                            "Zkus upravit filtry nebo se sem vrať později.",
+                            "Try adjusting your filters or check back later.",
+                          )
+                        : t(
+                            "Skús sa sem vrátiť neskôr.",
+                            "Zkus se sem vrátit později.",
+                            "Check back later.",
+                          )}
             </Text>
             {!savingFilters && !loadingMatches && !matchesQuery.isError && needsLocation && (
               <>
                 {locationError && (
                   <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
                     {locationBlocked
-                      ? "Prístup k polohe je v nastaveniach zakázaný. Otvor nastavenia zariadenia alebo prepni okruh na Celý svet."
-                      : "Polohu sa nepodarilo získať. Povoľ prístup v nastaveniach zariadenia alebo prepni okruh na Celý svet."}
+                      ? t(
+                          "Prístup k polohe je v nastaveniach zakázaný. Otvor nastavenia zariadenia alebo prepni okruh na Celý svet.",
+                          "Přístup k poloze je v nastavení zakázán. Otevři nastavení zařízení nebo přepni okruh na Celý svět.",
+                          "Location access is blocked in settings. Open device settings or switch range to Worldwide.",
+                        )
+                      : t(
+                          "Polohu sa nepodarilo získať. Povoľ prístup v nastaveniach zariadenia alebo prepni okruh na Celý svet.",
+                          "Polohu se nepodařilo získat. Povol přístup v nastavení zařízení nebo přepni okruh na Celý svět.",
+                          "Could not get location. Allow access in device settings or switch range to Worldwide.",
+                        )}
                   </Text>
                 )}
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
@@ -848,10 +970,10 @@ export function DiscoverScreen() {
                     <MapPin size={17} color={palette.accentForeground} />
                     <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
                       {locating
-                        ? "Zisťujem polohu…"
+                        ? t("Zisťujem polohu…", "Zjišťuji polohu…", "Finding location…")
                         : locationBlocked
-                          ? "Otvoriť nastavenia"
-                          : "Zapnúť polohu"}
+                          ? t("Otvoriť nastavenia", "Otevřít nastavení", "Open settings")
+                          : t("Zapnúť polohu", "Zapnout polohu", "Enable location")}
                     </Text>
                   </MotionPressable>
                   <MotionPressable
@@ -862,7 +984,7 @@ export function DiscoverScreen() {
                   >
                     <SlidersHorizontal size={16} color={palette.foreground} />
                     <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
-                      Otvoriť filtre
+                      {t("Otvoriť filtre", "Otevřít filtry", "Open filters")}
                     </Text>
                   </MotionPressable>
                 </View>
@@ -883,7 +1005,7 @@ export function DiscoverScreen() {
                 >
                   <MessageCircle size={18} color={palette.accentForeground} />
                   <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
-                    Prejsť do Správ
+                    {t("Prejsť do Správ", "Přejít do Zpráv", "Go to Messages")}
                   </Text>
                 </MotionPressable>
               )}
@@ -900,7 +1022,9 @@ export function DiscoverScreen() {
                 >
                   <SlidersHorizontal size={18} color={palette.accentForeground} />
                   <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
-                    {savedRadius < WORLDWIDE_RADIUS ? "Zväčšiť okruh" : "Upraviť filtre"}
+                    {savedRadius < WORLDWIDE_RADIUS
+                      ? t("Zväčšiť okruh", "Zvětšit okruh", "Expand range")
+                      : t("Upraviť filtre", "Upravit filtry", "Edit filters")}
                   </Text>
                 </MotionPressable>
               )}
@@ -914,7 +1038,9 @@ export function DiscoverScreen() {
                 style={{ ...button, alignSelf: "flex-start" }}
               >
                 <RefreshCw size={17} color={palette.foreground} />
-                <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Skúsiť znova</Text>
+                <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
+                  {t("Skúsiť znova", "Zkusit znovu", "Try again")}
+                </Text>
               </MotionPressable>
             )}
           </View>
@@ -943,11 +1069,11 @@ export function DiscoverScreen() {
               accessibilityRole="header"
               style={{ color: palette.foreground, fontSize: 20, fontFamily: typography.title }}
             >
-              Filtre odporúčaní
+              {t("Filtre odporúčaní", "Filtry doporučení", "Match filters")}
             </Text>
             <MotionPressable
               accessibilityRole="button"
-              accessibilityLabel="Zavrieť filtre"
+              accessibilityLabel={t("Zavrieť filtre", "Zavřít filtry", "Close filters")}
               disabled={savingFilters}
               onPress={() => {
                 haptic("tap");
@@ -959,11 +1085,17 @@ export function DiscoverScreen() {
             </MotionPressable>
           </View>
           <Text style={{ color: palette.mutedForeground }}>
-            V Spojeniach uvidíš iba ľudí v nastavenej vzdialenosti.
+            {t(
+              "V Spojeniach uvidíš iba ľudí v nastavenej vzdialenosti.",
+              "Ve Spojeních uvidíš jen lidi v nastavené vzdálenosti.",
+              "In Matches you'll only see people within your chosen distance.",
+            )}
           </Text>
           <View style={{ backgroundColor: palette.background, borderRadius: Radius.md, padding: 14, gap: 6 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Text style={{ color: palette.mutedForeground, flex: 1 }}>Maximálna vzdialenosť</Text>
+              <Text style={{ color: palette.mutedForeground, flex: 1 }}>
+                {t("Maximálna vzdialenosť", "Maximální vzdálenost", "Maximum distance")}
+              </Text>
               <View
                 style={{
                   backgroundColor: palette.muted,
@@ -973,7 +1105,7 @@ export function DiscoverScreen() {
                 }}
               >
                 <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
-                  {formatSearchRange(draftRadius)}
+                  {formatSearchRange(draftRadius, locale)}
                 </Text>
               </View>
             </View>
@@ -986,18 +1118,28 @@ export function DiscoverScreen() {
               disabled={savingFilters}
               minimumTrackTintColor={palette.accent}
               thumbTintColor={palette.accent}
-              accessibilityLabel="Maximálna vzdialenosť"
+              accessibilityLabel={t("Maximálna vzdialenosť", "Maximální vzdálenost", "Maximum distance")}
             />
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
               <Text style={{ color: palette.mutedForeground }}>5 km</Text>
-              <Text style={{ color: palette.mutedForeground }}>Celý svet</Text>
+              <Text style={{ color: palette.mutedForeground }}>
+                {t("Celý svet", "Celý svět", "Worldwide")}
+              </Text>
             </View>
           </View>
-          <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Koho hľadáš</Text>
+          <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
+            {t("Koho hľadáš", "Koho hledáš", "Who are you looking for?")}
+          </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             {SEARCH_TARGETS.filter(
               ({ value }) => profile?.gender !== "other" || value === "all",
             ).map(({ value, label }) => {
+              const localizedLabel =
+                value === "male"
+                  ? t(label, "Muže", "Men")
+                  : value === "female"
+                    ? t(label, "Ženy", "Women")
+                    : t(label, "Všechny", "Everyone");
               const orientation =
                 value === "all" ? "bi" : profile?.gender === value ? "homo" : "hetero";
               const selected = draftOrientation === orientation;
@@ -1024,7 +1166,7 @@ export function DiscoverScreen() {
                       fontFamily: typography.strong,
                     }}
                   >
-                    {label}
+                    {localizedLabel}
                   </Text>
                 </MotionPressable>
               );
@@ -1043,14 +1185,22 @@ export function DiscoverScreen() {
             <ShieldCheck size={18} color={palette.accentInk} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
-                Iba overené profily
+                {t("Iba overené profily", "Pouze ověřené profily", "Verified profiles only")}
               </Text>
               <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
-                Zobrazí iba ľudí s dokončeným Didit overením.
+                {t(
+                  "Zobrazí iba ľudí s dokončeným Didit overením.",
+                  "Zobrazí pouze lidi s dokončeným Didit ověřením.",
+                  "Shows only people who completed Didit verification.",
+                )}
               </Text>
             </View>
             <AppSwitch
-              accessibilityLabel="Iba overené profily"
+              accessibilityLabel={t(
+                "Iba overené profily",
+                "Pouze ověřené profily",
+                "Verified profiles only",
+              )}
               value={draftVerifiedOnly}
               disabled={savingFilters}
               onValueChange={(value) => {
@@ -1061,7 +1211,11 @@ export function DiscoverScreen() {
           </View>
           {filterError && (
             <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-              Filtre sa nepodarilo uložiť. Skús to znova.
+              {t(
+                "Filtre sa nepodarilo uložiť. Skús to znova.",
+                "Filtry se nepodařilo uložit. Zkus to znovu.",
+                "Could not save filters. Try again.",
+              )}
             </Text>
           )}
           <MotionPressable
@@ -1072,7 +1226,9 @@ export function DiscoverScreen() {
             style={{ ...accentButton, opacity: savingFilters || !hasChanges ? 0.55 : 1 }}
           >
             <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
-              {savingFilters ? "Ukladám…" : "Použiť filtre"}
+              {savingFilters
+                ? t("Ukladám…", "Ukládám…", "Saving…")
+                : t("Použiť filtre", "Použít filtry", "Apply filters")}
             </Text>
           </MotionPressable>
           <MotionPressable
@@ -1084,7 +1240,9 @@ export function DiscoverScreen() {
             }}
             style={button}
           >
-            <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Zrušiť</Text>
+            <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
+              {t("Zrušiť", "Zrušit", "Cancel")}
+            </Text>
           </MotionPressable>
         </ScrollView>
       </SheetModal>
@@ -1111,11 +1269,11 @@ export function DiscoverScreen() {
               accessibilityRole="header"
               style={{ color: palette.foreground, fontSize: 20, fontFamily: typography.title }}
             >
-              Nahlásiť profil
+              {t("Nahlásiť profil", "Nahlásit profil", "Report profile")}
             </Text>
             <MotionPressable
               accessibilityRole="button"
-              accessibilityLabel="Zavrieť nahlásenie"
+              accessibilityLabel={t("Zavrieť nahlásenie", "Zavřít nahlášení", "Close report")}
               disabled={reporting}
               onPress={() => setReportTarget(null)}
               style={{ ...button, width: 44, paddingHorizontal: 0 }}
@@ -1124,9 +1282,13 @@ export function DiscoverScreen() {
             </MotionPressable>
           </View>
           <Text style={{ color: palette.mutedForeground }}>
-            Profil sa ti už v Spojeniach nezobrazí a podnet zaznamenáme na kontrolu.
+            {t(
+              "Profil sa ti už v Spojeniach nezobrazí a podnet zaznamenáme na kontrolu.",
+              "Profil se ti už ve Spojeních nezobrazí a podnět zaznamenáme ke kontrole.",
+              "This profile will no longer appear in your Matches and we'll review your report.",
+            )}
           </Text>
-          {Object.entries(REPORT_REASONS).map(([reason, label]) => (
+          {Object.entries(reportReasons).map(([reason, label]) => (
             <MotionPressable
               key={reason}
               accessibilityRole="button"
@@ -1139,7 +1301,11 @@ export function DiscoverScreen() {
           ))}
           {reportError && (
             <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-              Profil sa nepodarilo nahlásiť. Skús to znova.
+              {t(
+                "Profil sa nepodarilo nahlásiť. Skús to znova.",
+                "Profil se nepodařilo nahlásit. Zkus to znovu.",
+                "Could not report profile. Try again.",
+              )}
             </Text>
           )}
           <MotionPressable
@@ -1148,7 +1314,9 @@ export function DiscoverScreen() {
             onPress={() => setReportTarget(null)}
             style={button}
           >
-            <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Zrušiť</Text>
+            <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
+              {t("Zrušiť", "Zrušit", "Cancel")}
+            </Text>
           </MotionPressable>
         </ScrollView>
       </SheetModal>

@@ -1,7 +1,7 @@
 import { illustration, Radius } from "@/theme";
 import { VoicePair } from "@/components/voice-pair";
 import { useRouter } from "expo-router";
-import { Check, Mic, Music } from "lucide-react-native";
+import { Check, Music } from "lucide-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -18,12 +18,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   PRIORITY_CATEGORIES,
   REFLECTION_MAX_LENGTH,
-  REFLECTION_QUESTION,
-  ARCHETYPES,
+  getArchetypeLabel,
   orbSeedFor,
   priorityDistributionFromPercentages,
+  profilePromptQuestion,
   readSituationScores,
   scaleSituationWeight,
+  type AppLocale,
   type FavoriteSong,
   type OrbSeed,
   type Gender,
@@ -35,13 +36,13 @@ import { MusicSheet } from "@/components/music-sheet";
 import { NebulaOrb } from "@/components/nebula-orb";
 import { PressureTest } from "@/components/pressure-test";
 import { PriorityBankroll, priorityDraftKey } from "@/components/priority-bankroll";
-import { ProfileSong, VoiceIntroPlayer } from "@/components/profile-card-details";
+import { ProfileSong } from "@/components/profile-card-details";
 import { StoryMomentsCard } from "@/components/story-moments-card";
 import { VideoRecorderModal } from "@/components/video-recorder-modal";
-import { VoiceIntroDrawer } from "@/components/voice-intro-drawer";
 import { useAuth } from "@/lib/auth-context";
 import { saveFavoriteSong } from "@/lib/favorite-song";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import {
   kv,
   saveSnippetDraftFile,
@@ -53,8 +54,6 @@ import { useDetectedLocation } from "@/lib/startup-permissions";
 import { pickSnippetVideo } from "@/lib/snippet-video";
 import {
   deleteSnippetVideo,
-  removeProfileVoiceIntro,
-  saveProfileVoiceIntroFile,
   saveSnippetVideo,
   saveUserProfile,
 } from "@/lib/supabase";
@@ -137,6 +136,66 @@ const MIRROR_PROMPTS = [
   },
 ];
 
+const MIRROR_PROMPTS_CS = [
+  {
+    text: "Dobré ticho mezi dvěma lidmi znamená, že...",
+    options: [
+      { text: "nikdo z nás teď nemusí nic dokazovat ani zachraňovat konverzaci.", weight: 1.0 },
+      { text: "oba jsme unavení, ale je nám spolu příjemně v jedné místnosti.", weight: 0.7 },
+      { text: "raději se hned zeptám, nad čím druhý přemýšlí, ať nevznikne nejistota.", weight: 0.4 },
+    ],
+  },
+  {
+    text: "Když se s někým blízkým neshodnu v důležité věci...",
+    options: [
+      { text: "nejdřív chci pochopit, jak k tomu dospěl, i když s ním nesouhlasím.", weight: 1.0 },
+      { text: "potřebuju chvíli odstup, abych neřekl/a něco z první emoce.", weight: 0.75 },
+      { text: "raději to rychle uzavřu kompromisem, ať mezi námi nezůstane dusno.", weight: 0.4 },
+    ],
+  },
+  {
+    text: "Svoboda ve vztahu pro mě vypadá tak, že...",
+    options: [
+      { text: "můžu se měnit bez strachu, že mě druhý přestane poznávat.", weight: 1.0 },
+      { text: "máme každý i vlastní svět, ke kterému se netřeba pořád ptát na povolení.", weight: 0.75 },
+      { text: "nic si zbytečně neplánujeme dopředu a necháváme věcem volný průběh.", weight: 0.4 },
+    ],
+  },
+];
+
+const MIRROR_PROMPTS_EN = [
+  {
+    text: "Good silence between two people means...",
+    options: [
+      { text: "neither of us has to prove anything or rescue the conversation.", weight: 1.0 },
+      { text: "we're both tired, yet comfortable just sharing the same room.", weight: 0.7 },
+      { text: "I'd rather ask what's on their mind so uncertainty doesn't build.", weight: 0.4 },
+    ],
+  },
+  {
+    text: "When I disagree with someone close on something important...",
+    options: [
+      { text: "I first want to understand how they got there, even if I disagree.", weight: 1.0 },
+      { text: "I need a moment of space so I don't speak from raw emotion.", weight: 0.75 },
+      { text: "I'd rather settle quickly on a compromise to avoid lingering tension.", weight: 0.4 },
+    ],
+  },
+  {
+    text: "Freedom in a relationship looks like...",
+    options: [
+      { text: "being able to grow without fearing they'll stop recognizing me.", weight: 1.0 },
+      { text: "each having our own world without constantly asking permission.", weight: 0.75 },
+      { text: "not over-planning ahead and letting things flow naturally.", weight: 0.4 },
+    ],
+  },
+];
+
+function getMirrorPrompts(locale: AppLocale) {
+  if (locale === "cs") return MIRROR_PROMPTS_CS;
+  if (locale === "en") return MIRROR_PROMPTS_EN;
+  return MIRROR_PROMPTS;
+}
+
 function computeAge(
   yearStr: string,
   monthStr: string,
@@ -183,24 +242,33 @@ function OnboardingProgress({
   mirrorIdx: number;
 }) {
   const { palette } = useAppTheme();
-  const phases = ["Profil", "Video a hlas", "Otázky"];
+  const { t } = useAppLocale();
+  const phases = [
+    t("Profil", "Profil", "Profile"),
+    t("Video a hudba", "Video a hudba", "Video & music"),
+    t("Otázky", "Otázky", "Questions"),
+  ];
   const active = stage === "profile" ? 0 : stage === "snippets" || stage === "media" ? 1 : 2;
   const detail =
     stage === "profile"
-      ? `Krok ${profileStep} zo 4`
+      ? t(`Krok ${profileStep} zo 4`, `Krok ${profileStep} ze 4`, `Step ${profileStep} of 4`)
       : stage === "snippets"
-        ? "Krok 1 z 2"
+        ? t("Krok 1 z 2", "Krok 1 z 2", "Step 1 of 2")
         : stage === "media"
-          ? "Krok 2 z 2"
+          ? t("Krok 2 z 2", "Krok 2 z 2", "Step 2 of 2")
           : stage === "briefing"
-            ? "Úvod do otázok"
+            ? t("Úvod do otázok", "Úvod do otázek", "Intro to questions")
             : stage === "situations"
-              ? `Otázka ${mirrorIdx + 1} z ${MIRROR_PROMPTS.length}`
+              ? t(
+                  `Otázka ${mirrorIdx + 1} z ${MIRROR_PROMPTS.length}`,
+                  `Otázka ${mirrorIdx + 1} z ${MIRROR_PROMPTS.length}`,
+                  `Question ${mirrorIdx + 1} of ${MIRROR_PROMPTS.length}`,
+                )
               : stage === "priorities"
-                ? "Krok 4 zo 6"
+                ? t("Krok 4 zo 6", "Krok 4 ze 6", "Step 4 of 6")
                 : stage === "pressure"
-                  ? "Krok 5 zo 6"
-                  : "Posledný krok";
+                  ? t("Krok 5 zo 6", "Krok 5 ze 6", "Step 5 of 6")
+                  : t("Posledný krok", "Poslední krok", "Final step");
   return (
     <View style={{ gap: 12 }}>
       <View
@@ -245,6 +313,7 @@ function OnboardingProgress({
 
 export function OnboardingScreen({ userId }: { userId: string }) {
   const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
   const { user, profile, setProfile, refreshProfile } = useAuth();
   const position = useDetectedLocation();
   const router = useRouter();
@@ -277,21 +346,12 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   const [pendingDeletes, setPendingDeletes] = useState<number[]>([]);
   const [clipRevisions, setClipRevisions] = useState<number[]>([0, 0, 0, 0]);
   const [recorderSlot, setRecorderSlot] = useState<number | null>(null);
-  const [mediaSheet, setMediaSheet] = useState<"voice" | "music" | null>(null);
+  const [mediaSheet, setMediaSheet] = useState<"music" | null>(null);
   const [mediaSheetVisible, setMediaSheetVisible] = useState(false);
-  const [voiceIntro, setVoiceIntro] = useState<{
-    path: string | null;
-    url: string | null;
-    duration: number | null;
-  }>(() => ({
-    path: profile?.voiceIntroPath ?? null,
-    url: profile?.voiceIntroUrl ?? null,
-    duration: profile?.voiceIntroDuration ?? null,
-  }));
   const [favoriteSong, setFavoriteSong] = useState<FavoriteSong | null>(
     () => profile?.favoriteSong ?? null,
   );
-  const mediaPause = useRef<{ voice?: () => void; song?: () => void }>({});
+  const mediaPause = useRef<{ song?: () => void }>({});
   const [mirrorChoice, setMirrorChoice] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -306,8 +366,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   const { stage, profileStep, name, gender, target, weights, priorities, reflection } = draft;
   const [year = "", month = "", day = ""] = draft.birthDate.split("-");
   const { birthDate, age } = computeAge(year, month, day);
-  const mirrorIdx = Math.min(weights.length, MIRROR_PROMPTS.length - 1);
-  const prompt = MIRROR_PROMPTS[mirrorIdx];
+  const mirrorPrompts = getMirrorPrompts(locale);
+  const mirrorIdx = Math.min(weights.length, mirrorPrompts.length - 1);
+  const prompt = mirrorPrompts[mirrorIdx];
   const clips = SLOTS.map(
     (slot) => localClips[slot] ?? (pendingDeletes.includes(slot) ? null : remoteClips[slot]),
   );
@@ -333,7 +394,6 @@ export function OnboardingScreen({ userId }: { userId: string }) {
       if (stage === "profile" && profileStep > 1) update({ profileStep: profileStep - 1 });
       else if (stage === "snippets") update({ stage: "profile", profileStep: 4 });
       else if (stage === "media") {
-        mediaPause.current.voice?.();
         mediaPause.current.song?.();
         update({ stage: "snippets" });
       } else if (stage === "briefing") update({ stage: "media" });
@@ -381,13 +441,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
     coords: position?.coords ?? profile?.coords,
     radiusKm: profile?.radiusKm ?? 250,
     favoriteSong,
-    voiceIntroPath: voiceIntro.path,
-    voiceIntroUrl: voiceIntro.url,
-    voiceIntroDuration: voiceIntro.duration,
   };
 
-  function openMediaSheet(next: "voice" | "music") {
-    mediaPause.current.voice?.();
+  function openMediaSheet(next: "music") {
     mediaPause.current.song?.();
     mediaPause.current = {};
     haptic("tap");
@@ -415,16 +471,36 @@ export function OnboardingScreen({ userId }: { userId: string }) {
 
   function handleProfileNext() {
     if (profileStep === 1 && name.trim().length < 2)
-      return warn("Meno alebo prezývka musí mať aspoň 2 znaky.");
-    if (profileStep === 2 && age === null) return warn("Zadaj dátum narodenia.");
+      return warn(
+        t(
+          "Meno alebo prezývka musí mať aspoň 2 znaky.",
+          "Jméno nebo přezdívka musí mít alespoň 2 znaky.",
+          "Name or nickname must be at least 2 characters.",
+        ),
+      );
+    if (profileStep === 2 && age === null)
+      return warn(t("Zadaj dátum narodenia.", "Zadej datum narození.", "Enter your birth date."));
     if (profileStep === 3 && (age === null || age < 18 || age > 99))
-      return warn("Skontroluj dátum narodenia. Zadaný vek musí byť od 18 do 99 rokov.");
+      return warn(
+        t(
+          "Skontroluj dátum narodenia. Zadaný vek musí byť od 18 do 99 rokov.",
+          "Zkontroluj datum narození. Zadaný věk musí být od 18 do 99 let.",
+          "Check your birth date. Age must be between 18 and 99.",
+        ),
+      );
     if (profileStep < 4) {
       haptic("tap");
       update({ profileStep: profileStep + 1 });
       return;
     }
-    if (!gender || !target) return warn("Vyber, ako sa chceš uvádzať a koho hľadáš.");
+    if (!gender || !target)
+      return warn(
+        t(
+          "Vyber, ako sa chceš uvádzať a koho hľadáš.",
+          "Vyber, jak se chceš uvádět a koho hledáš.",
+          "Choose how you identify and who you are looking for.",
+        ),
+      );
     void submit(async () => {
       await saveUserProfile(userId, { ...baseProfile, topPriority: "", status: "ACTIVE" });
       setProfile((previous) => ({
@@ -435,7 +511,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
       }));
       update({ stage: "snippets" });
       haptic("success");
-    }, "Profil sa nepodarilo uložiť. Skús to znova.");
+    }, t("Profil sa nepodarilo uložiť. Skús to znova.", "Profil se nepodařilo uložit. Zkus to znovu.", "Could not save profile. Try again."));
   }
 
   function saveClip(slot: number, uri: string) {
@@ -449,12 +525,20 @@ export function OnboardingScreen({ userId }: { userId: string }) {
 
   async function chooseGallery(slot: number) {
     try {
-      const uri = await pickSnippetVideo();
+      const uri = await pickSnippetVideo(locale);
       if (!uri || submitting.current) return;
       saveClip(slot, uri);
       haptic("success");
     } catch (error) {
-      warn(error instanceof Error ? error.message : "Video sa nepodarilo načítať. Skús to znova.");
+      warn(
+        error instanceof Error
+          ? error.message
+          : t(
+              "Video sa nepodarilo načítať. Skús to znova.",
+              "Video se nepodařilo načíst. Zkus to znovu.",
+              "Could not load video. Try again.",
+            ),
+      );
     }
   }
 
@@ -469,7 +553,13 @@ export function OnboardingScreen({ userId }: { userId: string }) {
       setPendingDeletes((previous) => [...new Set([...previous, slot])]);
       haptic("warning");
     } catch {
-      warn("Video sa nepodarilo odstrániť. Skús to znova.");
+      warn(
+        t(
+          "Video sa nepodarilo odstrániť. Skús to znova.",
+          "Video se nepodařilo odstranit. Zkus to znovu.",
+          "Could not remove video. Try again.",
+        ),
+      );
     }
   }
 
@@ -502,7 +592,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
       setLocalClips(SLOTS.map(() => null));
       update({ stage: "media" });
       haptic("success");
-    }, "Video sa nepodarilo uložiť. Skús to znova.");
+    }, t("Video sa nepodarilo uložiť. Skús to znova.", "Video se nepodařilo uložit. Zkus to znovu.", "Could not save video. Try again."));
   }
 
   function handleMirrorNext() {
@@ -578,7 +668,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
         }),
       });
       haptic("success");
-    }, "Zmenu sa nepodarilo uložiť. Skús to znova.");
+    }, t("Zmenu sa nepodarilo uložiť. Skús to znova.", "Změnu se nepodařilo uložit. Zkus to znovu.", "Could not save change. Try again."));
   }
 
   const goToConnections = useCallback(() => {
@@ -612,16 +702,32 @@ export function OnboardingScreen({ userId }: { userId: string }) {
   };
   const panelStyle = { gap: 20, paddingVertical: 12 };
   const profileTitle = [
-    "Ako ťa máme volať?",
-    "Kedy máš narodeniny?",
-    "Skontroluj si vek",
-    "Koho chceš spoznať?",
+    t("Ako ťa máme volať?", "Jak ti máme říkat?", "What should we call you?"),
+    t("Kedy máš narodeniny?", "Kdy máš narozeniny?", "When is your birthday?"),
+    t("Skontroluj si vek", "Zkontroluj si věk", "Check your age"),
+    t("Koho chceš spoznať?", "Koho chceš poznat?", "Who do you want to meet?"),
   ];
   const profileCopy = [
-    "Stačí aj prezývka. Uvidia ju ľudia na tvojom profile.",
-    "Podľa veku ti odporučíme ľudí.",
-    "Sedí vek vypočítaný z dátumu narodenia?",
-    "Zvoľ svoje pohlavie a vyber si, koho v aplikácii hľadáš.",
+    t(
+      "Stačí aj prezývka. Uvidia ju ľudia na tvojom profile.",
+      "Stačí i přezdívka. Uvidí ji lidé na tvém profilu.",
+      "A nickname works too. People will see it on your profile.",
+    ),
+    t(
+      "Podľa veku ti odporučíme ľudí.",
+      "Podle věku ti doporučíme lidi.",
+      "We use your age to recommend matches.",
+    ),
+    t(
+      "Sedí vek vypočítaný z dátumu narodenia?",
+      "Sedí věk vypočítaný z data narození?",
+      "Does the age calculated from your birth date look right?",
+    ),
+    t(
+      "Zvoľ svoje pohlavie a vyber si, koho v aplikácii hľadáš.",
+      "Zvol své pohlaví a vyber si, koho v aplikaci hledáš.",
+      "Choose your gender and who you'd like to see in the app.",
+    ),
   ];
 
   const heading = (title: string, copy?: string) => (
@@ -793,9 +899,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
           {completed ? (
             <View style={{ ...panelStyle, alignItems: "center" }}>
               <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
-                Tvoj profil je hotový
+                {t("Tvoj profil je hotový", "Tvůj profil je hotový", "Your profile is ready")}
               </Text>
-              {heading(ARCHETYPES[completed.seed.archetype].label)}
+              {heading(getArchetypeLabel(completed.seed.archetype, locale))}
               <View
                 style={{
                   borderWidth: 2,
@@ -809,12 +915,23 @@ export function OnboardingScreen({ userId }: { userId: string }) {
               </View>
               <ActivityIndicator
                 color={palette.accent}
-                accessibilityLabel="Pripravujem tvoje spojenia"
+                accessibilityLabel={t(
+                  "Pripravujem tvoje spojenia",
+                  "Připravuji tvá spojení",
+                  "Preparing your matches",
+                )}
               />
               <Text style={{ color: palette.mutedForeground, textAlign: "center" }}>
-                Hľadáme spojenia podľa tvojich odpovedí.
+                {t(
+                  "Hľadáme spojenia podľa tvojich odpovedí.",
+                  "Hledáme spojení podle tvých odpovědí.",
+                  "Finding matches based on your answers.",
+                )}
               </Text>
-              {action("Pokračovať do Spojení", goToConnections)}
+              {action(
+                t("Pokračovať do Spojení", "Pokračovat do Spojení", "Continue to Matches"),
+                goToConnections,
+              )}
             </View>
           ) : (
             <>
@@ -826,15 +943,15 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                     {heading(profileTitle[profileStep - 1], profileCopy[profileStep - 1])}
                     {profileStep === 1 && (
                       <View style={{ gap: 8 }}>
-                        <Text style={fieldLabel}>Meno</Text>
+                        <Text style={fieldLabel}>{t("Meno", "Jméno", "Name")}</Text>
                         <TextInput
                           value={name}
                           onChangeText={(text) => update({ name: text })}
                           maxLength={30}
-                          placeholder="Meno alebo prezývka"
+                          placeholder={t("Meno alebo prezývka", "Jméno nebo přezdívka", "Name or nickname")}
                           placeholderTextColor={palette.mutedForeground}
                           autoCapitalize="words"
-                          accessibilityLabel="Meno"
+                          accessibilityLabel={t("Meno", "Jméno", "Name")}
                           returnKeyType="next"
                           onSubmitEditing={handleProfileNext}
                           style={inputStyle}
@@ -845,9 +962,9 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                       <View style={{ flexDirection: "row", gap: 8 }}>
                         {(
                           [
-                            ["Deň", "DD", day, 2],
-                            ["Mesiac", "MM", month, 2],
-                            ["Rok", "RRRR", year, 4],
+                            [t("Deň", "Den", "Day"), t("DD", "DD", "DD"), day, 2],
+                            [t("Mesiac", "Měsíc", "Month"), t("MM", "MM", "MM"), month, 2],
+                            [t("Rok", "Rok", "Year"), t("RRRR", "RRRR", "YYYY"), year, 4],
                           ] as const
                         ).map(([label, placeholder, value, limit], index) => (
                           <View key={label} style={{ flex: index === 2 ? 1.4 : 1, gap: 4 }}>
@@ -892,7 +1009,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                             fontFamily: typography.emphasis,
                           }}
                         >
-                          Vypočítaný vek
+                          {t("Vypočítaný vek", "Vypočítaný věk", "Calculated age")}
                         </Text>
                         <Text
                           style={{
@@ -902,28 +1019,28 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                             fontVariant: ["tabular-nums"],
                           }}
                         >
-                          {age !== null ? `${age} rokov` : "?"}
+                          {age !== null ? t(`${age} rokov`, `${age} let`, `${age} years`) : "?"}
                         </Text>
                       </View>
                     )}
                     {profileStep === 4 && (
                       <>
                         {segments<Gender>(
-                          "Ja som",
+                          t("Ja som", "Já jsem", "I am"),
                           [
-                            ["male", "Muž"],
-                            ["female", "Žena"],
-                            ["other", "Nebinárna osoba"],
+                            ["male", t("Muž", "Muž", "Man")],
+                            ["female", t("Žena", "Žena", "Woman")],
+                            ["other", t("Nebinárna osoba", "Nebinární osoba", "Non-binary")],
                           ],
                           gender,
                           (value) => update({ gender: value }),
                         )}
                         {segments<Target>(
-                          "Hľadám",
+                          t("Hľadám", "Hledám", "Looking for"),
                           [
-                            ["male", "Mužov"],
-                            ["female", "Ženy"],
-                            ["all", "Všetkých"],
+                            ["male", t("Mužov", "Muže", "Men")],
+                            ["female", t("Ženy", "Ženy", "Women")],
+                            ["all", t("Všetkých", "Všechny", "Everyone")],
                           ],
                           target,
                           (value) => update({ target: value }),
@@ -933,17 +1050,24 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                     <View style={{ flexDirection: "row", gap: 8 }}>
                       {profileStep > 1 && (
                         <View style={{ flex: 1 }}>
-                          {action("Späť", () => update({ profileStep: profileStep - 1 }), {
-                            secondary: true,
-                            disabled: saving,
-                          })}
+                          {action(
+                            t("Späť", "Zpět", "Back"),
+                            () => update({ profileStep: profileStep - 1 }),
+                            {
+                              secondary: true,
+                              disabled: saving,
+                            },
+                          )}
                         </View>
                       )}
                       <View style={{ flex: 2 }}>
                         {action(
-                          ["Pokračovať", "Ďalej", "Potvrdiť vek", "Pokračovať k videu"][
-                            profileStep - 1
-                          ],
+                          [
+                            t("Pokračovať", "Pokračovat", "Continue"),
+                            t("Ďalej", "Dál", "Next"),
+                            t("Potvrdiť vek", "Potvrdit věk", "Confirm age"),
+                            t("Pokračovať k videu", "Pokračovat k videu", "Continue to video"),
+                          ][profileStep - 1],
                           handleProfileNext,
                           { busy: saving, disabled: saving },
                         )}
@@ -956,8 +1080,12 @@ export function OnboardingScreen({ userId }: { userId: string }) {
               {stage === "snippets" && (
                 <>
                   {heading(
-                    "Pridaj krátke video",
-                    "Stačia tri sekundy. Video uvidí druhá osoba až po súhlase vás oboch.",
+                    t("Pridaj krátke video", "Přidej krátké video", "Add a short video"),
+                    t(
+                      "Stačia tri sekundy. Video uvidí druhá osoba až po súhlase vás oboch.",
+                      "Stačí tři sekundy. Video uvidí druhá osoba až po souhlasu vás obou.",
+                      "Three seconds is enough. Videos unlock only after you both agree.",
+                    ),
                   )}
                   <StoryMomentsCard
                     slots={SLOTS.map((slot) => ({
@@ -979,84 +1107,43 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                     style={{ color: palette.mutedForeground, textAlign: "center", fontSize: 13 }}
                   >
                     {hasClip
-                      ? "Hotovo. Ďalšie videá sú voliteľné."
-                      : "Videá sa prehrávajú bez zvuku."}
+                      ? t(
+                          "Hotovo. Ďalšie videá sú voliteľné.",
+                          "Hotovo. Další videa jsou volitelná.",
+                          "Done. Extra videos are optional.",
+                        )
+                      : t(
+                          "Videá sa prehrávajú bez zvuku.",
+                          "Videa se přehrávají bez zvuku.",
+                          "Videos play muted.",
+                        )}
                   </Text>
-                  {action(saving ? "Ukladám video…" : "Pokračovať", saveSnippets, {
-                    busy: saving,
-                    disabled: !hasClip || saving,
-                  })}
+                  {action(
+                    saving
+                      ? t("Ukladám video…", "Ukládám video…", "Saving video…")
+                      : t("Pokračovať", "Pokračovat", "Continue"),
+                    saveSnippets,
+                    {
+                      busy: saving,
+                      disabled: !hasClip || saving,
+                    },
+                  )}
                 </>
               )}
 
               {stage === "media" && (
                 <>
                   <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
-                    Voliteľné
+                    {t("Voliteľné", "Volitelné", "Optional")}
                   </Text>
-                  {heading("Tvoj hlas a hudba", "Oboje môžeš pridať aj neskôr v profile.")}
-
-                  <View style={panelStyle}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                      <View
-                        style={{
-                          width: 38,
-                          height: 38,
-                          borderRadius: 19,
-                          backgroundColor: voiceIntro.url ? palette.resonanceGlow : palette.muted,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Mic
-                          size={18}
-                          color={voiceIntro.url ? palette.accentInk : palette.mutedForeground}
-                        />
-                      </View>
-                      <Text
-                        accessibilityRole="header"
-                        style={{
-                          flex: 1,
-                          color: palette.foreground,
-                          fontSize: 18,
-                          fontFamily: typography.strong,
-                        }}
-                      >
-                        Hlasová vizitka (do 10 s)
-                      </Text>
-                    </View>
-                    {voiceIntro.url ? (
-                      <>
-                        <VoiceIntroPlayer
-                          key={voiceIntro.path ?? voiceIntro.url}
-                          url={voiceIntro.url}
-                          duration={voiceIntro.duration}
-                          title="Tvoj hlas na karte"
-                          beforePlay={() => mediaPause.current.song?.()}
-                          registerPause={(fn) => {
-                            mediaPause.current.voice = fn;
-                          }}
-                        />
-                        {action("Zmeniť hlasovku", () => openMediaSheet("voice"), {
-                          secondary: true,
-                          disabled: saving,
-                        })}
-                      </>
-                    ) : (
-                      <>
-                        <Text
-                          style={{ color: palette.mutedForeground, fontSize: 14, lineHeight: 20 }}
-                        >
-                          Krátky pozdrav, ktorý si ostatní vypočujú priamo na tvojej karte v
-                          Spojeniach.
-                        </Text>
-                        {action("Nahrať hlasovku", () => openMediaSheet("voice"), {
-                          tint: illustration.mint,
-                          disabled: saving,
-                        })}
-                      </>
-                    )}
-                  </View>
+                  {heading(
+                    t("Tvoja hudba", "Tvá hudba", "Your music"),
+                    t(
+                      "Skladbu môžeš pridať alebo zmeniť aj neskôr v profile.",
+                      "Skladbu můžeš přidat nebo změnit i později v profilu.",
+                      "You can add or change your song later in your profile.",
+                    ),
+                  )}
 
                   <View style={panelStyle}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -1084,7 +1171,7 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                           fontFamily: typography.strong,
                         }}
                       >
-                        Obľúbená skladba
+                        {t("Obľúbená skladba", "Oblíbená skladba", "Favorite song")}
                       </Text>
                     </View>
                     {favoriteSong ? (
@@ -1092,41 +1179,53 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                         <ProfileSong
                           key={favoriteSong.spotifyUrl}
                           song={favoriteSong}
-                          beforePlay={() => mediaPause.current.voice?.()}
                           registerPause={(fn) => {
                             mediaPause.current.song = fn;
                           }}
                         />
-                        {action("Zmeniť skladbu", () => openMediaSheet("music"), {
-                          secondary: true,
-                          disabled: saving,
-                        })}
+                        {action(
+                          t("Zmeniť skladbu", "Změnit skladbu", "Change song"),
+                          () => openMediaSheet("music"),
+                          {
+                            secondary: true,
+                            disabled: saving,
+                          },
+                        )}
                       </>
                     ) : (
                       <>
                         <Text
                           style={{ color: palette.mutedForeground, fontSize: 14, lineHeight: 20 }}
                         >
-                          Vyhľadaj skladbu zo Spotify, ktorá vystihuje tvoju náladu.
+                          {t(
+                            "Vyhľadaj skladbu zo Spotify, ktorá vystihuje tvoju náladu.",
+                            "Vyhledej skladbu ze Spotify, která vystihuje tvou náladu.",
+                            "Find a Spotify track that captures your mood.",
+                          )}
                         </Text>
-                        {action("Vybrať zo Spotify", () => openMediaSheet("music"), {
-                          tint: illustration.peach,
-                          disabled: saving,
-                        })}
+                        {action(
+                          t("Vybrať zo Spotify", "Vybrat ze Spotify", "Pick from Spotify"),
+                          () => openMediaSheet("music"),
+                          {
+                            tint: illustration.peach,
+                            disabled: saving,
+                          },
+                        )}
                       </>
                     )}
                   </View>
 
                   {action(
-                    voiceIntro.url || favoriteSong ? "Pokračovať" : "Teraz preskočiť",
+                    favoriteSong
+                      ? t("Pokračovať", "Pokračovat", "Continue")
+                      : t("Teraz preskočiť", "Teď přeskočit", "Skip for now"),
                     () => {
-                      mediaPause.current.voice?.();
                       mediaPause.current.song?.();
                       haptic("tap");
                       update({ stage: "briefing" });
                     },
                     {
-                      secondary: !voiceIntro.url && !favoriteSong,
+                      secondary: !favoriteSong,
                       disabled: saving,
                     },
                   )}
@@ -1137,14 +1236,25 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                 <View style={panelStyle}>
                   <VoicePair />
                   {heading(
-                    "Ako sa rozhoduješ vo vzťahoch?",
-                    "Vyber vždy odpoveď, ktorá ti je bližšia. Zaberie to asi dve minúty.",
+                    t(
+                      "Ako sa rozhoduješ vo vzťahoch?",
+                      "Jak se rozhoduješ ve vztazích?",
+                      "How do you navigate relationships?",
+                    ),
+                    t(
+                      "Vyber vždy odpoveď, ktorá ti je bližšia. Zaberie to asi dve minúty.",
+                      "Vyber vždy odpověď, která je ti bližší. Zabere to asi dvě minuty.",
+                      "Always pick the answer closer to you. It takes about two minutes.",
+                    ),
                   )}
                   <Text style={{ color: palette.mutedForeground, fontFamily: typography.body, lineHeight: 22 }}>
-                    Keď chceš niekoho spoznať bližšie, môžeš v chate pozastaviť objavovanie.
-                    Druhá strana dostane správu aj vtedy, keď ho obnovíš.
+                    {t(
+                      "Keď chceš niekoho spoznať bližšie, môžeš v chate pozastaviť objavovanie. Druhá strana dostane správu aj vtedy, keď ho obnovíš.",
+                      "Když chceš někoho poznat blíž, můžeš v chatu pozastavit objevování. Druhá strana dostane zprávu i tehdy, když ho obnovíš.",
+                      "When you want to focus on someone, you can pause discovery inside chat. They'll also be notified when you resume.",
+                    )}
                   </Text>
-                  {action("Začať", () => {
+                  {action(t("Začať", "Začít", "Start"), () => {
                     haptic("tap");
                     update({ stage: "situations", weights: [] });
                   })}
@@ -1212,8 +1322,8 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                   })}
                   {action(
                     mirrorIdx === MIRROR_PROMPTS.length - 1
-                      ? "Pokračovať k prioritám"
-                      : "Ďalšia situácia",
+                      ? t("Pokračovať k prioritám", "Pokračovat k prioritám", "Continue to priorities")
+                      : t("Ďalšia situácia", "Další situace", "Next scenario"),
                     handleMirrorNext,
                     { disabled: mirrorChoice === null },
                   )}
@@ -1245,12 +1355,16 @@ export function OnboardingScreen({ userId }: { userId: string }) {
               {stage === "reflection" && (
                 <View style={panelStyle}>
                   {heading(
-                    "Čo je naozaj tvoje?",
-                    "Zdieľanú odpoveď môžu vidieť prihlásení ľudia v Antidote. Stiahnuť ju môžeš vo svojom profile. Už odoslané reakcie si odpoveď ponechajú.",
+                    t("Čo je naozaj tvoje?", "Co je opravdu tvoje?", "What is truly yours?"),
+                    t(
+                      "Zdieľanú odpoveď môžu vidieť prihlásení ľudia v Antidote. Stiahnuť ju môžeš vo svojom profile. Už odoslané reakcie si odpoveď ponechajú.",
+                      "Sdílenou odpověď mohou vidět přihlášení lidé v Antidote. Stáhnout ji můžeš ve svém profilu. Už odeslané reakce si odpověď ponechají.",
+                      "Signed-in people on Antidote can see your shared answer. You can remove it anytime in your profile. Past replies keep the original answer.",
+                    ),
                   )}
-                  <Text style={fieldLabel}>{REFLECTION_QUESTION}</Text>
+                  <Text style={fieldLabel}>{profilePromptQuestion("values", locale)}</Text>
                   <TextInput
-                    accessibilityLabel={REFLECTION_QUESTION}
+                    accessibilityLabel={profilePromptQuestion("values", locale)}
                     value={reflection}
                     onChangeText={(value) => update({ reflection: value })}
                     maxLength={REFLECTION_MAX_LENGTH}
@@ -1259,14 +1373,20 @@ export function OnboardingScreen({ userId }: { userId: string }) {
                     style={{ ...inputStyle, minHeight: 128, textAlignVertical: "top" }}
                   />
                   {action(
-                    saving ? "Ukladám…" : "Zdieľať a pokračovať",
+                    saving
+                      ? t("Ukladám…", "Ukládám…", "Saving…")
+                      : t("Zdieľať a pokračovať", "Sdílet a pokračovat", "Share and continue"),
                     () => finishOnboarding(reflection.trim()),
                     { busy: saving, disabled: saving || !reflection.trim() },
                   )}
-                  {action("Preskočiť", () => finishOnboarding(null), {
-                    secondary: true,
-                    disabled: saving,
-                  })}
+                  {action(
+                    t("Preskočiť", "Přeskočit", "Skip"),
+                    () => finishOnboarding(null),
+                    {
+                      secondary: true,
+                      disabled: saving,
+                    },
+                  )}
                 </View>
               )}
             </>
@@ -1275,49 +1395,11 @@ export function OnboardingScreen({ userId }: { userId: string }) {
       </ScrollView>
 
       <VideoRecorderModal
-        title="Nahrávanie videa"
+        title={t("Nahrávanie videa", "Nahrávání videa", "Record video")}
         slotIndex={recorderSlot}
         onCapture={saveClip}
         onClose={() => setRecorderSlot(null)}
       />
-      {mediaSheet === "voice" && (
-        <VoiceIntroDrawer
-          hasExisting={Boolean(voiceIntro.path || voiceIntro.url)}
-          visible={mediaSheetVisible}
-          onClose={dismissMediaSheet}
-          onClosed={clearMediaSheet}
-          onSave={async (uri, duration) => {
-            const saved = await saveProfileVoiceIntroFile(userId, uri, duration, voiceIntro.path);
-            setVoiceIntro(saved);
-            setProfile((current) =>
-              current
-                ? {
-                    ...current,
-                    voiceIntroPath: saved.path,
-                    voiceIntroUrl: saved.url,
-                    voiceIntroDuration: saved.duration,
-                  }
-                : current,
-            );
-            haptic("success");
-          }}
-          onRemove={async () => {
-            await removeProfileVoiceIntro(userId, voiceIntro.path);
-            setVoiceIntro({ path: null, url: null, duration: null });
-            setProfile((current) =>
-              current
-                ? {
-                    ...current,
-                    voiceIntroPath: null,
-                    voiceIntroUrl: null,
-                    voiceIntroDuration: null,
-                  }
-                : current,
-            );
-            haptic("tap");
-          }}
-        />
-      )}
       {mediaSheet === "music" && (
         <MusicSheet
           current={favoriteSong}

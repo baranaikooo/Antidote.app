@@ -6,6 +6,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-cont
 import { AntidoteLogo } from "@/components/antidote-logo";
 import { OfflineBanner } from "@/components/offline-banner";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
@@ -60,11 +61,70 @@ type Props = {
 
 function PrimerContent({ kind, busy, onEnable, onDismiss }: Props) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const haptic = useHaptic();
   const notification = kind === "notifications";
-  const cards = notification ? NOTIFICATION_CARDS : LOCATION_CARDS;
+  const cards = notification
+    ? [
+        {
+          title: t("Nová hlasová odpoveď", "Nová hlasová odpověď", "New voice reply"),
+          meta: t("teraz", "teď", "now"),
+          body: t(
+            "Niekto odpovedal hlasom na spoločnú otázku.",
+            "Někdo odpověděl hlasem na společnou otázku.",
+            "Someone replied by voice to your shared question.",
+          ),
+        },
+        {
+          title: t("Máš novú správu", "Máš novou zprávu", "New message"),
+          meta: t("pred 4 min", "před 4 min", "4 min ago"),
+          body: t(
+            "Nadviazala na tvoju odpoveď v rozhovore.",
+            "Navázala na tvou odpověď v rozhovoru.",
+            "They followed up on your reply in chat.",
+          ),
+        },
+        {
+          title: t("Nové spojenie", "Nové spojení", "New match"),
+          meta: t("pred hodinou", "před hodinou", "1 hour ago"),
+          body: t(
+            "Pribudol profil s podobnými hodnotami.",
+            "Přibyl profil s podobnými hodnotami.",
+            "A profile with similar values appeared.",
+          ),
+        },
+      ]
+    : [
+        {
+          title: t("Ľudia v reálnom dosahu", "Lidé v reálném dosahu", "People nearby"),
+          meta: t("teraz", "teď", "now"),
+          body: t(
+            "Zobrazíme len spojenia zo vzdialenosti, ktorú si zvolíš.",
+            "Zobrazíme jen spojení ze vzdálenosti, kterou si zvolíš.",
+            "We only show matches within the distance you pick.",
+          ),
+        },
+        {
+          title: t("Mesto automaticky", "Město automaticky", "City set automatically"),
+          meta: t("hneď", "hned", "instant"),
+          body: t(
+            "Uložíme aktuálne mesto bez ručného zadávania.",
+            "Uložíme aktuální město bez ručního zadávání.",
+            "We save your current city without manual typing.",
+          ),
+        },
+        {
+          title: t("Adresa skrytá", "Adresa skrytá", "Exact address hidden"),
+          meta: t("súkromie", "soukromí", "privacy"),
+          body: t(
+            "Druhá strana vidí len mesto a orientačné kilometre.",
+            "Druhá strana vidí jen město a orientační kilometry.",
+            "Others only see your city and approximate distance.",
+          ),
+        },
+      ];
   const headingSize = Math.max(28, Math.min(38, width * 0.07));
 
   return (
@@ -91,9 +151,13 @@ function PrimerContent({ kind, busy, onEnable, onDismiss }: Props) {
               letterSpacing: -1,
             }}
           >
-            {notification ? "Jeden klik a neujde ti " : "Spojenia priamo "}
+            {notification
+              ? t("Jeden klik a neujde ti ", "Jeden klik a neuteče ti ", "One tap and you won't miss a ")
+              : t("Spojenia priamo ", "Spojení přímo ", "Matches right ")}
             <Text style={{ color: palette.accentInk }}>
-              {notification ? "odpoveď" : "v tvojom okolí"}
+              {notification
+                ? t("odpoveď", "odpověď", "reply")
+                : t("v tvojom okolí", "v tvém okolí", "around you")}
             </Text>
           </Text>
           <Text
@@ -107,8 +171,16 @@ function PrimerContent({ kind, busy, onEnable, onDismiss }: Props) {
             }}
           >
             {notification
-              ? "Dáme ti vedieť hneď, keď ti niekto nahrá hlasovku alebo pošle novú správu."
-              : "Doplníme mesto do profilu a ukážeme ľudí v dosahu, ktorý si vyberieš."}
+              ? t(
+                  "Dáme ti vedieť hneď, keď ti niekto nahrá hlasovku alebo pošle novú správu.",
+                  "Dáme ti vědět hned, jakmile ti někdo nahraje hlasovku nebo pošle novou zprávu.",
+                  "We'll let you know right away when someone sends a voice note or new message.",
+                )
+              : t(
+                  "Doplníme mesto do profilu a ukážeme ľudí v dosahu, ktorý si vyberieš.",
+                  "Doplníme město do profilu a ukážeme lidi v dosahu, který si vybereš.",
+                  "We'll fill in your city and show people within the range you choose.",
+                )}
           </Text>
         </View>
 
@@ -162,7 +234,7 @@ function PrimerContent({ kind, busy, onEnable, onDismiss }: Props) {
                     paddingVertical: 3,
                   }}
                 >
-                  {notification ? "Správy" : "Do 25 km"}
+                  {notification ? t("Správy", "Zprávy", "Messages") : t("Do 25 km", "Do 25 km", "Within 25 km")}
                 </Text>
               </View>
               <View
@@ -171,12 +243,20 @@ function PrimerContent({ kind, busy, onEnable, onDismiss }: Props) {
                 <Text
                   style={{ color: palette.accentInk, fontSize: 11, fontFamily: typography.strong }}
                 >
-                  {notification ? "Spoločná otázka" : "Objavovanie"}
+                  {notification
+                    ? t("Spoločná otázka", "Společná otázka", "Shared question")
+                    : t("Objavovanie", "Objevování", "Discovery")}
                 </Text>
                 <Text
                   style={{ color: palette.foreground, fontSize: 15, fontFamily: typography.strong }}
                 >
-                  {notification ? "Čo by si radšej stratil/a na jeden rok?" : "Nina, 27 · 4 km"}
+                  {notification
+                    ? t(
+                        "Čo by si radšej stratil/a na jeden rok?",
+                        "Čeho by ses radši vzdal/a na jeden rok?",
+                        "What would you give up for a year?",
+                      )
+                    : "Nina, 27 · 4 km"}
                 </Text>
                 {notification ? (
                   <View style={{ gap: 5 }}>
@@ -199,7 +279,10 @@ function PrimerContent({ kind, busy, onEnable, onDismiss }: Props) {
                   </View>
                 ) : (
                   <View style={{ flexDirection: "row", gap: 6 }}>
-                    {["Rodina", "Kreativita"].map((item) => (
+                    {[
+                      t("Rodina", "Rodina", "Family"),
+                      t("Kreativita", "Kreativita", "Creativity"),
+                    ].map((item) => (
                       <Text
                         key={item}
                         style={{
@@ -342,10 +425,10 @@ function PrimerContent({ kind, busy, onEnable, onDismiss }: Props) {
               }}
             >
               {busy
-                ? "Čakám na potvrdenie…"
+                ? t("Čakám na potvrdenie…", "Čekám na potvrzení…", "Waiting for confirmation…")
                 : notification
-                  ? "Zapnúť upozornenia"
-                  : "Povoliť polohu"}
+                  ? t("Zapnúť upozornenia", "Zapnout oznámení", "Enable notifications")
+                  : t("Povoliť polohu", "Povolit polohu", "Allow location")}
             </Text>
           </Pressable>
           <Pressable
@@ -370,7 +453,7 @@ function PrimerContent({ kind, busy, onEnable, onDismiss }: Props) {
                 textDecorationLine: "underline",
               }}
             >
-              Možno nabudúce
+              {t("Možno nabudúce", "Možná příště", "Maybe later")}
             </Text>
           </Pressable>
         </View>

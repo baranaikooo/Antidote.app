@@ -1,4 +1,6 @@
 import type { FavoriteSong } from "./favorite-song";
+import type { AppLocale } from "./locale";
+import { getPriorityCategoryLabel } from "./priority-categories";
 import type { PriorityDistribution } from "./priority-distribution";
 
 const PRIORITY_META = [
@@ -27,9 +29,12 @@ function normalizeLabel(value: string) {
     .trim();
 }
 
-export function priorityLabel(key: string | null | undefined): string | null {
+export function priorityLabel(
+  key: string | null | undefined,
+  locale: AppLocale = "sk",
+): string | null {
   if (!key) return null;
-  return PRIORITY_META.find((item) => item.key === key)?.label ?? null;
+  return getPriorityCategoryLabel(key, locale);
 }
 
 export function computeMatchCompatibility({
@@ -39,6 +44,7 @@ export function computeMatchCompatibility({
   candidateTopPriority,
   viewerSong,
   candidateSong,
+  locale = "sk",
 }: {
   viewerPriorities?: PriorityDistribution;
   viewerTopPriority?: string | null;
@@ -46,10 +52,12 @@ export function computeMatchCompatibility({
   candidateTopPriority?: string | null;
   viewerSong?: FavoriteSong | null;
   candidateSong?: FavoriteSong | null;
+  locale?: AppLocale;
 }): MatchCompatibility | null {
   let overlapPct: number | null = null;
   let sharedPriorities: string[] = [];
   let candidateTopHighlights: string[] = [];
+  const labelFor = (key: string) => getPriorityCategoryLabel(key, locale) ?? key;
 
   if (viewerPriorities && candidatePriorities) {
     const l1Distance = viewerPriorities.reduce(
@@ -59,7 +67,7 @@ export function computeMatchCompatibility({
     overlapPct = Math.round(((20 - l1Distance) / 20) * 100);
 
     sharedPriorities = PRIORITY_META.map((item, index) => ({
-      label: item.label,
+      label: labelFor(item.key),
       minTokens: Math.min(viewerPriorities[index], candidatePriorities[index]),
       combined: viewerPriorities[index] + candidatePriorities[index],
     }))
@@ -72,13 +80,13 @@ export function computeMatchCompatibility({
     candidateTopPriority &&
     viewerTopPriority === candidateTopPriority
   ) {
-    const label = priorityLabel(viewerTopPriority);
+    const label = priorityLabel(viewerTopPriority, locale);
     if (label) sharedPriorities = [label];
   }
 
   if (candidatePriorities) {
     candidateTopHighlights = PRIORITY_META.map((item, index) => ({
-      label: item.label,
+      label: labelFor(item.key),
       tokens: candidatePriorities[index],
     }))
       .filter((entry) => entry.tokens >= 2 && !sharedPriorities.includes(entry.label))
@@ -86,7 +94,7 @@ export function computeMatchCompatibility({
       .slice(0, 2)
       .map((entry) => entry.label);
   } else if (sharedPriorities.length === 0) {
-    const topLabel = priorityLabel(candidateTopPriority);
+    const topLabel = priorityLabel(candidateTopPriority, locale);
     if (topLabel) candidateTopHighlights = [topLabel];
   }
 
@@ -119,8 +127,8 @@ export function computeMatchCompatibility({
   return {
     ...(viewerPriorities &&
       candidatePriorities && {
-        priorities: PRIORITY_META.map(({ label }, index) => ({
-          label,
+        priorities: PRIORITY_META.map(({ key }, index) => ({
+          label: labelFor(key),
           viewer: viewerPriorities[index],
           candidate: candidatePriorities[index],
         })),

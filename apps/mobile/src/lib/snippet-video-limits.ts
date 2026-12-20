@@ -1,3 +1,5 @@
+import { pickLocaleText, type AppLocale } from "@antidote/shared";
+
 export const SNIPPET_SECONDS = 3;
 // Start short clips early while buffering the rest of the loop.
 export const SNIPPET_BUFFER = {
@@ -6,6 +8,15 @@ export const SNIPPET_BUFFER = {
 };
 export const SNIPPET_MAX_BYTES = 30 * 1024 * 1024;
 export const SNIPPET_SIZE_MESSAGE = "Video je príliš veľké. Maximálny limit je 30 MB.";
+
+export function getSnippetSizeMessage(locale: AppLocale = "sk") {
+  return pickLocaleText(
+    locale,
+    SNIPPET_SIZE_MESSAGE,
+    "Video je příliš velké. Maximální limit je 30 MB.",
+    "Video is too large. The maximum limit is 30 MB.",
+  );
+}
 
 export function stableVideoKey(url: string): string {
   const queryStart = url.indexOf("?");

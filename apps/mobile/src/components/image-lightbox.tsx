@@ -10,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useAppLocale } from "@/lib/locale-context";
 import { useChatModalMotion } from "@/lib/use-chat-modal-motion";
 
 const MAX_SCALE = 4;
@@ -23,6 +24,7 @@ export function ImageLightbox({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { t } = useAppLocale();
   const { width, height } = useWindowDimensions();
   const { progress, onShow, dismiss } = useChatModalMotion(Boolean(source), onClose);
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
@@ -143,7 +145,7 @@ export function ImageLightbox({
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Zavrieť fotku"
+            accessibilityLabel={t("Zavrieť fotku", "Zavřít fotku", "Close photo")}
             hitSlop={10}
             onPress={() => dismiss()}
             style={{
@@ -175,7 +177,7 @@ export function ImageLightbox({
                 ]}
               >
                 <Image
-                  accessibilityLabel="Fotka"
+                  accessibilityLabel={t("Fotka", "Fotka", "Photo")}
                   source={source}
                   cachePolicy={source.cacheKey ? "memory-disk" : "none"}
                   style={{ width: "100%", height: "100%" }}

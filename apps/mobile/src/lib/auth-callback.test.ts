@@ -11,7 +11,10 @@ vi.mock("expo-apple-authentication", () => ({}));
 vi.mock("expo-web-browser", () => ({ maybeCompleteAuthSession: vi.fn() }));
 vi.mock("expo-file-system", () => ({}));
 vi.mock("expo-secure-store", () => ({}));
-vi.mock("./storage", () => ({ secureAuthStorage: {} }));
+vi.mock("./storage", () => ({
+  secureAuthStorage: {},
+  kv: { get: () => null, set: () => {}, remove: () => {} },
+}));
 
 describe("native OAuth return", () => {
   beforeEach(() => {
@@ -35,7 +38,9 @@ describe("native OAuth return", () => {
   it("ignores other URLs and reports an incomplete auth return", async () => {
     await expect(handleNativeAuthCallbackUrl("antidote://settings")).resolves.toBe(false);
     await expect(handleNativeAuthCallbackUrl("https://auth/?code=example")).resolves.toBe(false);
-    await expect(handleNativeAuthCallbackUrl("antidote://auth")).rejects.toThrow("nedokončilo");
+    await expect(handleNativeAuthCallbackUrl("antidote://auth")).rejects.toThrow(
+      /nedokončilo|did not finish/,
+    );
     expect(exchangeCodeForSession).not.toHaveBeenCalled();
   });
 

@@ -58,7 +58,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  REPORT_REASONS,
+  getReportReasons,
   visibleProfileReflection,
   type ChatGif,
   type ChatMessage,
@@ -97,8 +97,9 @@ import {
   type ConversationChoice,
 } from "@/lib/conversations";
 import { useHaptic } from "@/lib/haptics";
-import { conversationTopics } from "@/lib/conversation-topics";
-import { pauseNotice, resumeNotice, useDiscoveryPause } from "@/lib/discovery-pause";
+import { getConversationTopics } from "@/lib/conversation-topics";
+import { getPauseNotice, getResumeNotice, useDiscoveryPause } from "@/lib/discovery-pause";
+import { useAppLocale } from "@/lib/locale-context";
 import { readSharedQuestion } from "@/lib/shared-question";
 import { deleteLocalVoiceDraft, kv, readLocalVoiceDraft } from "@/lib/storage";
 import {
@@ -117,10 +118,17 @@ import { createUuid } from "@/lib/uuid";
 import { Radius } from "@/theme";
 
 const keepLatestOffset = { disabled: true };
-const chatDay = new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "short", year: "numeric" });
-const chatTime = new Intl.DateTimeFormat("sk-SK", { hour: "2-digit", minute: "2-digit" });
+const dateLocaleMap = { sk: "sk-SK", cs: "cs-CZ", en: "en-US" } as const;
 const groupWindowMs = 2 * 60_000;
 const timeDividerMs = 30 * 60_000;
+const pauseNoticeTexts = new Set([
+  getPauseNotice("sk"),
+  getPauseNotice("cs"),
+  getPauseNotice("en"),
+  getResumeNotice("sk"),
+  getResumeNotice("cs"),
+  getResumeNotice("en"),
+]);
 
 function isSameDay(a: number, b: number) {
   return new Date(a).toDateString() === new Date(b).toDateString();
@@ -158,6 +166,7 @@ const headerStatusExit = FadeOut.duration(110).reduceMotion(ReduceMotion.System)
 
 function TypingDot({ index }: { index: number }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const reduceMotion = useReducedMotion();
   const pulse = useSharedValue(0);
 
@@ -207,6 +216,7 @@ function TypingDot({ index }: { index: number }) {
 
 function PartnerTypingBubble({ kind }: { kind: "typing" | "recording" }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   return (
     <Animated.View
       entering={activityEnter}
@@ -227,7 +237,7 @@ function PartnerTypingBubble({ kind }: { kind: "typing" | "recording" }) {
         <>
           <Mic size={14} color={palette.accentInk} />
           <Text style={{ color: palette.accentInk, fontSize: 13, fontFamily: typography.emphasis }}>
-            Nahráva hlasovku…
+            {t("Nahráva hlasovku…", "Nahrává hlasovku…", "Recording a voice note…")}
           </Text>
         </>
       ) : (
@@ -281,6 +291,7 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
   onToggleReaction: (message: ChatMessage, emoji: string) => void;
 }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const reduceMotion = useReducedMotion();
   const bubbleRef = useRef<React.ComponentRef<typeof View>>(null);
   const mine = item.from === "me";
@@ -360,7 +371,9 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
       {item.replyContext && (
         <Text
           selectable
-          accessibilityLabel={"Odpoveď na správu. " + item.replyContext}
+          accessibilityLabel={
+            t("Odpoveď na správu. ", "Odpověď na zprávu. ", "Reply to message. ") + item.replyContext
+          }
           style={{
             color: accentBubble ? palette.accentForeground : palette.mutedForeground,
             fontSize: 12,
@@ -414,7 +427,11 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
             path={item.voicePath}
             url={item.media.url}
             duration={item.media.duration}
-            label={mine ? "Tvoja hlasovka" : "Hlasová správa"}
+            label={
+              mine
+                ? t("Tvoja hlasovka", "Tvoje hlasovka", "Your voice note")
+                : t("Hlasová správa", "Hlasová zpráva", "Voice message")
+            }
             received={!mine}
             active={isAudioActive}
             onActivate={onPlayVoice}
@@ -499,13 +516,17 @@ const ThreadMessageRow = memo(function ThreadMessageRow({
       {failedAttempt && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Správu sa nepodarilo odoslať. Odoslať znova"
+          accessibilityLabel={t(
+            "Správu sa nepodarilo odoslať. Odoslať znova",
+            "Zprávu se nepodařilo odeslat. Odeslat znovu",
+            "Message failed to send. Tap to retry",
+          )}
           hitSlop={8}
           onPress={() => onRetry(failedAttempt)}
           style={{ alignSelf: "flex-end", paddingVertical: 6 }}
         >
           <Text style={{ color: palette.destructive, fontSize: 12, fontFamily: typography.emphasis }}>
-            Neodoslané · Skúsiť znova
+            {t("Neodoslané · Skúsiť znova", "Neodesláno · Zkusit znovu", "Not sent · Try again")}
           </Text>
         </Pressable>
       )}
@@ -567,6 +588,7 @@ function ThreadModal({
   children: React.ReactNode;
 }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(true);
   const requestClose = onBack ?? (() => setVisible(false));
@@ -603,7 +625,7 @@ function ThreadModal({
           </Text>
           <MotionPressable
             accessibilityRole="button"
-            accessibilityLabel={onBack ? "Späť" : "Zavrieť"}
+            accessibilityLabel={onBack ? t("Späť", "Zpět", "Back") : t("Zavrieť", "Zavřít", "Close")}
             style={{
               width: 44,
               height: 44,
@@ -639,7 +661,19 @@ export function ThreadScreen() {
 
 function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
   const { profile } = useAuth();
+  const chatDay = useMemo(
+    () => new Intl.DateTimeFormat(dateLocaleMap[locale], { day: "numeric", month: "short", year: "numeric" }),
+    [locale],
+  );
+  const chatTime = useMemo(
+    () => new Intl.DateTimeFormat(dateLocaleMap[locale], { hour: "2-digit", minute: "2-digit" }),
+    [locale],
+  );
+  const topics = useMemo(() => getConversationTopics(locale), [locale]);
+  const localizedPauseNotice = getPauseNotice(locale);
+  const reportReasons = useMemo(() => getReportReasons(locale), [locale]);
   const router = useRouter();
   const isFocused = useIsFocused();
   const haptic = useHaptic();
@@ -682,7 +716,8 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const [failedSends, setFailedSends] = useState<Record<string, SendAttempt | undefined>>({});
   const [voiceFailed, setVoiceFailed] = useState(false);
   const [optionPanel, setOptionPanel] = useState<OptionPanel | null>(null);
-  const [topic, setTopic] = useState(conversationTopics[0]);
+  const [topicIndex, setTopicIndex] = useState(0);
+  const topic = topics[topicIndex] ?? topics[0];
   const [questionTooLong, setQuestionTooLong] = useState(false);
   const [showToolIntro, setShowToolIntro] = useState(false);
   const pause = useDiscoveryPause(userId, isFocused);
@@ -814,9 +849,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
   const checkMutualPause = isFocused && chatUnlocked && pause.status.data === true;
   // Notices trigger a fresh check. Only the server can confirm a shared pause.
   const latestPauseNoticeId = checkMutualPause
-    ? messages.findLast(
-        (message) => message.text === pauseNotice || message.text === resumeNotice,
-      )?.id
+    ? messages.findLast((message) => pauseNoticeTexts.has(message.text))?.id
     : undefined;
   const mutualPause = useQuery({
     queryKey: ["mutual-discovery-pause", userId, matchId, latestPauseNoticeId],
@@ -854,7 +887,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     setOptionPanel(null);
   }
   const reflection = visibleProfileReflection(partner?.shared_reflection);
-  const introduction = partner && introductionFor(profile?.topPriority, partner);
+  const introduction = partner && introductionFor(profile?.topPriority, partner, locale);
   const videosQuery = useQuery({
     queryKey: ["shared-videos", matchId, partner?.id, userId],
     enabled: Boolean(active && status?.is_unlocked && partner?.id),
@@ -1010,7 +1043,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         replyContext: reply?.messageId ? reply.text : undefined,
         replyToMessageId: reply?.messageId,
         ts: Date.now(),
-        media: { kind: "image", url: uri, label: "Fotka" },
+        media: { kind: "image", url: uri, label: t("Fotka", "Fotka", "Photo") },
       };
       setSentMessages((previous) => mergeThreadMessages(previous, [pendingPhoto]));
       if (!atLatest) requestAnimationFrame(jumpToLatest);
@@ -1041,14 +1074,18 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         setPreviewPhoto((photo) => photo?.uri === localUri ? null : photo);
         refreshHistory();
       }
-      setPhotoError(err instanceof Error ? err.message : "Fotku sa nepodarilo odoslať.");
+      setPhotoError(
+        err instanceof Error
+          ? err.message
+          : t("Fotku sa nepodarilo odoslať.", "Fotku se nepodařilo odeslat.", "Couldn't send photo."),
+      );
       haptic("error");
     } finally {
       sendLock.current = false;
       setUploadingPhotoId(null);
       setSending(false);
     }
-  }, [atLatest, chatUnlocked, haptic, jumpToLatest, matchId, queryClient, refreshHistory, reply, userId]);
+  }, [atLatest, chatUnlocked, haptic, jumpToLatest, matchId, queryClient, refreshHistory, reply, t, userId]);
 
   const toggleReaction = useCallback(
     async (message: ChatMessage, emoji: string) => {
@@ -1189,7 +1226,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       matchId={matchId}
       userId={userId}
       question={question}
-      name={partner?.name ?? "Druhá osoba"}
+      name={partner?.name ?? t("Druhá osoba", "Druhá osoba", "The other person")}
       playingId={isFocused ? playingId : null}
       onPlay={playVoice}
       onRecordingChange={handleQuestionRecording}
@@ -1220,13 +1257,13 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
     const snippet =
       message.text.trim() ||
       (message.media?.kind === "audio"
-        ? "Hlasová správa"
+        ? t("Hlasová správa", "Hlasová zpráva", "Voice message")
         : message.media?.kind === "image"
-          ? "Fotka"
+          ? t("Fotka", "Fotka", "Photo")
           : "GIF");
     setReply({ text: snippet, messageId: message.id });
     setActionState(null);
-  }, []);
+  }, [t]);
   const handleClearReply = useCallback(() => {
     setReply(null);
   }, []);
@@ -1280,7 +1317,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         onToggleReaction={handleToggleReaction}
       />;
     },
-    [confirmedIds, deliverTextOrGif, failedSends, handleAnimatedEntry, handleLongPressMessage, handleToggleReaction, isFocused, localPhotoUris, messagesNewestFirst, photoSize, playVoice, playingId, uploadingPhotoId, userId],
+    [chatDay, chatTime, confirmedIds, deliverTextOrGif, failedSends, handleAnimatedEntry, handleLongPressMessage, handleToggleReaction, isFocused, localPhotoUris, messagesNewestFirst, photoSize, playVoice, playingId, uploadingPhotoId, userId],
   );
 
   return (
@@ -1301,7 +1338,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
       >
         <MotionPressable
           accessibilityRole="button"
-          accessibilityLabel="Späť na správy"
+          accessibilityLabel={t("Späť na správy", "Zpět na zprávy", "Back to messages")}
           onPress={backToInbox}
           style={headerActionStyle}
         >
@@ -1316,13 +1353,17 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               seed={partner.id}
               paused={profileModalOpen || !isFocused}
               size={40}
-              accessibilityLabel="Zobraziť profil"
+              accessibilityLabel={t("Zobraziť profil", "Zobrazit profil", "View profile")}
               onPress={openPartnerProfile}
             />
           )}
           <Pressable
             accessibilityRole={partner ? "button" : undefined}
-            accessibilityLabel={partner ? `Zobraziť profil ${partner.name}` : undefined}
+            accessibilityLabel={
+              partner
+                ? t(`Zobraziť profil ${partner.name}`, `Zobrazit profil ${partner.name}`, `View ${partner.name}'s profile`)
+                : undefined
+            }
             disabled={!partner}
             onPress={openPartnerProfile}
             style={{ flex: 1 }}
@@ -1338,10 +1379,14 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   flexShrink: 1,
                 }}
               >
-                {partner?.name ?? "Rozhovor"}
+                {partner?.name ?? t("Rozhovor", "Konverzace", "Conversation")}
               </Text>
               {partner?.liveness_verified && (
-                <ShieldCheck size={15} color={palette.accentInk} accessibilityLabel="Overený profil" />
+                <ShieldCheck
+                  size={15}
+                  color={palette.accentInk}
+                  accessibilityLabel={t("Overený profil", "Ověřený profil", "Verified profile")}
+                />
               )}
             </View>
             {partnerActivity ? (
@@ -1352,7 +1397,9 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                 numberOfLines={1}
                 style={{ color: palette.accentInk, fontSize: 12, fontFamily: typography.emphasis }}
               >
-                {partnerActivity === "recording" ? "Nahráva hlasovku…" : "Píše…"}
+                {partnerActivity === "recording"
+                  ? t("Nahráva hlasovku…", "Nahrává hlasovku…", "Recording a voice note…")
+                  : t("Píše…", "Píše…", "Typing…")}
               </Animated.Text>
             ) : partner?.city && !(question?.voice_required && !chatUnlocked) ? (
               <Animated.Text
@@ -1374,7 +1421,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               <>
                 <MotionPressable
                   accessibilityRole="button"
-                  accessibilityLabel="Konverzačný pomocník"
+                  accessibilityLabel={t("Konverzačný pomocník", "Konverzační pomocník", "Conversation helper")}
                   accessibilityState={{ disabled: voiceComposerOpen }}
                   disabled={voiceComposerOpen}
                   onPress={() => openThreadTool("topics")}
@@ -1384,7 +1431,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                 </MotionPressable>
                 <MotionPressable
                   accessibilityRole="button"
-                  accessibilityLabel="Pozastaviť objavovanie"
+                  accessibilityLabel={t("Pozastaviť objavovanie", "Pozastavit objevování", "Pause discovery")}
                   onPress={() => openThreadTool("pause")}
                   style={headerActionStyle}
                 >
@@ -1394,7 +1441,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             )}
             <MotionPressable
               accessibilityRole="button"
-              accessibilityLabel="Možnosti rozhovoru"
+              accessibilityLabel={t("Možnosti rozhovoru", "Možnosti konverzace", "Conversation options")}
               onPress={() => {
                 setPlayingId(null);
                 setChoiceFailed(false);
@@ -1419,13 +1466,17 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             paddingBottom: 8,
           }}
         >
-          Obaja ste pozastavili objavovanie.
+          {t(
+            "Obaja ste pozastavili objavovanie.",
+            "Oba jste pozastavili objevování.",
+            "You've both paused discovery.",
+          )}
         </Text>
       )}
       {loading ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator
-            accessibilityLabel="Načítavam rozhovor"
+            accessibilityLabel={t("Načítavam rozhovor", "Načítám konverzaci", "Loading conversation")}
             size="large"
             color={palette.accent}
           />
@@ -1434,11 +1485,19 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
         <View style={{ padding: 18, gap: 8 }}>
           <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
             {!chatUnlocked && questionQuery.isError
-              ? "Spoločnú otázku sa nepodarilo načítať."
-              : "Rozhovor sa nepodarilo načítať."}
+              ? t(
+                  "Spoločnú otázku sa nepodarilo načítať.",
+                  "Společnou otázku se nepodařilo načíst.",
+                  "Couldn't load the shared question.",
+                )
+              : t(
+                  "Rozhovor sa nepodarilo načítať.",
+                  "Konverzaci se nepodařilo načíst.",
+                  "Couldn't load the conversation.",
+                )}
           </Text>
           <ThreadAction
-            label="Skúsiť znova"
+            label={t("Skúsiť znova", "Zkusit znovu", "Try again")}
             onPress={() => {
               void statusQuery.refetch();
               void matchRowQuery.refetch();
@@ -1448,7 +1507,9 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           />
         </View>
       ) : !active ? (
-        <Text style={{ color: palette.foreground, padding: 18 }}>Rozhovor je ukončený.</Text>
+        <Text style={{ color: palette.foreground, padding: 18 }}>
+          {t("Rozhovor je ukončený.", "Konverzace je ukončená.", "This conversation has ended.")}
+        </Text>
       ) : !chatUnlocked ? (
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -1466,9 +1527,13 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           {history.failed && (
             <View style={{ padding: 12, gap: 5 }}>
               <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                Rozhovor sa nepodarilo načítať.
+                {t(
+                  "Rozhovor sa nepodarilo načítať.",
+                  "Konverzaci se nepodařilo načíst.",
+                  "Couldn't load the conversation.",
+                )}
               </Text>
-              <ThreadAction label="Skúsiť znova" onPress={history.refresh} />
+              <ThreadAction label={t("Skúsiť znova", "Zkusit znovu", "Try again")} onPress={history.refresh} />
             </View>
           )}
           {/* Messages */}
@@ -1511,7 +1576,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                         <Eye size={16} color={palette.accentInk} />
                         <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
-                          Zdieľané videá z profilu
+                          {t("Zdieľané videá z profilu", "Sdílená videa z profilu", "Shared profile videos")}
                         </Text>
                       </View>
                       {videosQuery.isLoading ? (
@@ -1519,10 +1584,14 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                       ) : videosQuery.isError ? (
                         <>
                           <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                            Videá sa nepodarilo načítať.
+                            {t(
+                              "Videá sa nepodarilo načítať.",
+                              "Videa se nepodařilo načíst.",
+                              "Couldn't load videos.",
+                            )}
                           </Text>
                           <ThreadAction
-                            label="Skúsiť znova"
+                            label={t("Skúsiť znova", "Zkusit znovu", "Try again")}
                             onPress={() => void videosQuery.refetch()}
                           />
                         </>
@@ -1538,13 +1607,17 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                           />
                         ) : (
                           <ThreadAction
-                            label="Zobraziť videá"
+                            label={t("Zobraziť videá", "Zobrazit videa", "Show videos")}
                             onPress={() => setShowInlineVideos(true)}
                           />
                         )
                       ) : (
                         <Text style={{ color: palette.mutedForeground }}>
-                          Profil nemá dostupné videá.
+                          {t(
+                            "Profil nemá dostupné videá.",
+                            "Profil nemá dostupná videa.",
+                            "This profile has no videos available.",
+                          )}
                         </Text>
                       )}
                     </View>
@@ -1552,7 +1625,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   {history.olderCursor && (
                     <View style={{ alignItems: "center", gap: 6 }}>
                       <ThreadAction
-                        label={history.olderFailed ? "Skúsiť znova" : "Načítať staršie správy"}
+                        label={
+                          history.olderFailed
+                            ? t("Skúsiť znova", "Zkusit znovu", "Try again")
+                            : t("Načítať staršie správy", "Načíst starší zprávy", "Load older messages")
+                        }
                         icon={
                           <View style={{ width: 16 }}>
                             {history.loadingOlder && <ActivityIndicator size="small" color={palette.accent} />}
@@ -1563,7 +1640,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                       />
                       {history.olderFailed && (
                         <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                          Staršie správy sa nepodarilo načítať. Skús to znova.
+                          {t(
+                            "Staršie správy sa nepodarilo načítať. Skús to znova.",
+                            "Starší zprávy se nepodařilo načíst. Zkus to znovu.",
+                            "Couldn't load older messages. Try again.",
+                          )}
                         </Text>
                       )}
                     </View>
@@ -1582,14 +1663,16 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   }}
                 >
                   <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
-                    {reflection ? "Zdieľaná odpoveď" : "Otázka na úvod"}
+                    {reflection
+                      ? t("Zdieľaná odpoveď", "Sdílená odpověď", "Shared answer")
+                      : t("Otázka na úvod", "Úvodní otázka", "Icebreaker")}
                   </Text>
                   <Text selectable style={{ color: palette.foreground }}>
                     {introduction.text}
                   </Text>
                   {reflection && (
                     <ThreadAction
-                      label="Nadviazať"
+                      label={t("Nadviazať", "Navázat", "Reply")}
                       icon={<Reply size={16} color={palette.foreground} />}
                       onPress={() => {
                         if (sendLock.current) return;
@@ -1642,19 +1725,31 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                             <Eye size={16} color={palette.accentInk} />
                             <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
-                              Zdieľanie videí z profilu
+                              {t("Zdieľanie videí z profilu", "Sdílení videí z profilu", "Profile video sharing")}
                             </Text>
                           </View>
                           <Text style={{ color: palette.mutedForeground }}>
                             {status.consent_pending
-                              ? "Súhlas uložený. Čakáme na rozhodnutie druhej osoby."
-                              : "Videá sa sprístupnia, keď s tým budete obaja súhlasiť."}
+                              ? t(
+                                  "Súhlas uložený. Čakáme na rozhodnutie druhej osoby.",
+                                  "Souhlas uložen. Čekáme na rozhodnutí druhé osoby.",
+                                  "Consent saved. Waiting for the other person's decision.",
+                                )
+                              : t(
+                                  "Videá sa sprístupnia, keď s tým budete obaja súhlasiť.",
+                                  "Videa se zpřístupní, až s tím budete oba souhlasit.",
+                                  "Videos unlock once you both agree to share them.",
+                                )}
                           </Text>
                           <ThreadAction
                             label={
                               status.consent_pending
-                                ? "Odvolať súhlas"
-                                : "Súhlasím so zdieľaním videí"
+                                ? t("Odvolať súhlas", "Odvolat souhlas", "Withdraw consent")
+                                : t(
+                                    "Súhlasím so zdieľaním videí",
+                                    "Souhlasím se sdílením videí",
+                                    "Agree to share videos",
+                                  )
                             }
                             primary={!status.consent_pending}
                             disabled={choicePending}
@@ -1664,7 +1759,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                           />
                           {choiceFailed && !optionPanel && (
                             <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                              Voľbu sa nepodarilo uložiť. Skús to znova.
+                              {t(
+                                "Voľbu sa nepodarilo uložiť. Skús to znova.",
+                                "Volbu se nepodařilo uložit. Zkus to znovu.",
+                                "Couldn't save your choice. Try again.",
+                              )}
                             </Text>
                           )}
                         </View>
@@ -1679,25 +1778,33 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                           }}
                         >
                           <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
-                            Chcel/a by si v tomto rozhovore pokračovať?
+                            {t(
+                              "Chcel/a by si v tomto rozhovore pokračovať?",
+                              "Chtěl/a bys v této konverzaci pokračovat?",
+                              "Would you like to continue this conversation?",
+                            )}
                           </Text>
                           <Text style={{ color: palette.mutedForeground }}>
-                            Odpoveď je dobrovoľná. Druhá osoba ju neuvidí.
+                            {t(
+                              "Odpoveď je dobrovoľná. Druhá osoba ju neuvidí.",
+                              "Odpověď je dobrovolná. Druhá osoba ji neuvidí.",
+                              "Optional. The other person won't see your answer.",
+                            )}
                           </Text>
                           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                             <ThreadAction
                               disabled={feedbackPending}
-                              label="Áno"
+                              label={t("Áno", "Ano", "Yes")}
                               onPress={() => void submitFeedback(true)}
                             />
                             <ThreadAction
                               disabled={feedbackPending}
-                              label="Nie"
+                              label={t("Nie", "Ne", "No")}
                               onPress={() => void submitFeedback(false)}
                             />
                             <ThreadAction
                               disabled={feedbackPending}
-                              label="Preskočiť"
+                              label={t("Preskočiť", "Přeskočit", "Skip")}
                               onPress={() => {
                                 kv.set(feedbackKey, "1");
                                 setFeedbackSkipped(true);
@@ -1706,7 +1813,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                           </View>
                           {feedbackFailed && (
                             <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                              Odpoveď sa nepodarilo uložiť. Skús to znova.
+                              {t(
+                                "Odpoveď sa nepodarilo uložiť. Skús to znova.",
+                                "Odpověď se nepodařilo uložit. Zkus to znovu.",
+                                "Couldn't save your answer. Try again.",
+                              )}
                             </Text>
                           )}
                         </View>
@@ -1732,7 +1843,7 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                 style={{ alignItems: "center", paddingBottom: 8 }}
               >
                 <ThreadAction
-                  label="Na koniec"
+                  label={t("Na koniec", "Na konec", "Jump to latest")}
                   onPress={jumpToLatest}
                   icon={<ArrowDown size={16} color={palette.foreground} />}
                 />
@@ -1767,13 +1878,19 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           compact={optionPanel !== "report" && optionPanel !== "game"}
           title={
             {
-              menu: "Možnosti rozhovoru",
-              topics: "Konverzačný pomocník",
-              game: "Odhadni ma",
+              menu: t("Možnosti rozhovoru", "Možnosti konverzace", "Conversation options"),
+              topics: t("Konverzačný pomocník", "Konverzační pomocník", "Conversation helper"),
+              game: t("Odhadni ma", "Odhadni mě", "Guess me"),
               questions: topic.title,
-              pause: pause.status.data ? "Objavovanie je pozastavené" : "Daj priestor jednému spojeniu",
-              confirm: "Ukončiť tento rozhovor?",
-              report: "Nahlásiť a ukončiť",
+              pause: pause.status.data
+                ? t("Objavovanie je pozastavené", "Objevování je pozastavené", "Discovery is paused")
+                : t(
+                    "Daj priestor jednému spojeniu",
+                    "Dej prostor jednomu spojení",
+                    "Give one connection space",
+                  ),
+              confirm: t("Ukončiť tento rozhovor?", "Ukončit tuto konverzaci?", "End this conversation?"),
+              report: t("Nahlásiť a ukončiť", "Nahlásit a ukončit", "Report and end"),
             }[optionPanel]
           }
           onBack={
@@ -1790,8 +1907,8 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             <GamePanel
               key={gameControls.game?.round}
               controls={gameControls}
-              name={partner?.name ?? "Druhá osoba"}
-              me={profile?.name ?? "Ty"}
+              name={partner?.name ?? t("Druhá osoba", "Druhá osoba", "The other person")}
+              me={profile?.name ?? t("Ty", "Ty", "You")}
               seen={gameSeen}
               myId={userId}
               partnerId={partner?.id ?? matchId}
@@ -1803,13 +1920,13 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               <ThreadAction
                 row
                 icon={<MessageCircleOff size={20} color={palette.foreground} />}
-                label="Ukončiť rozhovor"
+                label={t("Ukončiť rozhovor", "Ukončit konverzaci", "End conversation")}
                 onPress={() => setOptionPanel("confirm")}
               />
               <ThreadAction
                 row
                 icon={<Flag size={20} color={palette.destructive} />}
-                label="Nahlásiť a ukončiť"
+                label={t("Nahlásiť a ukončiť", "Nahlásit a ukončit", "Report and end")}
                 destructive
                 onPress={() => setOptionPanel("report")}
               />
@@ -1817,19 +1934,27 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           )}
           {optionPanel === "topics" && chatUnlocked && (
             <>
-              <ThreadAction label="Odhadni ma" row onPress={() => openThreadTool("game")} />
+              <ThreadAction
+                label={t("Odhadni ma", "Odhadni mě", "Guess me")}
+                row
+                onPress={() => openThreadTool("game")}
+              />
               {showToolIntro && (
                 <Text style={{ color: palette.mutedForeground }}>
-                  Vyber tému a pridaj otázku do rozpísanej správy. Pred odoslaním ju môžeš upraviť.
+                  {t(
+                    "Vyber tému a pridaj otázku do rozpísanej správy. Pred odoslaním ju môžeš upraviť.",
+                    "Vyber téma a přidej otázku do rozepsané zprávy. Před odesláním ji můžeš upravit.",
+                    "Pick a topic and add a question to your draft. You can edit it before sending.",
+                  )}
                 </Text>
               )}
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {conversationTopics.map((item) => (
+                {topics.map((item, idx) => (
                   <ThreadAction
                     key={item.title}
                     label={item.title}
                     onPress={() => {
-                      setTopic(item);
+                      setTopicIndex(idx);
                       setOptionPanel("questions");
                     }}
                   />
@@ -1841,7 +1966,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             <>
               {questionTooLong && (
                 <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                  S otázkou by správa presiahla 2 000 znakov. Najprv skráť rozpísanú správu.
+                  {t(
+                    "S otázkou by správa presiahla 2 000 znakov. Najprv skráť rozpísanú správu.",
+                    "S otázkou by zpráva přesáhla 2 000 znaků. Nejprve zkrať rozepsanou zprávu.",
+                    "Adding this question would exceed 2,000 characters. Shorten your draft first.",
+                  )}
                 </Text>
               )}
               {topic.questions.map((question) => {
@@ -1869,7 +1998,9 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                       {question}
                     </Text>
                     {used && (
-                      <Text style={{ color: palette.mutedForeground }}>Už zaznela v rozhovore</Text>
+                      <Text style={{ color: palette.mutedForeground }}>
+                        {t("Už zaznela v rozhovore", "Už zazněla v konverzaci", "Already asked in this chat")}
+                      </Text>
                     )}
                   </MotionPressable>
                 );
@@ -1877,32 +2008,63 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             </>
           )}
           {optionPanel === "pause" && chatUnlocked && pause.status.isPending && (
-            <ActivityIndicator accessibilityLabel="Načítavam stav objavovania" color={palette.accent} />
+            <ActivityIndicator
+              accessibilityLabel={t(
+                "Načítavam stav objavovania",
+                "Načítám stav objevování",
+                "Loading discovery status",
+              )}
+              color={palette.accent}
+            />
           )}
           {optionPanel === "pause" && chatUnlocked && pause.status.isError && (
             <>
               <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-                Stav objavovania sa nepodarilo načítať.
+                {t(
+                  "Stav objavovania sa nepodarilo načítať.",
+                  "Stav objevování se nepodařilo načíst.",
+                  "Couldn't load discovery status.",
+                )}
               </Text>
-              <ThreadAction label="Skúsiť znova" onPress={() => void pause.status.refetch()} />
+              <ThreadAction
+                label={t("Skúsiť znova", "Zkusit znovu", "Try again")}
+                onPress={() => void pause.status.refetch()}
+              />
             </>
           )}
           {optionPanel === "pause" && chatUnlocked && pause.status.isSuccess && pause.status.data && (
-            <Text style={{ color: palette.mutedForeground }}>Objavovanie obnovíš v Spojeniach.</Text>
+            <Text style={{ color: palette.mutedForeground }}>
+              {t(
+                "Objavovanie obnovíš v Spojeniach.",
+                "Objevování obnovíš ve Spojeních.",
+                "Resume discovery in Connections.",
+              )}
+            </Text>
           )}
           {optionPanel === "pause" && chatUnlocked && pause.status.isSuccess && !pause.status.data && (
             <>
               {showToolIntro && (
                 <Text style={{ color: palette.mutedForeground }}>
-                  Skryješ svoj profil z odporúčaní a prestaneš dostávať nové návrhy.
-                  Rozhovory zostanú. Objavovanie obnovíš v Spojeniach.
+                  {t(
+                    "Skryješ svoj profil z odporúčaní a prestaneš dostávať nové návrhy. Rozhovory zostanú. Objavovanie obnovíš v Spojeniach.",
+                    "Skryješ svůj profil z doporučení a přestaneš dostávat nové návrhy. Konverzace zůstanou. Objevování obnovíš ve Spojeních.",
+                    "You'll hide your profile from recommendations and stop getting new suggestions. Conversations stay open. Resume discovery in Connections.",
+                  )}
                 </Text>
               )}
               <Text style={{ color: palette.mutedForeground }}>
-                Aj po obnovení objavovania pošleme do tohto chatu správu.
+                {t(
+                  "Aj po obnovení objavovania pošleme do tohto chatu správu.",
+                  "I po obnovení objevování pošleme do tohoto chatu zprávu.",
+                  "We'll also send a message to this chat when you resume discovery.",
+                )}
               </Text>
               <Text style={{ color: palette.mutedForeground }}>
-                {partner?.name ?? "Druhá osoba"} teraz dostane túto správu.
+                {t(
+                  `${partner?.name ?? "Druhá osoba"} teraz dostane túto správu.`,
+                  `${partner?.name ?? "Druhá osoba"} teď dostane tuto zprávu.`,
+                  `${partner?.name ?? "The other person"} will receive this message now.`,
+                )}
               </Text>
               <Text
                 style={{
@@ -1914,11 +2076,15 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
                   lineHeight: 24,
                 }}
               >
-                „{pauseNotice}“
+                {t(`„${localizedPauseNotice}“`, `„${localizedPauseNotice}“`, `"${localizedPauseNotice}"`)}
               </Text>
               <ThreadAction
                 primary
-                label={pause.change.isPending ? "Odosielam…" : "Pozastaviť a oznámiť"}
+                label={
+                  pause.change.isPending
+                    ? t("Odosielam…", "Odesílám…", "Sending…")
+                    : t("Pozastaviť a oznámiť", "Pozastavit a oznámit", "Pause and notify")
+                }
                 disabled={pause.change.isPending}
                 onPress={() =>
                   pause.change.mutate(matchId, {
@@ -1932,8 +2098,16 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
               {pause.change.isError && (
                 <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
                   {(pause.change.error as { code?: string }).code === "PT429"
-                    ? "Ďalšiu pauzu môžeš oznámiť po minúte."
-                    : "Pauzu sa nepodarilo potvrdiť. Skontroluj Spojenia."}
+                    ? t(
+                        "Ďalšiu pauzu môžeš oznámiť po minúte.",
+                        "Další pauzu můžeš oznámit po minutě.",
+                        "You can announce another pause after a minute.",
+                      )
+                    : t(
+                        "Pauzu sa nepodarilo potvrdiť. Skontroluj Spojenia.",
+                        "Pauzu se nepodařilo potvrdit. Zkontroluj Spojení.",
+                        "Couldn't confirm the pause. Check Connections.",
+                      )}
                 </Text>
               )}
             </>
@@ -1941,23 +2115,27 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
           {optionPanel === "confirm" && (
             <>
               <Text style={{ color: palette.mutedForeground }}>
-                Po ukončení si už v tomto rozhovore nebudete môcť písať.
+                {t(
+                  "Po ukončení si už v tomto rozhovore nebudete môcť písať.",
+                  "Po ukončení si už v této konverzaci nebudete moct psát.",
+                  "Once ended, you won't be able to message each other in this conversation.",
+                )}
               </Text>
               <ThreadAction
-                label="Potvrdiť ukončenie"
+                label={t("Potvrdiť ukončenie", "Potvrdit ukončení", "Confirm ending")}
                 disabled={choicePending}
                 destructive
                 onPress={() => void handleChoice("close")}
               />
               <ThreadAction
-                label="Pokračovať v rozhovore"
+                label={t("Pokračovať v rozhovore", "Pokračovat v konverzaci", "Keep chatting")}
                 disabled={choicePending}
                 onPress={() => setOptionPanel(null)}
               />
             </>
           )}
           {optionPanel === "report" &&
-            Object.entries(REPORT_REASONS).map(([reason, label]) => (
+            Object.entries(reportReasons).map(([reason, label]) => (
               <ThreadAction
                 key={reason}
                 label={label}
@@ -1967,7 +2145,11 @@ function Thread({ matchId, userId }: { matchId: string; userId: string }) {
             ))}
           {choiceFailed && (
             <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-              Voľbu sa nepodarilo uložiť. Skús to znova.
+              {t(
+                "Voľbu sa nepodarilo uložiť. Skús to znova.",
+                "Volbu se nepodařilo uložit. Zkus to znovu.",
+                "Couldn't save your choice. Try again.",
+              )}
             </Text>
           )}
         </ThreadModal>

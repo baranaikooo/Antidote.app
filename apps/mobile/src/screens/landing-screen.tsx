@@ -112,7 +112,6 @@ export function LandingScreen() {
       style={{ flex: 1, backgroundColor: palette.background }}
       contentContainerStyle={{
         flexGrow: 1,
-        justifyContent: "center",
         paddingTop: insets.top + 20,
         paddingBottom: Math.max(insets.bottom, 20),
         paddingLeft: Math.max(insets.left, 20),
@@ -122,9 +121,7 @@ export function LandingScreen() {
       <View
         style={{
           width: "100%",
-          maxWidth: 520,
-          alignSelf: "center",
-          flexGrow: 1,
+          flex: 1,
           justifyContent: "space-between",
           gap,
         }}

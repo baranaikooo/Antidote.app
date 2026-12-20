@@ -1,8 +1,9 @@
 import { Check, Minus, Plus } from "lucide-react-native";
 import React, { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { PRIORITY_CATEGORIES } from "@antidote/shared";
+import { getPriorityCategories, PRIORITY_CATEGORIES } from "@antidote/shared";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import { kv } from "@/lib/storage";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
@@ -46,6 +47,8 @@ export function PriorityBankroll({
   onConfirm: (percentages: Record<string, number>) => void;
 }) {
   const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
+  const categories = getPriorityCategories(locale);
   const haptic = useHaptic();
   const [{ tokens, reviewing }, setDraft] = useState(() => readDraft(userId));
   const allocated = Object.values(tokens).reduce((sum, count) => sum + count, 0);
@@ -111,7 +114,7 @@ export function PriorityBankroll({
             letterSpacing: -1,
           }}
         >
-          Na čom ti záleží?
+          {t("Na čom ti záleží?", "Na čem ti záleží?", "What matters to you?")}
         </Text>
         <Text
           style={{
@@ -121,8 +124,11 @@ export function PriorityBankroll({
             lineHeight: 21,
           }}
         >
-          Rozdeľ 10 žetónov podľa toho, čo je pre teba dôležité. Na jednu hodnotu môžeš dať najviac
-          5.
+          {t(
+            "Rozdeľ 10 žetónov podľa toho, čo je pre teba dôležité. Na jednu hodnotu môžeš dať najviac 5.",
+            "Rozděl 10 žetonů podle toho, co je pro tebe důležité. Na jednu hodnotu můžeš dát nejvýše 5.",
+            "Split 10 tokens across what matters most. You can put up to 5 on any value.",
+          )}
         </Text>
       </View>
       {reviewing ? (
@@ -131,9 +137,9 @@ export function PriorityBankroll({
             accessibilityRole="header"
             style={{ color: palette.foreground, fontSize: 20, fontFamily: typography.strong }}
           >
-            Tvoje priority
+            {t("Tvoje priority", "Tvé priority", "Your priorities")}
           </Text>
-          {PRIORITY_CATEGORIES.filter(({ id }) => tokens[id] > 0).map(({ id, label }) => (
+          {categories.filter(({ id }) => tokens[id] > 0).map(({ id, label }) => (
             <View
               key={id}
               style={{
@@ -156,7 +162,7 @@ export function PriorityBankroll({
                   fontVariant: ["tabular-nums"],
                 }}
               >
-                {tokens[id]} z 10
+                {t(`${tokens[id]} z 10`, `${tokens[id]} z 10`, `${tokens[id]} of 10`)}
               </Text>
             </View>
           ))}
@@ -181,7 +187,7 @@ export function PriorityBankroll({
                   fontFamily: typography.emphasis,
                 }}
               >
-                Žetóny na rozdelenie
+                {t("Žetóny na rozdelenie", "Žetony k rozdělení", "Tokens left")}
               </Text>
               <Text
                 style={{
@@ -191,7 +197,7 @@ export function PriorityBankroll({
                   fontVariant: ["tabular-nums"],
                 }}
               >
-                {remaining} z 10
+                {t(`${remaining} z 10`, `${remaining} z 10`, `${remaining} of 10`)}
               </Text>
             </View>
             <View
@@ -213,7 +219,7 @@ export function PriorityBankroll({
               ))}
             </View>
           </View>
-          {PRIORITY_CATEGORIES.map(({ id, label, desc }) => (
+          {categories.map(({ id, label, desc }) => (
             <View
               key={id}
               style={{
@@ -263,7 +269,11 @@ export function PriorityBankroll({
                       )}
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={(minus ? "Odobrať žetón: " : "Pridať žetón: ") + label}
+                        accessibilityLabel={
+                          (minus
+                            ? t("Odobrať žetón: ", "Odebrat žeton: ", "Remove token: ")
+                            : t("Pridať žetón: ", "Přidat žeton: ", "Add token: ")) + label
+                        }
                         accessibilityState={{ disabled }}
                         disabled={disabled}
                         onPress={() => adjust(id, step)}
@@ -319,17 +329,19 @@ export function PriorityBankroll({
             flexShrink: 1,
           }}
         >
-          {reviewing ? "Pokračovať na ďalšiu otázku" : "Pokračovať"}
+          {reviewing
+            ? t("Pokračovať na ďalšiu otázku", "Pokračovat na další otázku", "Continue to next step")
+            : t("Pokračovať", "Pokračovat", "Continue")}
         </Text>
         {reviewing && <Check size={20} color={palette.accentForeground} />}
       </Pressable>
       {reviewing &&
-        secondary("Upraviť rozdelenie", () => {
+        secondary(t("Upraviť rozdelenie", "Upravit rozdělení", "Edit split"), () => {
           haptic("tap");
           update(tokens);
         })}
       {allocated > 0 &&
-        secondary("Začať odznova", () => {
+        secondary(t("Začať odznova", "Začít znovu", "Start over"), () => {
           haptic("warning");
           update(EMPTY);
         })}

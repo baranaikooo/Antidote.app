@@ -6,13 +6,12 @@ import {
   Clock,
   Disc3,
   ExternalLink,
-  Mic,
   Pause,
   Play,
   ShieldCheck,
 } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Linking, PanResponder, Pressable, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
 import Animated, { FadeInUp, ReduceMotion } from "react-native-reanimated";
 import { useFocusEffect } from "expo-router";
 import {
@@ -28,6 +27,7 @@ import { CompatibilitySummary } from "@/components/compatibility-summary";
 import { MotionPressable } from "@/components/motion-pressable";
 import { ResonanceAvatar } from "@/components/resonance-avatar";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 import { Radius } from "@/theme";
@@ -42,6 +42,7 @@ export function ProfileName({
   fontSize?: number;
 }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
       <Text
@@ -58,7 +59,7 @@ export function ProfileName({
       {verified && (
         <View
           accessible
-          accessibilityLabel="Overený profil"
+          accessibilityLabel={t("Overený profil", "Ověřený profil", "Verified profile")}
           style={{
             flexDirection: "row",
             alignItems: "center",
@@ -71,7 +72,7 @@ export function ProfileName({
         >
           <ShieldCheck size={12} color={palette.accentInk} strokeWidth={2.2} />
           <Text style={{ color: palette.accentInk, fontSize: 12, lineHeight: 15, fontFamily: typography.strong }}>
-            Overený
+            {t("Overený", "Ověřený", "Verified")}
           </Text>
         </View>
       )}
@@ -147,34 +148,12 @@ export function ProfileDisclosure({
   );
 }
 
-const INTRO_WAVE_COUNT = 24;
-
-function introWaveform(seed: string, count = INTRO_WAVE_COUNT) {
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i += 1) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return Array.from({ length: count }, (_, index) => {
-    hash ^= index + 1;
-    hash = Math.imul(hash, 16777619);
-    const normalized = ((hash >>> 0) % 1000) / 1000;
-    const contour = 0.28 + 0.52 * Math.sin(((index + 0.5) / count) * Math.PI);
-    return Math.min(1, Math.max(0.2, contour * 0.55 + normalized * 0.5));
-  });
-}
-
 function truncateWords(text: string, limit: number): string {
   const chars = Array.from(text);
   if (chars.length <= limit) return text;
   const slice = chars.slice(0, limit).join("");
   const lastSpace = slice.lastIndexOf(" ");
   return (lastSpace > limit * 0.55 ? slice.slice(0, lastSpace) : slice).trimEnd();
-}
-
-export function formatMediaTime(seconds: number) {
-  const rounded = Math.max(0, Math.round(seconds));
-  return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, "0")}`;
 }
 
 export function useProfileAudio(url?: string | null, { lazy = false }: { lazy?: boolean } = {}) {
@@ -262,203 +241,6 @@ export function useProfileAudio(url?: string | null, { lazy = false }: { lazy?: 
   return { status, loading: loading && !status.playing && !status.error, pause, play, seek };
 }
 
-export function VoiceIntroPlayer({
-  url,
-  duration,
-  loading = false,
-  title = "Hlasová vizitka",
-  beforePlay,
-  registerPause,
-}: {
-  url?: string | null;
-  duration?: number | null;
-  loading?: boolean;
-  title?: string;
-  beforePlay?: () => void;
-  registerPause?: (pause: () => void) => void;
-}) {
-  const { palette } = useAppTheme();
-  const haptic = useHaptic();
-  const audio = useProfileAudio(url);
-  const [failed, setFailed] = useState(false);
-  const [listened, setListened] = useState(false);
-  const [waveWidth, setWaveWidth] = useState(0);
-  const [dragRatio, setDragRatio] = useState<number | null>(null);
-  const bars = useMemo(() => introWaveform(url ?? title), [title, url]);
-  const { playing, currentTime, duration: measured, didJustFinish } = audio.status;
-  const buffering = loading || audio.loading;
-  const total = measured > 0 ? measured : duration;
-  const progress = dragRatio ?? (total ? currentTime / total : 0);
-  const canSeek = Boolean(url && total && waveWidth > 0 && !loading && !audio.status.error);
-  const latestSeek = useRef({ canSeek, total, waveWidth, seek: audio.seek, haptic });
-  latestSeek.current = { canSeek, total, waveWidth, seek: audio.seek, haptic };
-
-  useEffect(() => {
-    if (didJustFinish || (total && currentTime >= total * 0.92)) setListened(true);
-  }, [currentTime, didJustFinish, total]);
-
-  const scrub = useCallback((locationX?: number, commit = true) => {
-    const state = latestSeek.current;
-    if (!state.canSeek || !state.total || typeof locationX !== "number") return;
-    const ratio = Math.max(0, Math.min(1, locationX / state.waveWidth));
-    if (commit) {
-      setDragRatio(null);
-      state.haptic("tick");
-      void state.seek(ratio * state.total).catch(() => {});
-    } else {
-      setDragRatio(ratio);
-    }
-  }, []);
-
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => latestSeek.current.canSeek,
-        onMoveShouldSetPanResponder: () => latestSeek.current.canSeek,
-        onPanResponderGrant: (event) => scrub(event.nativeEvent?.locationX, false),
-        onPanResponderMove: (event) => scrub(event.nativeEvent?.locationX, false),
-        onPanResponderRelease: (event) => scrub(event.nativeEvent?.locationX, true),
-        onPanResponderTerminate: () => setDragRatio(null),
-      }),
-    [scrub],
-  );
-
-  const toggle = async () => {
-    haptic("tap");
-    if (playing || audio.loading) {
-      audio.pause();
-      return;
-    }
-    beforePlay?.();
-    registerPause?.(audio.pause);
-    setFailed(false);
-    try {
-      await audio.play();
-    } catch {
-      haptic("error");
-      setFailed(true);
-    }
-  };
-  return (
-    <View
-      style={{
-        backgroundColor: palette.muted,
-        borderWidth: playing ? 1 : 0,
-        borderColor: palette.accent,
-        borderRadius: Radius.lg,
-        borderCurve: "continuous",
-        padding: 12,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
-      }}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${playing ? "Pozastaviť" : "Prehrať"}: ${title}`}
-        accessibilityState={{ selected: playing, busy: buffering, disabled: loading || !url }}
-        disabled={loading || !url}
-        onPress={() => void toggle()}
-        style={{
-          width: 44,
-          height: 44,
-          borderRadius: Radius.pill,
-          backgroundColor: palette.accent,
-          justifyContent: "center",
-          alignItems: "center",
-          opacity: loading || !url ? 0.55 : 1,
-        }}
-      >
-        {buffering ? (
-          <ActivityIndicator color={palette.accentForeground} />
-        ) : playing ? (
-          <Pause size={17} color={palette.accentForeground} />
-        ) : (
-          <Play size={17} color={palette.accentForeground} />
-        )}
-      </Pressable>
-      <View style={{ flex: 1, gap: 6 }}>
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 6,
-          }}
-        >
-          <Mic size={14} color={palette.accentInk} strokeWidth={2} />
-          <Text
-            numberOfLines={1}
-            style={{
-              flex: 1,
-              color: palette.foreground,
-              fontSize: 13,
-              fontFamily: typography.emphasis,
-            }}
-          >
-            {title}
-          </Text>
-          {listened && !playing && (
-            <View
-              accessibilityLabel="Vypočuté"
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: Radius.pill,
-                backgroundColor: palette.sage,
-              }}
-            />
-          )}
-          <Text
-            style={{ color: palette.mutedForeground, fontSize: 12, fontVariant: ["tabular-nums"] }}
-          >
-            {loading
-              ? "Načítavam…"
-              : total
-                ? playing || dragRatio !== null
-                  ? `${formatMediaTime(progress * total)} / ${formatMediaTime(total)}`
-                  : formatMediaTime(total)
-                : "do 10 s"}
-          </Text>
-        </View>
-        <View {...panResponder.panHandlers}>
-          <Pressable
-            accessibilityRole="adjustable"
-            accessibilityLabel={`Posunúť prehrávanie: ${title}`}
-            accessibilityState={{ disabled: !canSeek }}
-            disabled={!canSeek}
-            hitSlop={{ top: 10, bottom: 10 }}
-            onLayout={(event) => setWaveWidth(event.nativeEvent.layout.width)}
-            onPress={(event) => scrub(event.nativeEvent?.locationX, true)}
-            style={{ height: 24, flexDirection: "row", alignItems: "center", gap: 3 }}
-          >
-            {bars.map((height, index) => (
-              <View
-                key={index}
-                importantForAccessibility="no-hide-descendants"
-                style={{
-                  flex: 1,
-                  height: Math.max(4, Math.round(height * 18)),
-                  borderRadius: Radius.pill,
-                  backgroundColor:
-                    progress > 0 && progress >= (index + 1) / bars.length - 0.06
-                      ? palette.accentInk
-                      : palette.border,
-                }}
-              />
-            ))}
-          </Pressable>
-        </View>
-        {failed && (
-          <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-            Hlasovú vizitku sa nepodarilo prehrať.
-          </Text>
-        )}
-      </View>
-    </View>
-  );
-}
-
 export function ProfileSong({
   song,
   beforePlay,
@@ -473,6 +255,7 @@ export function ProfileSong({
   selected?: boolean;
 }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const haptic = useHaptic();
   const audio = useProfileAudio(song.previewUrl, { lazy: true });
   const [failed, setFailed] = useState(false);
@@ -567,7 +350,19 @@ export function ProfileSong({
         {song.previewUrl && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${playing || buffering ? "Pozastaviť" : "Prehrať"} ukážku ${song.title}`}
+            accessibilityLabel={
+              playing || buffering
+                ? t(
+                    `Pozastaviť ukážku ${song.title}`,
+                    `Pozastavit ukázku ${song.title}`,
+                    `Pause preview of ${song.title}`,
+                  )
+                : t(
+                    `Prehrať ukážku ${song.title}`,
+                    `Přehrát ukázku ${song.title}`,
+                    `Play preview of ${song.title}`,
+                  )
+            }
             accessibilityState={{ selected: playing, busy: buffering }}
             onPress={() => void toggle()}
             style={
@@ -604,7 +399,11 @@ export function ProfileSong({
         {!pickerMode && (
           <Pressable
             accessibilityRole="link"
-            accessibilityLabel={`Otvoriť ${song.title} v Spotify`}
+            accessibilityLabel={t(
+              `Otvoriť ${song.title} v Spotify`,
+              `Otevřít ${song.title} ve Spotify`,
+              `Open ${song.title} in Spotify`,
+            )}
             onPress={() => {
               audio.pause();
               void Linking.openURL(song.spotifyUrl).catch(() => setFailed(true));
@@ -618,7 +417,11 @@ export function ProfileSong({
       </View>
       {playbackError && (
         <Text accessibilityRole="alert" style={{ color: palette.destructive, fontSize: 12 }}>
-          Skladbu sa nepodarilo prehrať alebo otvoriť.
+          {t(
+            "Skladbu sa nepodarilo prehrať alebo otvoriť.",
+            "Skladbu se nepodařilo přehrát nebo otevřít.",
+            "Could not play or open song.",
+          )}
         </Text>
       )}
     </View>
@@ -640,11 +443,13 @@ function ProfileDetailsReveal({ children, expanded }: { children: ReactNode; exp
 
 export function WeeklyNoteCard({ note }: { note: WeeklyNote }) {
   const { palette } = useAppTheme();
-  const expiry = weeklyNoteExpiryLabel(note.daysLeft);
+  const { locale, t } = useAppLocale();
+  const expiry = weeklyNoteExpiryLabel(note.daysLeft, locale);
+  const label = t("Týždenná stopa", "Týdenní stopa", "Weekly note");
   return (
     <View
       accessible
-      accessibilityLabel={`Týždenná stopa. ${note.text}. ${expiry}`}
+      accessibilityLabel={`${label}. ${note.text}. ${expiry}`}
       style={{
         backgroundColor: palette.muted,
         borderWidth: 1,
@@ -675,7 +480,7 @@ export function WeeklyNoteCard({ note }: { note: WeeklyNote }) {
             fontVariant: ["tabular-nums"],
           }}
         >
-          Týždenná stopa · {expiry}
+          {label} · {expiry}
         </Text>
       </View>
     </View>
@@ -687,9 +492,6 @@ export function ProfileCardDetails({
   prompt,
   compatibility,
   favoriteSong,
-  voiceIntroUrl,
-  voiceIntroDuration,
-  voiceIntroLoading,
   partnerName,
   opener,
 }: {
@@ -697,13 +499,11 @@ export function ProfileCardDetails({
   prompt?: string | null;
   compatibility?: MatchCompatibility | null;
   favoriteSong?: FavoriteSong | null;
-  voiceIntroUrl?: string | null;
-  voiceIntroDuration?: number | null;
-  voiceIntroLoading?: boolean;
   partnerName?: string;
   opener?: ReactNode;
 }) {
   const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
   const haptic = useHaptic();
   const [expanded, setExpanded] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -713,39 +513,27 @@ export function ProfileCardDetails({
   const reflection = activeNote ? null : visibleProfileReflection(answer);
   const excerpt = reflection && truncateWords(reflection, 112);
   const canExpand = Boolean(reflection && excerpt !== reflection);
-  const question = activeNote ? null : profilePromptQuestion(prompt);
+  const question = activeNote ? null : profilePromptQuestion(prompt, locale);
   const map = opener ? compatibility?.priorities : undefined;
   const maxOverlap = map
     ? Math.max(0, ...map.map(({ viewer, candidate }) => Math.min(viewer, candidate)))
     : 0;
-  const partnerHeading = partnerName?.trim() || "Druhý profil";
-  const partnerA11y = partnerName?.trim() || "druhý profil";
-  const hasVoice = Boolean(voiceIntroUrl || voiceIntroLoading);
+  const partnerHeading = partnerName?.trim() || t("Druhý profil", "Druhý profil", "Other profile");
+  const partnerA11y = partnerName?.trim() || t("druhý profil", "druhý profil", "other profile");
   const hasText = Boolean(activeNote || reflection);
   const hasCommonGround = compatibility && (
     compatibility.sharedPriorities.length > 0 || compatibility.sameArtist || compatibility.sameTrack
   );
   return (
     <>
-      {(hasVoice || hasText) && (
+      {hasText && (
         <View
           style={{
             flexGrow: opener ? 1 : 0,
             justifyContent: "center",
-            gap: hasVoice && hasText ? 16 : 8,
+            gap: 8,
           }}
         >
-          {hasVoice && (
-            <VoiceIntroPlayer
-              url={voiceIntroUrl}
-              duration={voiceIntroDuration}
-              loading={voiceIntroLoading}
-              beforePlay={() => pause.current.song?.()}
-              registerPause={(fn) => {
-                pause.current.voice = fn;
-              }}
-            />
-          )}
           {activeNote ? (
             <WeeklyNoteCard note={activeNote} />
           ) : reflection ? (
@@ -778,7 +566,9 @@ export function ProfileCardDetails({
                   style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
                 >
                   <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
-                    {expanded ? "Zobraziť menej" : "Čítať ďalej"}
+                    {expanded
+                      ? t("Zobraziť menej", "Zobrazit méně", "Show less")
+                      : t("Čítať ďalej", "Číst dál", "Read more")}
                   </Text>
                 </Pressable>
               )}
@@ -788,7 +578,13 @@ export function ProfileCardDetails({
       )}
       {Boolean(opener && (compatibility || favoriteSong)) && (
         <ProfileDisclosure
-          title={hasCommonGround ? "Čo máme spoločné?" : map ? "Naše priority" : "Viac o profile"}
+          title={
+            hasCommonGround
+              ? t("Čo máme spoločné?", "Co máme společného?", "What do we share?")
+              : map
+                ? t("Naše priority", "Naše priority", "Our priorities")
+                : t("Viac o profile", "Více o profilu", "More about profile")
+          }
           open={detailOpen}
           onPress={() => {
             haptic("tick");
@@ -808,14 +604,23 @@ export function ProfileCardDetails({
               <Text
                 style={{ color: palette.foreground, fontFamily: typography.title, fontSize: 21 }}
               >
-                Zhoda priorít · {compatibility.overlapPct} %
+                {t(
+                  `Zhoda priorít · ${compatibility.overlapPct} %`,
+                  `Shoda priorit · ${compatibility.overlapPct} %`,
+                  `Priority overlap · ${compatibility.overlapPct}%`,
+                )}
               </Text>
               <Text style={{ color: palette.mutedForeground, lineHeight: 20 }}>
-                Každý z vás rozdelil 10 bodov. Zelenou je zvýraznená vaša najsilnejšia spoločná
-                hodnota.
+                {t(
+                  "Každý z vás rozdelil 10 bodov. Zelenou je zvýraznená vaša najsilnejšia spoločná hodnota.",
+                  "Každý z vás rozdělil 10 bodů. Zeleně je zvýrazněna vaše nejsilnější společná hodnota.",
+                  "Each of you split 10 points. Green highlights your strongest shared value.",
+                )}
               </Text>
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>Ty</Text>
+                <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
+                  {t("Ty", "Ty", "You")}
+                </Text>
                 <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
                   {partnerHeading}
                 </Text>
@@ -827,7 +632,11 @@ export function ProfileCardDetails({
                   <View
                     key={label}
                     accessible
-                    accessibilityLabel={`${label}. Ty ${viewer} z 5, ${partnerA11y} ${candidate} z 5`}
+                    accessibilityLabel={t(
+                      `${label}. Ty ${viewer} z 5, ${partnerA11y} ${candidate} z 5`,
+                      `${label}. Ty ${viewer} z 5, ${partnerA11y} ${candidate} z 5`,
+                      `${label}. You ${viewer} of 5, ${partnerA11y} ${candidate} of 5`,
+                    )}
                     style={{ gap: 6 }}
                   >
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -848,7 +657,7 @@ export function ProfileCardDetails({
                             fontSize: 12,
                           }}
                         >
-                          Najsilnejšia zhoda
+                          {t("Najsilnejšia zhoda", "Nejsilnější shoda", "Strongest match")}
                         </Text>
                       )}
                     </View>

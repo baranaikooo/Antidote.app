@@ -24,6 +24,7 @@ import {
 import { useDockScroll } from "@/lib/dock-scroll";
 import { useHaptic } from "@/lib/haptics";
 import { useInboxVideos } from "@/lib/inbox-videos";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { Radius } from "@/theme";
 
@@ -33,22 +34,42 @@ const avatarViewability = { itemVisiblePercentThreshold: 65, minimumViewTime: 15
 const keepInboxOffset = { disabled: true };
 const noConversations: InboxConversation[] = [];
 
-function formatRelativeTime(ts?: number): string | null {
+function formatRelativeTime(ts?: number, locale: "sk" | "cs" | "en" = "sk"): string | null {
   if (!ts || !Number.isFinite(ts)) return null;
   const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
-  if (diffMin < 1) return "teraz";
-  if (diffMin < 60) return `pred ${diffMin} min`;
+  if (diffMin < 1) return locale === "cs" ? "teď" : locale === "en" ? "now" : "teraz";
+  if (diffMin < 60) {
+    return locale === "cs"
+      ? `před ${diffMin} min`
+      : locale === "en"
+        ? `${diffMin}m ago`
+        : `pred ${diffMin} min`;
+  }
   const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `pred ${diffHours} h`;
+  if (diffHours < 24) {
+    return locale === "cs"
+      ? `před ${diffHours} h`
+      : locale === "en"
+        ? `${diffHours}h ago`
+        : `pred ${diffHours} h`;
+  }
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return "včera";
-  if (diffDays < 7) return `pred ${diffDays} dňami`;
-  return new Date(ts).toLocaleDateString("sk-SK", { day: "numeric", month: "numeric" });
+  if (diffDays === 1) return locale === "cs" ? "včera" : locale === "en" ? "yesterday" : "včera";
+  if (diffDays < 7) {
+    return locale === "cs"
+      ? `před ${diffDays} dny`
+      : locale === "en"
+        ? `${diffDays}d ago`
+        : `pred ${diffDays} dňami`;
+  }
+  const tag = locale === "cs" ? "cs-CZ" : locale === "en" ? "en-US" : "sk-SK";
+  return new Date(ts).toLocaleDateString(tag, { day: "numeric", month: "numeric" });
 }
 
 export function MessagesScreen() {
   const onDockScroll = useDockScroll("messages");
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const { user } = useAuth();
   const router = useRouter();
   const isFocused = useIsFocused();
@@ -191,7 +212,7 @@ export function MessagesScreen() {
               letterSpacing: -1,
             }}
           >
-            Správy
+            {t("Správy", "Zprávy", "Messages")}
           </Text>
         </View>
         {availableConversations.length >= 3 && (
@@ -221,7 +242,7 @@ export function MessagesScreen() {
                   fontSize: 13,
                 }}
               >
-                Všetky
+                {t("Všetky", "Všechny", "All")}
               </Text>
             </Pressable>
             <Pressable
@@ -250,7 +271,13 @@ export function MessagesScreen() {
                   fontVariant: ["tabular-nums"],
                 }}
               >
-                {unreadCount > 0 ? `Neprečítané (${unreadCount})` : "Neprečítané"}
+                {unreadCount > 0
+                  ? t(
+                      `Neprečítané (${unreadCount})`,
+                      `Nepřečtené (${unreadCount})`,
+                      `Unread (${unreadCount})`,
+                    )
+                  : t("Neprečítané", "Nepřečtené", "Unread")}
               </Text>
             </Pressable>
           </View>
@@ -260,14 +287,20 @@ export function MessagesScreen() {
       {failed && (
         <View style={{ paddingHorizontal: 18, paddingVertical: 8, gap: 6 }}>
           <Text accessibilityRole="alert" style={{ color: palette.destructive }}>
-            Rozhovory sa nepodarilo načítať.
+            {t(
+              "Rozhovory sa nepodarilo načítať.",
+              "Rozhovory se nepodařilo načíst.",
+              "Could not load conversations.",
+            )}
           </Text>
           <Pressable
             accessibilityRole="button"
             onPress={refresh}
             style={{ minHeight: 44, alignSelf: "flex-start", justifyContent: "center" }}
           >
-            <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>Skúsiť znova</Text>
+            <Text style={{ color: palette.accentInk, fontFamily: typography.strong }}>
+              {t("Skúsiť znova", "Zkusit znovu", "Try again")}
+            </Text>
           </Pressable>
         </View>
       )}
@@ -288,7 +321,7 @@ export function MessagesScreen() {
         >
           <VoicePair width={164} />
           <Text style={{ color: palette.foreground, fontSize: 25, fontFamily: typography.title }}>
-            Zatiaľ žiadne správy
+            {t("Zatiaľ žiadne správy", "Zatím žádné zprávy", "No messages yet")}
           </Text>
           <Text
             style={{
@@ -298,7 +331,11 @@ export function MessagesScreen() {
               lineHeight: 20,
             }}
           >
-            Rozhovor tu uvidíš, keď jeden z vás nahrá odpoveď na spoločnú otázku.
+            {t(
+              "Rozhovor tu uvidíš, keď jeden z vás nahrá odpoveď na spoločnú otázku.",
+              "Rozhovor tady uvidíš, jakmile jeden z vás nahraje odpověď na společnou otázku.",
+              "You'll see a chat here once one of you records a reply to the shared question.",
+            )}
           </Text>
           <MotionPressable
             accessibilityRole="button"
@@ -316,7 +353,7 @@ export function MessagesScreen() {
             }}
           >
             <Text style={{ color: palette.accentForeground, fontFamily: typography.strong }}>
-              Prejsť do Spojení
+              {t("Prejsť do Spojení", "Přejít do Spojení", "Go to Matches")}
             </Text>
           </MotionPressable>
         </View>
@@ -332,7 +369,7 @@ export function MessagesScreen() {
           }}
         >
           <Text style={{ color: palette.foreground, fontSize: 22, fontFamily: typography.title }}>
-            Žiadne neprečítané správy
+            {t("Žiadne neprečítané správy", "Žádné nepřečtené zprávy", "No unread messages")}
           </Text>
           <MotionPressable
             accessibilityRole="button"
@@ -348,7 +385,9 @@ export function MessagesScreen() {
               backgroundColor: palette.surface,
             }}
           >
-            <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>Zobraziť všetky</Text>
+            <Text style={{ color: palette.foreground, fontFamily: typography.strong }}>
+              {t("Zobraziť všetky", "Zobrazit všechny", "Show all")}
+            </Text>
           </MotionPressable>
         </View>
       ) : (
@@ -399,8 +438,8 @@ export function MessagesScreen() {
             const sectionTitle =
               hasAnyWaiting && waitingVoice !== prevWaitingVoice
                 ? waitingVoice
-                  ? "Čaká na tvoj hlas"
-                  : "Rozhovory"
+                  ? t("Čaká na tvoj hlas", "Čeká na tvůj hlas", "Waiting for your voice")
+                  : t("Rozhovory", "Rozhovory", "Conversations")
                 : null;
             return (
               <View>
@@ -449,28 +488,37 @@ const InboxRow = memo(function InboxRow({
   videoUrl: string | undefined;
 }) {
   const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
   const last = item.preview;
-  const timeLabel = formatRelativeTime(last?.ts ?? item.createdAt);
+  const timeLabel = formatRelativeTime(last?.ts ?? item.createdAt, locale);
   const pendingVoice = item.hasVoiceDraft || (!last && item.questionStage === "your_turn");
   const StatusIcon = pendingVoice ? Mic : !last && item.questionStage === "waiting" ? Clock : null;
   const previewColor = pendingVoice ? palette.accentInk : palette.mutedForeground;
   const stageLabel = item.questionStage
     ? {
-        your_turn: "Si na rade · Nahraj odpoveď",
-        waiting: "Čakáš na odpoveď",
-        ready: "Môžete si písať",
+        your_turn: t(
+          "Si na rade · Nahraj odpoveď",
+          "Jsi na řadě · Nahraj odpověď",
+          "Your turn · Record reply",
+        ),
+        waiting: t("Čakáš na odpoveď", "Čekáš na odpověď", "Waiting for reply"),
+        ready: t("Môžete si písať", "Můžete si psát", "You can chat now"),
       }[item.questionStage]
-    : "Spoločná otázka";
+    : t("Spoločná otázka", "Společná otázka", "Shared question");
   const preview = item.hasVoiceDraft
-    ? "Pokračovať v nahrávke"
+    ? t("Pokračovať v nahrávke", "Pokračovat v nahrávce", "Continue recording")
     : last
-      ? inboxMessageLabel(last)
+      ? inboxMessageLabel(last, locale)
       : stageLabel;
 
   return (
     <MotionPressable
       accessibilityRole="button"
-      accessibilityLabel={item.unread ? partner.name + ", neprečítané, " + preview : undefined}
+      accessibilityLabel={
+        item.unread
+          ? `${partner.name}, ${t("neprečítané", "nepřečtené", "unread")}, ${preview}`
+          : undefined
+      }
       onPress={() => openThread(item.id)}
       style={{
         flexDirection: "row",
@@ -562,7 +610,9 @@ const InboxRow = memo(function InboxRow({
               fontFamily: typography.strong,
             }}
           >
-            {item.hasVoiceDraft ? "Dokončiť" : "Nahrať"}
+            {item.hasVoiceDraft
+              ? t("Dokončiť", "Dokončit", "Finish")
+              : t("Nahrať", "Nahrát", "Record")}
           </Text>
         </View>
       )}

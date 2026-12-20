@@ -8,6 +8,7 @@ import { MatchCardIdentity, ProfileCardDetails } from "@/components/profile-card
 import { ProfileAction } from "@/components/profile-sheet";
 import { StoryMomentsCard } from "@/components/story-moments-card";
 import { useHaptic } from "@/lib/haptics";
+import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
 
@@ -19,18 +20,15 @@ export function ProfileVisibilityPreview({
   answer,
   prompt,
   videos,
-  voiceIntroUrl,
-  voiceIntroLoading,
 }: {
   ownerId: string;
-  profile: Pick<UserProfile, "name" | "age" | "city" | "favoriteSong" | "voiceIntroDuration">;
+  profile: Pick<UserProfile, "name" | "age" | "city" | "favoriteSong">;
   answer?: string | null;
   prompt?: ProfilePrompt | null;
   videos: string[];
-  voiceIntroUrl?: string | null;
-  voiceIntroLoading?: boolean;
 }) {
   const { palette } = useAppTheme();
+  const { t } = useAppLocale();
   const haptic = useHaptic();
   const verification = useLivenessStatus(ownerId);
   const [showVideos, setShowVideos] = useState(false);
@@ -42,13 +40,23 @@ export function ProfileVisibilityPreview({
     <Animated.View key={showing ? "videos" : "card"} entering={reveal} style={{ gap: 14 }}>
       {showing ? (
         <>
-          <Text accessibilityRole="header" style={heading}>Po vzájomnom súhlase</Text>
-          <Text style={caption}>Toto je len ukážka. Videá tým s nikým nezdieľaš.</Text>
+          <Text accessibilityRole="header" style={heading}>
+            {t("Po vzájomnom súhlase", "Po vzájemném souhlasu", "After mutual consent")}
+          </Text>
+          <Text style={caption}>
+            {t(
+              "Toto je len ukážka. Videá tým s nikým nezdieľaš.",
+              "Toto je jen ukázka. Videa tím s nikým nesdílíš.",
+              "This is just a preview. It does not share your videos with anyone.",
+            )}
+          </Text>
           <StoryMomentsCard videos={videos} name={profile.name} age={profile.age} prompt={visibleProfileReflection(answer)} />
         </>
       ) : (
         <>
-          <Text accessibilityRole="header" style={heading}>V Spojeniach</Text>
+          <Text accessibilityRole="header" style={heading}>
+            {t("V Spojeniach", "Ve Spojeních", "In Matches")}
+          </Text>
           <View style={{ backgroundColor: palette.background, padding: 18, borderRadius: 24, gap: 14 }}>
             <MatchCardIdentity
               prominent
@@ -62,19 +70,20 @@ export function ProfileVisibilityPreview({
               answer={answer}
               prompt={prompt}
               favoriteSong={profile.favoriteSong}
-              voiceIntroUrl={voiceIntroUrl}
-              voiceIntroDuration={profile.voiceIntroDuration}
-              voiceIntroLoading={voiceIntroLoading}
             />
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <Lock size={20} color={palette.accentInk} />
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={heading}>Videá</Text>
+              <Text style={heading}>{t("Videá", "Videa", "Videos")}</Text>
               <Text style={caption}>
                 {videos.length
-                  ? "Na karte ich nevidno. V rozhovore sa ukážu, až keď obaja súhlasíte."
-                  : "Zatiaľ nemáš žiadne videá."}
+                  ? t(
+                      "Na karte ich nevidno. V rozhovore sa ukážu, až keď obaja súhlasíte.",
+                      "Na kartě nejsou vidět. V rozhovoru se ukážou, až když oba souhlasíte.",
+                      "Hidden on your card. They appear in chat only once both of you agree.",
+                    )
+                  : t("Zatiaľ nemáš žiadne videá.", "Zatím nemáš žádná videa.", "No videos yet.")}
               </Text>
             </View>
           </View>
@@ -82,7 +91,11 @@ export function ProfileVisibilityPreview({
       )}
       {videos.length > 0 && (
         <ProfileAction
-          label={showing ? "Späť na kartu" : "Náhľad po súhlase"}
+          label={
+            showing
+              ? t("Späť na kartu", "Zpět na kartu", "Back to card")
+              : t("Náhľad po súhlase", "Náhled po souhlasu", "Preview after consent")
+          }
           onPress={() => {
             haptic("tap");
             setShowVideos(!showing);

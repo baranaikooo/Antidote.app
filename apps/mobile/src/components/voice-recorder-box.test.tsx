@@ -140,7 +140,7 @@ describe("VoiceRecorderBox", () => {
     await act(async () => mocks.onStateChange?.("active"));
     fireEvent.click(screen.getByText("Otvoriť nastavenia"));
     await act(async () => mocks.onStateChange?.("active"));
-    expect(screen.queryByText("Otvoriť nastavenia")).toBeNull();
+    await waitFor(() => expect(screen.queryByText("Otvoriť nastavenia")).toBeNull());
     expect(mocks.record).not.toHaveBeenCalled();
     fireEvent.click(screen.getByLabelText("Nahrať hlasovku"));
     await waitFor(() => expect(mocks.record).toHaveBeenCalledOnce());
