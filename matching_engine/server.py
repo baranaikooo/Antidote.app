@@ -11,6 +11,13 @@ from supabase import create_client, Client
 from matching_engine.scoring import calculate_similarity, calculate_complementarity
 from matching_engine.penalties import get_toxicity_multiplier, get_redemption_multiplier, get_ghosting_multiplier
 from matching_engine.calibration import get_calibration_multiplier
+from matching_engine.global_match import WeightedEdge, max_weight_b_matching
+from matching_engine.reply_probability import (
+    compute_style_pair_coop_stats,
+    compute_user_reply_stats,
+    estimate_mutual_reply_probability,
+    reply_probability_multiplier,
+)
 
 # Initialize FastAPI App
 app = FastAPI(
@@ -844,4 +851,97 @@ async def run_ghosting_check(_: None = Depends(verify_cron_secret)):
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ghosting cron failed: {e}")
+
+
+@app.post("/api/cron/daily-global-match")
+async def run_daily_global_match(_: None = Depends(verify_cron_secret)):
+    """
+    Cron endpoint that refreshes empirical mutual reply probabilities and runs
+    global maximum-weight b-matching with inbound exposure capping (out_cap=3, in_cap=10).
+    """
+    if not supabase_client:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supabase connection not initialized on backend."
+        )
+
+    try:
+        profiles = (supabase_client.table("profiles").select("*").eq("status", "ACTIVE").execute()).data or []
+        matches = (supabase_client.table("matches").select("id,user_p,user_q,status").execute()).data or []
+        messages = (supabase_client.table("messages").select("id,match_id,sender_id,created_at").execute()).data or []
+        feedback = (supabase_client.table("match_feedback").select("match_id,user_p,style_p,cooperated").execute()).data or []
+
+        profile_by_id = {str(p["id"]): p for p in profiles}
+        match_by_id = {str(m["id"]): m for m in matches}
+        existing_pairs = {
+            tuple(sorted((str(m["user_p"]), str(m["user_q"]))))
+            for m in matches
+        }
+        active_counts: Counter = Counter()
+        for m in matches:
+            if m.get("status") == "active":
+                active_counts[str(m["user_p"])] += 1
+                active_counts[str(m["user_q"])] += 1
+
+        resolved_feedback = []
+        for row in feedback:
+            m = match_by_id.get(str(row.get("match_id", "")))
+            if not m:
+                continue
+            actor = str(row.get("user_p", ""))
+            partner_id = str(m["user_q"]) if str(m["user_p"]) == actor else str(m["user_p"])
+            partner = profile_by_id.get(partner_id)
+            if partner and row.get("style_p") and partner.get("attachment_style"):
+                resolved_feedback.append({
+                    "style_p": row["style_p"],
+                    "style_q": partner["attachment_style"],
+                    "cooperated": bool(row.get("cooperated")),
+                })
+
+        user_stats = compute_user_reply_stats(matches, messages)
+        style_stats = compute_style_pair_coop_stats(resolved_feedback)
+
+        edges: list[WeightedEdge] = []
+        for v in profiles:
+            vid = str(v["id"])
+            for c in profiles:
+                cid = str(c["id"])
+                if vid == cid:
+                    continue
+                if active_counts[cid] >= 5:
+                    continue
+                if tuple(sorted((vid, cid))) in existing_pairs:
+                    continue
+                sim = float(calculate_similarity(
+                    v.get("cognitive_depth", 0.5), c.get("cognitive_depth", 0.5),
+                    v.get("conscientiousness", 0.5), c.get("conscientiousness", 0.5),
+                ))
+                comp = float(calculate_complementarity(
+                    v.get("extraversion", 0.5), c.get("extraversion", 0.5),
+                ))
+                tox = float(get_toxicity_multiplier(
+                    v.get("attachment_style", "Secure"), c.get("attachment_style", "Secure"),
+                    avoidant_bias_p=float(v.get("avoidant_bias") or 0.0),
+                    avoidant_bias_q=float(c.get("avoidant_bias") or 0.0),
+                ))
+                m_red = float(get_redemption_multiplier(int(c.get("redemption_quota") or 0)))
+                m_ghost = float(get_ghosting_multiplier(int(c.get("ghosting_count") or 0)))
+                p_mutual = estimate_mutual_reply_probability(
+                    vid, cid,
+                    v.get("attachment_style"), c.get("attachment_style"),
+                    user_stats, style_stats,
+                )
+                weight = ((0.6 * sim) + (0.4 * comp)) * 100.0 * tox * m_red * m_ghost * reply_probability_multiplier(p_mutual)
+                if weight > 0.0:
+                    edges.append(WeightedEdge(viewer_id=vid, candidate_id=cid, weight=weight))
+
+        chosen = max_weight_b_matching(edges, out_cap=3, in_cap=10, improve_swaps=True)
+        return {
+            "status": "ok",
+            "eligible_edges": len(edges),
+            "assigned_picks": len(chosen),
+            "total_weight": round(sum(e.weight for e in chosen), 2),
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Daily global matching cron failed: {e}")
 

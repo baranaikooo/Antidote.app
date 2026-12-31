@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { calcResonance, FullAnswers, pickScenarios, toRankedMatch } from "./resonance";
+import {
+  calcResonance,
+  FullAnswers,
+  getBratislavaDateKey,
+  pickScenarios,
+  toRankedMatch,
+} from "./resonance";
 
 describe("Resonance Algorithm", () => {
   const baseAnswers: FullAnswers = {
@@ -87,5 +93,11 @@ describe("Resonance Algorithm", () => {
     const matches = [0, 15, null].map((distance_km) => toRankedMatch({ ...row, distance_km }));
     expect(matches.map((match) => match.distanceKm)).toEqual([0, 15, undefined]);
     expect(matches.every((match) => match.score === row.score)).toBe(true);
+  });
+
+  it("formats Europe/Bratislava daily discovery date keys across UTC midnight", () => {
+    // 2026-12-31T23:30:00Z is already 2027-01-01 in Europe/Bratislava (UTC+1).
+    expect(getBratislavaDateKey(new Date("2026-12-31T23:30:00Z"))).toBe("2027-01-01");
+    expect(getBratislavaDateKey(new Date("2026-12-31T22:30:00Z"))).toBe("2026-12-31");
   });
 });

@@ -40,6 +40,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import {
+  getBratislavaDateKey,
   getPriorityCategoryLabel,
   getReportReasons,
   computeMatchCompatibility,
@@ -156,6 +157,7 @@ export function DiscoverScreen() {
     draftOrientation !== savedOrientation ||
     draftVerifiedOnly !== savedVerifiedOnly;
 
+  const [discoveryDate, setDiscoveryDate] = useState(() => getBratislavaDateKey());
   const matchesKey = [
     "discover",
     user?.id,
@@ -163,6 +165,7 @@ export function DiscoverScreen() {
     savedOrientation,
     savedVerifiedOnly,
     hasCoords,
+    discoveryDate,
   ];
   const matchesQuery = useQuery({
     queryKey: matchesKey,
@@ -282,10 +285,13 @@ export function DiscoverScreen() {
   }
 
   useEffect(() => {
-    if (!locationBlocked || typeof AppState?.addEventListener !== "function") return;
+    if (typeof AppState?.addEventListener !== "function") return;
     let active = true;
     const subscription = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
+      const nextDate = getBratislavaDateKey();
+      setDiscoveryDate((prev) => (prev === nextDate ? prev : nextDate));
+      if (!locationBlocked) return;
       void Location.getForegroundPermissionsAsync()
         .then((permission) => {
           if (!active) return;
