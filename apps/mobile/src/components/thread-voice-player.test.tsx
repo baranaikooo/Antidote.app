@@ -17,6 +17,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/haptics", () => ({ useHaptic: () => vi.fn() }));
+vi.mock("react-native-svg", () => ({
+  default: ({ children }: { children?: React.ReactNode }) => <svg>{children}</svg>,
+  Path: ({ d, opacity }: { d?: string; opacity?: number }) => (
+    <path d={d} data-opacity={opacity} />
+  ),
+}));
 vi.mock("expo-audio", () => ({
   getRecordingPermissionsAsync: vi.fn().mockResolvedValue({ granted: false }),
   setAudioModeAsync: mocks.setAudioMode,
@@ -142,7 +148,7 @@ describe("ThreadVoicePlayer", () => {
       "50",
     );
   });
-  it("fills matching waveform bars and stops advancing during buffering", () => {
+  it("fills matching waveform ribbon layers and stops advancing during buffering", () => {
     const props = {
       id: "voice-msg-1",
       url: "https://cdn.example/voice.m4a",
@@ -153,13 +159,12 @@ describe("ThreadVoicePlayer", () => {
     const { container, rerender } = render(<ThreadVoicePlayer {...props} />);
     expect(mocks.withTiming).toHaveBeenLastCalledWith(0.51, expect.objectContaining({ duration: 100 }));
     expect(screen.getByLabelText("Priebeh · Hlasová správa").getAttribute("data-progress")).toBe("50");
-    const bars = Array.from(container.querySelectorAll("[data-opacity]"));
-    const heights = (layer: Element[]) => layer.map((bar) => Number(bar.getAttribute("data-height")));
-    expect(bars).toHaveLength(56);
-    expect(heights(bars.slice(28))).toEqual(heights(bars.slice(0, 28)));
-    expect(new Set(heights(bars.slice(0, 28)).map(Math.round)).size).toBeGreaterThan(4);
-    expect(bars[0]?.getAttribute("data-opacity")).toBe("0.32");
-    expect(bars[28]?.getAttribute("data-opacity")).toBe("1");
+    const paths = Array.from(container.querySelectorAll("path[data-opacity]"));
+    expect(paths).toHaveLength(2);
+    expect(paths[1]?.getAttribute("d")).toBe(paths[0]?.getAttribute("d"));
+    expect(paths[0]?.getAttribute("d")).toContain("Q ");
+    expect(paths[0]?.getAttribute("data-opacity")).toBe("0.32");
+    expect(paths[1]?.getAttribute("data-opacity")).toBe("1");
 
     mocks.buffering = true;
     mocks.withTiming.mockClear();
@@ -190,7 +195,7 @@ describe("ThreadVoicePlayer", () => {
       </QueryClientProvider>,
     );
     expect(screen.getByText("Načítavam hlasovku…")).toBeTruthy();
-    expect(container.querySelectorAll("[data-opacity]")).toHaveLength(28);
+    expect(container.querySelectorAll("path[data-opacity]")).toHaveLength(1);
     resolveLater.resolve("https://cdn.example/voice.m4a");
     expect(await screen.findByLabelText("Priebeh · Hlasová správa")).toBeTruthy();
   });

@@ -11,7 +11,7 @@ import { dilemmas, type Game, type useGuessGame } from "@/lib/guess-game";
 import { useAppLocale } from "@/lib/locale-context";
 import { useAppTheme } from "@/lib/theme-context";
 import { useHaptic } from "@/lib/haptics";
-import { illustration, Radius } from "@/theme";
+import { getIllustrationPalette, Radius } from "@/theme";
 import { typography } from "@/typography";
 import { ThreadAction } from "./thread-shared-question";
 import { ResonanceAvatar } from "./resonance-avatar";
@@ -90,7 +90,7 @@ export function GameNotice({
         }}
       >
         <View style={{ width: "33%" }}>
-          <GuessPair height={80} />
+          <GuessPair height={80} onLightGround />
         </View>
         <View style={{ flex: 1, gap: 4 }}>
           <Text
@@ -142,6 +142,7 @@ function Answers({
   other?: string;
 }) {
   const { palette } = useAppTheme();
+  const art = getIllustrationPalette(palette.dark);
   const { locale, t } = useAppLocale();
   const { fontScale, width } = useWindowDimensions();
   const skItems = dilemmas(game, "sk");
@@ -174,13 +175,13 @@ function Answers({
                       padding: 13,
                       gap: 4,
                       borderRadius: 17,
-                      backgroundColor: answer === "0" ? illustration.mint : illustration.peach,
+                      backgroundColor: answer === "0" ? art.mint : art.peach,
                     }}
                   >
                     <Text
                       style={{
                         fontFamily: typography.emphasis,
-                        color: illustration.ink,
+                        color: art.solidInk,
                         fontSize: 14,
                       }}
                     >
@@ -189,7 +190,7 @@ function Answers({
                     <Text
                       style={{
                         fontFamily: typography.title,
-                        color: illustration.ink,
+                        color: art.solidInk,
                         fontSize: 18,
                       }}
                     >
@@ -199,7 +200,7 @@ function Answers({
                       <Text
                         style={{
                           fontFamily: typography.body,
-                          color: illustration.ink,
+                          color: art.solidInk,
                           fontSize: 14,
                         }}
                       >
@@ -277,6 +278,7 @@ function Choices({
 }: Players & { game: Game; controls: Controls }) {
   const { bits, setBits } = controls;
   const { palette } = useAppTheme();
+  const art = getIllustrationPalette(palette.dark);
   const { locale, t } = useAppLocale();
   const { width, height, fontScale } = useWindowDimensions();
   const stack = width < 340 || fontScale > 1.25;
@@ -392,7 +394,7 @@ function Choices({
                     paddingHorizontal: 12,
                     paddingVertical: 20,
                     borderRadius: Radius.xl,
-                    backgroundColor: i === 0 ? illustration.mint : illustration.peach,
+                    backgroundColor: i === 0 ? art.mint : art.peach,
                   }}
                 >
                   <View style={{ width: stack ? 100 : "100%" }}>
@@ -406,7 +408,7 @@ function Choices({
                     style={{
                       fontFamily: typography.title,
                       fontSize: 21,
-                      color: illustration.ink,
+                      color: art.solidInk,
                       textAlign: "center",
                       letterSpacing: -0.5,
                     }}
@@ -422,11 +424,11 @@ function Choices({
                         paddingVertical: 4,
                         paddingHorizontal: 12,
                         borderRadius: 12,
-                        backgroundColor: illustration.ink,
+                        backgroundColor: art.solidInk,
                         transform: [{ rotate: "5deg" }],
                       }}
                     >
-                      <Text style={{ fontFamily: typography.strong, color: "#fff8e6" }}>
+                      <Text style={{ fontFamily: typography.strong, color: art.paper }}>
                         {t("Ty", "Ty", "You")}
                       </Text>
                     </View>
@@ -466,6 +468,7 @@ export function GamePanel({
 }: Players & { controls: Controls; seen: boolean; close: () => void }) {
   const { game, act, failed, busy, refresh } = controls;
   const { palette } = useAppTheme();
+  const art = getIllustrationPalette(palette.dark);
   const { t } = useAppLocale();
   const { height } = useWindowDimensions();
   const haptic = useHaptic();
@@ -526,7 +529,7 @@ export function GamePanel({
       ) : (
         <Animated.View entering={enter} key={phase} style={{ gap: 20, paddingTop: 12 }}>
           <View
-            style={{ backgroundColor: illustration.mint, borderRadius: 32, paddingVertical: 20 }}
+            style={{ backgroundColor: art.mint, borderRadius: 32, paddingVertical: 20 }}
           >
             <GuessPair height={Math.min(225, height * 0.25)} />
           </View>

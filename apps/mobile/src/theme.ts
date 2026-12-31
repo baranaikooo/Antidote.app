@@ -99,3 +99,66 @@ export const illustration = {
   mint: "#afe6ce",
   peach: "#ffbcad",
 } as const;
+
+export type IllustrationPalette = {
+  ink: string;
+  solidInk: string;
+  paper: string;
+  red: string;
+  green: string;
+  gold: string;
+  mint: string;
+  peach: string;
+  shadowOpacity: number;
+};
+
+export function getIllustrationPalette(dark: boolean): IllustrationPalette {
+  if (dark) {
+    return {
+      ink: "rgba(238, 229, 223, 0.52)",
+      solidInk: "#eee5df",
+      paper: "#292120",
+      red: "#b8475e",
+      green: "#5c9e82",
+      gold: "#dab47f",
+      mint: "#2f473f",
+      peach: "#503538",
+      shadowOpacity: 0.28,
+    };
+  }
+  return {
+    ink: illustration.ink,
+    solidInk: illustration.ink,
+    paper: "#fff8e6",
+    red: "#c84345",
+    green: "#3a8f6f",
+    gold: "#f2c67c",
+    mint: illustration.mint,
+    peach: illustration.peach,
+    shadowOpacity: 0.12,
+  };
+}
+
+const PRIORITY_TINTS = {
+  light: {
+    rodina: "rgba(184, 52, 54, 0.08)",
+    kariera: "rgba(48, 30, 40, 0.05)",
+    stabilita: "rgba(25, 107, 77, 0.08)",
+    kreativita: "rgba(218, 165, 86, 0.14)",
+    sloboda: "rgba(74, 140, 124, 0.10)",
+  },
+  dark: {
+    rodina: "rgba(184, 71, 94, 0.15)",
+    kariera: "rgba(238, 229, 223, 0.07)",
+    stabilita: "rgba(131, 198, 165, 0.12)",
+    kreativita: "rgba(218, 180, 127, 0.13)",
+    sloboda: "rgba(110, 168, 152, 0.12)",
+  },
+} as const;
+
+export function getPriorityTint(priority: string | null | undefined, dark: boolean): string | null {
+  if (!priority) return null;
+  const key = priority.trim().toLowerCase() as keyof typeof PRIORITY_TINTS.light;
+  const table = dark ? PRIORITY_TINTS.dark : PRIORITY_TINTS.light;
+  return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;
+}

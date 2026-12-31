@@ -157,10 +157,22 @@ export function GlassDock({
                 height: "100%",
                 borderRadius: Radius.pill,
                 backgroundColor: isDark ? palette.secondary : palette.muted,
+                alignItems: "center",
+                justifyContent: "flex-end",
+                paddingBottom: 3,
               },
               indicatorStyle,
             ]}
-          />
+          >
+            <View
+              style={{
+                width: 4,
+                height: 4,
+                borderRadius: Radius.pill,
+                backgroundColor: palette.accent,
+              }}
+            />
+          </Animated.View>
         </View>
         {state.routes.map((route, index) => {
           const tab = TABS[route.name as keyof typeof TABS];
