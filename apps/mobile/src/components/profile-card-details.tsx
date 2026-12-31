@@ -86,6 +86,7 @@ export function MatchCardIdentity({
   city,
   distanceKm,
   seed,
+  priority,
   verified = false,
   prominent = false,
 }: {
@@ -94,6 +95,7 @@ export function MatchCardIdentity({
   city?: string | null;
   distanceKm?: number;
   seed?: string;
+  priority?: string | null;
   verified?: boolean;
   prominent?: boolean;
 }) {
@@ -105,7 +107,12 @@ export function MatchCardIdentity({
   ].filter(Boolean);
   return (
     <View style={{ flexDirection: "row", alignItems: prominent ? "center" : "flex-end", gap: 12 }}>
-      <ResonanceAvatar name={name} seed={seed || name} size={prominent ? 56 : 48} />
+      <ResonanceAvatar
+        name={name}
+        seed={seed || name}
+        priority={priority}
+        size={prominent ? 56 : 48}
+      />
       <View style={{ flex: 1, gap: 3 }}>
         <ProfileName name={name} verified={verified} fontSize={prominent ? 26 : 24} />
         {!!details.length && (

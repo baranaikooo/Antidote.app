@@ -2,17 +2,39 @@ import React from "react";
 import { Text, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useAppTheme } from "@/lib/theme-context";
-import { illustration } from "@/theme";
+import { getIllustrationPalette, type IllustrationPalette } from "@/theme";
 import { typography } from "@/typography";
 
-const STICKER_PALETTES = [
-  { bg: illustration.mint, fg: illustration.ink, shape: "#fff8e6" },
-  { bg: illustration.peach, fg: illustration.ink, shape: "#fff8e6" },
-  { bg: "#f7d7a6", fg: illustration.ink, shape: "#b83436" },
-  { bg: "#b83436", fg: "#fff8e6", shape: "#f7d7a6" },
-  { bg: "#196b4d", fg: "#fff8e6", shape: "#afe6ce" },
-  { bg: "#63485e", fg: "#fff8e6", shape: "#ffbcad" },
-] as const;
+type StickerColor = { bg: string; fg: string; shape: string };
+
+function getStickerPalettes(art: IllustrationPalette, dark: boolean): readonly StickerColor[] {
+  if (dark) {
+    return [
+      { bg: art.mint, fg: art.solidInk, shape: art.paper },
+      { bg: art.peach, fg: art.solidInk, shape: art.paper },
+      { bg: "#4a3b2a", fg: art.gold, shape: art.red },
+      { bg: "#5a2a36", fg: "#f3dfe3", shape: art.gold },
+      { bg: "#27473c", fg: "#d8efe4", shape: art.green },
+      { bg: "#3f3340", fg: "#ede2ea", shape: art.peach },
+    ];
+  }
+  return [
+    { bg: art.mint, fg: art.solidInk, shape: art.paper },
+    { bg: art.peach, fg: art.solidInk, shape: art.paper },
+    { bg: "#f7d7a6", fg: art.solidInk, shape: "#b83436" },
+    { bg: "#b83436", fg: art.paper, shape: "#f7d7a6" },
+    { bg: "#196b4d", fg: art.paper, shape: art.mint },
+    { bg: "#63485e", fg: art.paper, shape: art.peach },
+  ];
+}
+
+const PRIORITY_STYLE: Record<string, { paletteIndex: number; motif: number }> = {
+  rodina: { paletteIndex: 3, motif: 0 },
+  kariera: { paletteIndex: 5, motif: 2 },
+  stabilita: { paletteIndex: 4, motif: 1 },
+  kreativita: { paletteIndex: 2, motif: 0 },
+  sloboda: { paletteIndex: 0, motif: 1 },
+};
 
 function hashSeed(input: string): number {
   let h = 2166136261;
@@ -26,19 +48,24 @@ function hashSeed(input: string): number {
 export function ResonanceAvatar({
   name,
   seed,
+  priority,
   unread = false,
   size = 48,
 }: {
   name: string;
   seed: string;
+  priority?: string | null;
   unread?: boolean;
   size?: number;
 }) {
   const { palette } = useAppTheme();
+  const art = getIllustrationPalette(palette.dark);
+  const palettes = getStickerPalettes(art, palette.dark);
   const hash = hashSeed(seed || name);
-  const sticker = STICKER_PALETTES[hash % STICKER_PALETTES.length]!;
-  const motif = (hash >> 3) % 3;
-  const stroke = palette.dark ? "rgba(238, 229, 223, 0.28)" : illustration.ink;
+  const mapped = priority ? PRIORITY_STYLE[priority.trim().toLowerCase()] : undefined;
+  const sticker = palettes[mapped ? mapped.paletteIndex : hash % palettes.length]!;
+  const motif = mapped ? mapped.motif : (hash >> 3) % 3;
+  const stroke = palette.dark ? "rgba(238, 229, 223, 0.30)" : art.ink;
   const initial = Array.from(name.trim())[0]?.toLocaleUpperCase("sk") ?? "?";
 
   return (
@@ -68,7 +95,7 @@ export function ResonanceAvatar({
             cy={9}
             r={9}
             fill={sticker.shape}
-            stroke={illustration.ink}
+            stroke={stroke}
             strokeWidth={1.6}
             opacity={0.92}
           />
@@ -77,7 +104,7 @@ export function ResonanceAvatar({
           <Path
             d="M-2 36 Q13 26 25 49 H-2 Z"
             fill={sticker.shape}
-            stroke={illustration.ink}
+            stroke={stroke}
             strokeWidth={1.6}
             strokeLinejoin="round"
             opacity={0.9}
@@ -91,7 +118,7 @@ export function ResonanceAvatar({
             height={15}
             rx={4}
             fill={sticker.shape}
-            stroke={illustration.ink}
+            stroke={stroke}
             strokeWidth={1.6}
             opacity={0.9}
           />

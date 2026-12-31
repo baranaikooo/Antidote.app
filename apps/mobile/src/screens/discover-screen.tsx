@@ -69,7 +69,7 @@ import { useRefreshLocation } from "@/lib/startup-permissions";
 import { getOrCreateMatch, supabase } from "@/lib/supabase";
 import { useAppTheme } from "@/lib/theme-context";
 import { typography } from "@/typography";
-import { Radius } from "@/theme";
+import { getPriorityTint, Radius } from "@/theme";
 
 const WORLDWIDE_RADIUS = 500;
 const MIN_SEARCH_RADIUS = 5;
@@ -738,7 +738,14 @@ export function DiscoverScreen() {
                   <Animated.View
                     style={[{ ...panel, flexGrow: 1, overflow: "hidden" }, dragStyle]}
                   >
-                  <View style={{ padding: 20, gap: 16 }}>
+                  <View
+                    style={{
+                      padding: 20,
+                      gap: 16,
+                      backgroundColor:
+                        getPriorityTint(current.top_priority, palette.dark) ?? "transparent",
+                    }}
+                  >
                     <MatchCardIdentity
                       prominent
                       name={current.name}
@@ -748,6 +755,7 @@ export function DiscoverScreen() {
                         distanceReason && !sharedReason ? undefined : current.distanceKm
                       }
                       seed={current.id}
+                      priority={current.top_priority}
                       verified={current.livenessVerified}
                     />
                     {reason && (
@@ -775,6 +783,45 @@ export function DiscoverScreen() {
                         </Text>
                       </View>
                     )}
+                  </View>
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 8,
+                      paddingHorizontal: 20,
+                      marginBottom: 14,
+                    }}
+                  >
+                    <View style={{ flex: 1, height: 1, backgroundColor: palette.border }} />
+                    <View
+                      style={{
+                        width: 2,
+                        height: 10,
+                        backgroundColor: palette.foreground,
+                        opacity: 0.25,
+                        transform: [{ rotate: "20deg" }],
+                      }}
+                    />
+                    <View
+                      style={{
+                        width: 5,
+                        height: 5,
+                        borderRadius: Radius.pill,
+                        backgroundColor: palette.accent,
+                      }}
+                    />
+                    <View
+                      style={{
+                        width: 2,
+                        height: 10,
+                        backgroundColor: palette.foreground,
+                        opacity: 0.25,
+                        transform: [{ rotate: "-20deg" }],
+                      }}
+                    />
+                    <View style={{ flex: 1, height: 1, backgroundColor: palette.border }} />
                   </View>
                   <View style={{ flexGrow: 1, padding: 20, paddingTop: 0, gap: 14 }}>
                     <ProfileCardDetails

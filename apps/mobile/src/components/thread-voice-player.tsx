@@ -9,6 +9,7 @@ import { Check, Pause, Play } from "lucide-react-native";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Platform, Pressable, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Svg, { Path } from "react-native-svg";
 import { useAppLocale } from "@/lib/locale-context";
 import { kv } from "@/lib/storage";
 import { signChatVoice } from "@/lib/supabase";
@@ -419,6 +420,35 @@ export function ThreadVoiceWaveformPreview({ id, color }: { id: string; color: s
   return <WaveformBars bars={bars} color={color} dimmed />;
 }
 
+function ribbonPath(bars: number[]): string {
+  const count = Math.max(2, bars.length);
+  const w = 100;
+  const mid = 16;
+  const upper: { x: number; y: number }[] = [];
+  const lower: { x: number; y: number }[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const x = (i / (count - 1)) * w;
+    const amp = 1.6 + Math.min(1, Math.max(0.08, bars[i] ?? 0.2)) * 12.4;
+    upper.push({ x, y: mid - amp });
+    lower.push({ x, y: mid + amp });
+  }
+  const smooth = (pts: { x: number; y: number }[]) => {
+    let seg = "";
+    for (let i = 1; i < pts.length; i += 1) {
+      const prev = pts[i - 1]!;
+      const curr = pts[i]!;
+      const cx = (prev.x + curr.x) / 2;
+      seg += ` Q ${prev.x.toFixed(2)} ${prev.y.toFixed(2)} ${cx.toFixed(2)} ${((prev.y + curr.y) / 2).toFixed(2)}`;
+    }
+    const last = pts[pts.length - 1]!;
+    return `${seg} L ${last.x.toFixed(2)} ${last.y.toFixed(2)}`;
+  };
+  const revLower = [...lower].reverse();
+  const start = upper[0]!;
+  const turn = revLower[0]!;
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)}${smooth(upper)} L ${turn.x.toFixed(2)} ${turn.y.toFixed(2)}${smooth(revLower)} Z`;
+}
+
 const WaveformBars = React.memo(function WaveformBars({
   bars,
   color,
@@ -430,23 +460,21 @@ const WaveformBars = React.memo(function WaveformBars({
   dimmed?: boolean;
   width?: number;
 }) {
+  const path = useMemo(() => ribbonPath(bars), [bars]);
   return (
     <View
       pointerEvents="none"
-      style={{ width, height: 32, flexDirection: "row", alignItems: "center", gap: 2 }}
+      style={{ width: width ?? "100%", height: 32, justifyContent: "center" }}
     >
-      {bars.map((bar, index) => (
-        <View
-          key={index}
-          style={{
-            flex: 1,
-            height: 4 + bar * 24,
-            borderRadius: 4,
-            backgroundColor: color,
-            opacity: dimmed ? 0.32 : 1,
-          }}
-        />
-      ))}
+      <Svg
+        width="100%"
+        height={32}
+        viewBox="0 0 100 32"
+        preserveAspectRatio="none"
+        accessible={false}
+      >
+        <Path d={path} fill={color} opacity={dimmed ? 0.32 : 1} />
+      </Svg>
     </View>
   );
 });

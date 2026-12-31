@@ -12,7 +12,8 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Circle, G, Path } from "react-native-svg";
 import { orbSeedFor, type FullAnswers, type OrbSeed } from "@antidote/shared";
-import { illustration } from "@/theme";
+import { useAppTheme } from "@/lib/theme-context";
+import { getIllustrationPalette, type IllustrationPalette } from "@/theme";
 
 export function orbSeedFromId(id: string): OrbSeed {
   let h = 2166136261;
@@ -38,11 +39,13 @@ type Props = {
   staticFrame?: boolean;
 };
 
-const EMBLEM_PALETTES = [
-  { outer: illustration.mint, mid: "#fff8e6", inner: illustration.peach, dot: "#b83436" },
-  { outer: illustration.peach, mid: "#fff8e6", inner: "#f7d7a6", dot: "#196b4d" },
-  { outer: "#f7d7a6", mid: "#fff8e6", inner: illustration.mint, dot: "#b83436" },
-] as const;
+function getEmblemPalettes(colors: IllustrationPalette) {
+  return [
+    { outer: colors.mint, mid: colors.paper, inner: colors.peach, dot: colors.red },
+    { outer: colors.peach, mid: colors.paper, inner: colors.gold, dot: colors.green },
+    { outer: colors.gold, mid: colors.paper, inner: colors.mint, dot: colors.red },
+  ] as const;
+}
 
 function organicBlobPath(seed: OrbSeed, radius: number): string {
   const cx = 90;
@@ -71,10 +74,13 @@ function organicBlobPath(seed: OrbSeed, radius: number): string {
 
 /** Warm ink-and-paper emblem matching Antidote's illustration language. */
 export function NebulaOrb({ seed, size = 180, staticFrame = false }: Props) {
+  const { palette } = useAppTheme();
+  const art = getIllustrationPalette(palette.dark);
+  const emblemPalettes = getEmblemPalettes(art);
   const reducedMotion = useReducedMotion();
   const shouldAnimate = !staticFrame && !reducedMotion;
   const pulse = useSharedValue(1);
-  const colors = EMBLEM_PALETTES[Math.floor(seed.hash * EMBLEM_PALETTES.length) % EMBLEM_PALETTES.length]!;
+  const colors = emblemPalettes[Math.floor(seed.hash * emblemPalettes.length) % emblemPalettes.length]!;
   const outerPath = useMemo(() => organicBlobPath(seed, 64), [seed]);
   const innerPath = useMemo(() => organicBlobPath({ ...seed, hash: seed.hash + 0.37 }, 39), [seed]);
   const dotX = 64 + (seed.hash % 1) * 52;
@@ -107,7 +113,7 @@ export function NebulaOrb({ seed, size = 180, staticFrame = false }: Props) {
   return (
     <Animated.View style={animatedStyle}>
       <Svg width={size} height={size} viewBox="0 0 180 180" accessible={false}>
-        <G stroke={illustration.ink} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+        <G stroke={art.ink} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
           <Path d={outerPath} fill={colors.outer} />
           <Path d={innerPath} fill={colors.inner} />
           <Circle cx={90} cy={90} r={16} fill={colors.mid} />
