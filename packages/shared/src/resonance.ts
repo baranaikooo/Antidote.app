@@ -955,6 +955,19 @@ export type RankedMatch = Omit<
 
 export const MAX_MATCH_PHOTOS = 6;
 
+export function getBratislavaDateKey(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Bratislava",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  return `${year}-${month}-${day}`;
+}
+
 export function toRankedMatch(row: RecommendationRow): RankedMatch {
   const voiceIntroPath =
     typeof row.voice_intro_path === "string" && row.voice_intro_path.trim()
