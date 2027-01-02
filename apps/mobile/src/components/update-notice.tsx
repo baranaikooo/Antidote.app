@@ -30,87 +30,98 @@ export function UpdateNotice() {
   return (
     <View
       style={{
-        position: "absolute",
+        backgroundColor: palette.background,
+        paddingTop: top + 8,
+        paddingBottom: 4,
+        paddingHorizontal: 14,
         zIndex: 45,
-        top: top + 12,
-        left: 14,
-        right: 14,
-        maxWidth: 450,
-        alignSelf: "center",
-        backgroundColor: palette.surface,
-        borderWidth: 1.5,
-        borderColor: palette.glassBorder,
-        borderRadius: Radius.lg,
-        boxShadow: "0 8px 18px -8px #0005",
-        flexDirection: "row",
-        alignItems: "center",
-        paddingLeft: 14,
-        paddingRight: 6,
-        paddingVertical: 6,
-        gap: 8,
       }}
     >
-      <RefreshCw size={18} color={palette.accentInk} />
-      <Text
-        accessibilityLiveRegion="polite"
-        accessibilityRole="alert"
+      <View
         style={{
-          color: palette.foreground,
-          fontFamily: typography.strong,
-          flex: 1,
-          paddingVertical: 6,
+          width: "100%",
+          maxWidth: 450,
+          alignSelf: "center",
+          backgroundColor: palette.surface,
+          borderWidth: 1.5,
+          borderColor: palette.glassBorder,
+          borderRadius: Radius.lg,
+          boxShadow: "0 8px 18px -8px #0005",
+          flexDirection: "row",
+          alignItems: "center",
+          paddingLeft: 14,
+          paddingRight: 4,
+          paddingVertical: 4,
+          gap: 8,
         }}
       >
-        {showAndroidNotice
-          ? androidDownloadMessage ||
-            t(
-              `Dostupná je verzia ${androidRelease?.name}.`,
-              `Dostupná je verze ${androidRelease?.name}.`,
-              `Version ${androidRelease?.name} is available.`,
-            )
-          : noticeKind === "available"
-            ? t(
-                "K dispozícii je nová verzia.",
-                "K dispozici je nová verze.",
-                "A new version is available.",
+        <RefreshCw size={18} color={palette.accentInk} />
+        <Text
+          accessibilityLiveRegion="polite"
+          accessibilityRole="alert"
+          style={{
+            color: palette.foreground,
+            fontFamily: typography.strong,
+            flex: 1,
+            flexShrink: 1,
+            paddingVertical: 6,
+          }}
+        >
+          {showAndroidNotice
+            ? androidDownloadMessage ||
+              t(
+                `Dostupná je verzia ${androidRelease?.name}.`,
+                `Dostupná je verze ${androidRelease?.name}.`,
+                `Version ${androidRelease?.name} is available.`,
               )
-            : t(
-                "Aplikácia bola aktualizovaná.",
-                "Aplikace byla aktualizována.",
-                "App updated.",
-              )}
-      </Text>
-      {(showAndroidNotice || noticeKind === "available") && (
+            : noticeKind === "available"
+              ? t(
+                  "K dispozícii je nová verzia.",
+                  "K dispozici je nová verze.",
+                  "A new version is available.",
+                )
+              : t(
+                  "Aplikácia bola aktualizovaná.",
+                  "Aplikace byla aktualizována.",
+                  "App updated.",
+                )}
+        </Text>
+        {(showAndroidNotice || noticeKind === "available") && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ busy }}
+            disabled={busy}
+            onPress={() => {
+              haptic("medium");
+              void (showAndroidNotice ? downloadAndroidUpdate() : applyUpdate());
+            }}
+            style={{ minHeight: 48, paddingHorizontal: 10, justifyContent: "center" }}
+          >
+            <Text
+              style={{
+                color: palette.accentInk,
+                fontFamily: typography.strong,
+                opacity: busy ? 0.6 : 1,
+              }}
+            >
+              {showAndroidNotice
+                ? t("Stiahnuť", "Stáhnout", "Download")
+                : t("Obnoviť", "Obnovit", "Reload")}
+            </Text>
+          </Pressable>
+        )}
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ busy }}
-          disabled={busy}
+          accessibilityLabel={t("Zavrieť oznámenie", "Zavřít oznámení", "Dismiss notice")}
           onPress={() => {
-            haptic("medium");
-            void (showAndroidNotice ? downloadAndroidUpdate() : applyUpdate());
+            haptic("tap");
+            dismissNotice();
           }}
-          style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center" }}
+          style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
         >
-          <Text
-            style={{ color: palette.accentInk, fontFamily: typography.strong, opacity: busy ? 0.6 : 1 }}
-          >
-            {showAndroidNotice
-              ? t("Stiahnuť", "Stáhnout", "Download")
-              : t("Obnoviť", "Obnovit", "Reload")}
-          </Text>
+          <X size={18} color={palette.mutedForeground} />
         </Pressable>
-      )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t("Zavrieť oznámenie", "Zavřít oznámení", "Dismiss notice")}
-        onPress={() => {
-          haptic("tap");
-          dismissNotice();
-        }}
-        style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-      >
-        <X size={18} color={palette.mutedForeground} />
-      </Pressable>
+      </View>
     </View>
   );
 }

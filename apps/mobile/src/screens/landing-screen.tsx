@@ -89,6 +89,7 @@ export function LandingScreen() {
   const { width, height, fontScale } = useWindowDimensions();
   const compact = width < 360 || height < 700;
   const stackChoices = width < 300 || fontScale > 1.2;
+  const stackFooter = width < 320 || fontScale >= 1.5;
   const [choice, setChoice] = useState<(typeof OPTIONS)[number]["value"] | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [returning, setReturning] = useState(false);
@@ -107,17 +108,25 @@ export function LandingScreen() {
   const reducedMotion = useReducedMotion();
 
   return (
-    <ScrollView
-      ref={scroll}
-      style={{ flex: 1, backgroundColor: palette.background }}
-      contentContainerStyle={{
-        flexGrow: 1,
-        paddingTop: insets.top + 20,
-        paddingBottom: Math.max(insets.bottom, 20),
-        paddingLeft: Math.max(insets.left, 20),
-        paddingRight: Math.max(insets.right, 20),
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: palette.background,
+        paddingTop: insets.top,
+        paddingBottom: insets.bottom,
       }}
     >
+      <ScrollView
+        ref={scroll}
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingTop: 20,
+          paddingBottom: 20,
+          paddingLeft: Math.max(insets.left, 20),
+          paddingRight: Math.max(insets.right, 20),
+        }}
+      >
       <View
         style={{
           width: "100%",
@@ -188,10 +197,10 @@ export function LandingScreen() {
                 letterSpacing: -headlineSize * 0.04,
               }}
             >
-              {t("Čoho sa na rok", "Čeho se na rok", "What would you give up")}
+              {t("Čoho sa na rok", "Čeho se na rok", "What would you")}
               {"\n"}
               <Text style={{ color: palette.accentInk }}>
-                {t("vzdáš?", "vzdáš?", "for a year?")}
+                {t("vzdáš?", "vzdáš?", "give up for a year?")}
               </Text>
             </Text>
             <Text
@@ -426,45 +435,64 @@ export function LandingScreen() {
 
         <View
           style={{
-            flexDirection: "row",
+            flexDirection: stackFooter ? "column" : "row",
             marginTop: gap,
-            flexWrap: "wrap",
+            flexWrap: stackFooter ? "nowrap" : "wrap",
             justifyContent: "center",
             alignItems: "center",
-            gap: 10,
+            gap: stackFooter ? 2 : 10,
+            width: "100%",
           }}
         >
           <Link href="/legal/privacy" asChild>
             <MotionPressable
               accessibilityRole="link"
-              style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 4 }}
+              style={{
+                minHeight: 48,
+                maxWidth: "100%",
+                justifyContent: "center",
+                alignItems: "center",
+                paddingHorizontal: 8,
+              }}
             >
               <Text
                 style={{
                   color: palette.mutedForeground,
                   fontFamily: typography.body,
                   fontSize: 13,
+                  textAlign: "center",
                   textDecorationLine: "underline",
+                  flexShrink: 1,
                 }}
               >
                 {t("Ochrana súkromia", "Ochrana soukromí", "Privacy policy")}
               </Text>
             </MotionPressable>
           </Link>
-          <Text accessible={false} style={{ color: palette.mutedForeground }}>
-            ·
-          </Text>
+          {!stackFooter && (
+            <Text accessible={false} style={{ color: palette.mutedForeground }}>
+              ·
+            </Text>
+          )}
           <Link href="/legal/terms" asChild>
             <MotionPressable
               accessibilityRole="link"
-              style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 4 }}
+              style={{
+                minHeight: 48,
+                maxWidth: "100%",
+                justifyContent: "center",
+                alignItems: "center",
+                paddingHorizontal: 8,
+              }}
             >
               <Text
                 style={{
                   color: palette.mutedForeground,
                   fontFamily: typography.body,
                   fontSize: 13,
+                  textAlign: "center",
                   textDecorationLine: "underline",
+                  flexShrink: 1,
                 }}
               >
                 {t("Podmienky", "Podmínky", "Terms")}
@@ -473,6 +501,7 @@ export function LandingScreen() {
           </Link>
         </View>
       </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }

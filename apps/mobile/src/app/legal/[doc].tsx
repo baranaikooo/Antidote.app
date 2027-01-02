@@ -24,42 +24,69 @@ export default function LegalModalScreen() {
   const entry = getLegalContent(docKey, locale);
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.background }}>
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: palette.background,
+        paddingTop: insets.top,
+        paddingBottom: insets.bottom,
+      }}
+    >
       <View
         style={{
-          paddingTop: insets.top + 14,
-          paddingBottom: 14,
-          paddingHorizontal: 20,
+          paddingTop: 10,
+          paddingBottom: 10,
+          paddingLeft: 20,
+          paddingRight: 14,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: 12,
           borderBottomWidth: 1,
           borderBottomColor: palette.border,
         }}
       >
-        <Text style={{ color: palette.foreground, fontSize: 18, fontFamily: typography.strong }}>
+        <Text
+          style={{
+            flex: 1,
+            flexShrink: 1,
+            color: palette.foreground,
+            fontSize: 18,
+            fontFamily: typography.strong,
+          }}
+        >
           {entry.title}
         </Text>
         <Pressable
           onPress={() => router.back()}
+          accessibilityRole="button"
           accessibilityLabel={t("Zavrieť", "Zavřít", "Close")}
           style={{
-            width: 36,
-            height: 36,
-            borderRadius: Radius.pill,
-            backgroundColor: palette.muted,
+            width: 48,
+            height: 48,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <X size={18} color={palette.foreground} />
+          <View
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: Radius.pill,
+              backgroundColor: palette.muted,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <X size={18} color={palette.foreground} />
+          </View>
         </Pressable>
       </View>
 
       <ScrollView
         contentContainerStyle={{
           padding: 20,
-          paddingBottom: insets.bottom + 32,
+          paddingBottom: 24,
           gap: 18,
         }}
       >
