@@ -2,6 +2,11 @@ import type { FavoriteSong } from "./favorite-song";
 import type { AppLocale } from "./locale";
 import { getPriorityCategoryLabel } from "./priority-categories";
 import type { PriorityDistribution } from "./priority-distribution";
+import {
+  DEFAULT_PRIORITY_MATCH_MODES,
+  type PriorityMatchMode,
+  type PriorityMatchModes,
+} from "./profile-customization";
 
 const PRIORITY_META = [
   { key: "rodina", label: "Rodina" },
@@ -12,9 +17,17 @@ const PRIORITY_META = [
 ] as const;
 
 export type MatchCompatibility = {
-  priorities?: { label: string; viewer: number; candidate: number }[];
+  priorities?: {
+    label: string;
+    viewer: number;
+    candidate: number;
+    mode: PriorityMatchMode;
+    target: number;
+    complementAligned: boolean;
+  }[];
   overlapPct: number | null;
   sharedPriorities: string[];
+  complementPriorities: string[];
   candidateTopHighlights: string[];
   sameArtist: boolean;
   sameTrack: boolean;
@@ -39,6 +52,7 @@ export function priorityLabel(
 
 export function computeMatchCompatibility({
   viewerPriorities,
+  viewerPriorityModes = DEFAULT_PRIORITY_MATCH_MODES,
   viewerTopPriority,
   candidatePriorities,
   candidateTopPriority,
@@ -47,6 +61,7 @@ export function computeMatchCompatibility({
   locale = "sk",
 }: {
   viewerPriorities?: PriorityDistribution;
+  viewerPriorityModes?: PriorityMatchModes;
   viewerTopPriority?: string | null;
   candidatePriorities?: PriorityDistribution;
   candidateTopPriority?: string | null;
@@ -56,24 +71,43 @@ export function computeMatchCompatibility({
 }): MatchCompatibility | null {
   let overlapPct: number | null = null;
   let sharedPriorities: string[] = [];
+  let complementPriorities: string[] = [];
   let candidateTopHighlights: string[] = [];
   const labelFor = (key: string) => getPriorityCategoryLabel(key, locale) ?? key;
 
   if (viewerPriorities && candidatePriorities) {
-    const l1Distance = viewerPriorities.reduce(
-      (sum, token, index) => sum + Math.abs(token - candidatePriorities[index]),
-      0,
-    );
-    overlapPct = Math.round(((20 - l1Distance) / 20) * 100);
+    const distance = viewerPriorities.reduce((sum, token, index) => {
+      const mode = viewerPriorityModes[index] ?? "same";
+      const target = mode === "complement" ? 5 - token : token;
+      return sum + Math.abs(target - candidatePriorities[index]);
+    }, 0);
+    overlapPct = Math.round(((20 - Math.min(20, distance)) / 20) * 100);
 
     sharedPriorities = PRIORITY_META.map((item, index) => ({
       label: labelFor(item.key),
+      mode: viewerPriorityModes[index] ?? "same",
       minTokens: Math.min(viewerPriorities[index], candidatePriorities[index]),
       combined: viewerPriorities[index] + candidatePriorities[index],
     }))
-      .filter((entry) => entry.minTokens >= 2)
+      .filter((entry) => entry.mode === "same" && entry.minTokens >= 2)
       .sort((a, b) => b.minTokens - a.minTokens || b.combined - a.combined)
       .slice(0, 3)
+      .map((entry) => entry.label);
+
+    complementPriorities = PRIORITY_META.map((item, index) => {
+      const mode = viewerPriorityModes[index] ?? "same";
+      const target = 5 - viewerPriorities[index];
+      const diff = Math.abs(target - candidatePriorities[index]);
+      return {
+        label: labelFor(item.key),
+        mode,
+        diff,
+        spread: Math.abs(viewerPriorities[index] - candidatePriorities[index]),
+      };
+    })
+      .filter((entry) => entry.mode === "complement" && entry.diff <= 1 && entry.spread >= 2)
+      .sort((a, b) => a.diff - b.diff || b.spread - a.spread)
+      .slice(0, 2)
       .map((entry) => entry.label);
   } else if (
     viewerTopPriority &&
@@ -89,7 +123,12 @@ export function computeMatchCompatibility({
       label: labelFor(item.key),
       tokens: candidatePriorities[index],
     }))
-      .filter((entry) => entry.tokens >= 2 && !sharedPriorities.includes(entry.label))
+      .filter(
+        (entry) =>
+          entry.tokens >= 2 &&
+          !sharedPriorities.includes(entry.label) &&
+          !complementPriorities.includes(entry.label),
+      )
       .sort((a, b) => b.tokens - a.tokens)
       .slice(0, 2)
       .map((entry) => entry.label);
@@ -117,6 +156,7 @@ export function computeMatchCompatibility({
   if (
     overlapPct === null &&
     sharedPriorities.length === 0 &&
+    complementPriorities.length === 0 &&
     candidateTopHighlights.length === 0 &&
     !sameArtist &&
     !sameTrack
@@ -127,14 +167,25 @@ export function computeMatchCompatibility({
   return {
     ...(viewerPriorities &&
       candidatePriorities && {
-        priorities: PRIORITY_META.map(({ key }, index) => ({
-          label: labelFor(key),
-          viewer: viewerPriorities[index],
-          candidate: candidatePriorities[index],
-        })),
+        priorities: PRIORITY_META.map(({ key }, index) => {
+          const mode = viewerPriorityModes[index] ?? "same";
+          const viewer = viewerPriorities[index];
+          const candidate = candidatePriorities[index];
+          const target = mode === "complement" ? 5 - viewer : viewer;
+          return {
+            label: labelFor(key),
+            viewer,
+            candidate,
+            mode,
+            target,
+            complementAligned:
+              mode === "complement" && Math.abs(target - candidate) <= 1 && Math.abs(viewer - candidate) >= 2,
+          };
+        }),
       }),
     overlapPct,
     sharedPriorities,
+    complementPriorities,
     candidateTopHighlights,
     sameArtist,
     sameTrack,

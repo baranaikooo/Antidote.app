@@ -55,7 +55,11 @@ import {
 import { AntidoteLogo } from "@/components/antidote-logo";
 import { AppSwitch } from "@/components/app-switch";
 import { MotionPressable } from "@/components/motion-pressable";
-import { MatchCardIdentity, ProfileCardDetails } from "@/components/profile-card-details";
+import {
+  HiddenFieldNote,
+  MatchCardIdentity,
+  ProfileCardDetails,
+} from "@/components/profile-card-details";
 import { SheetModal } from "@/components/sheet-modal";
 import { useAuth } from "@/lib/auth-context";
 import { swipeDirection } from "@/lib/discover-swipe";
@@ -407,6 +411,7 @@ export function DiscoverScreen() {
     );
   const distanceReason =
     current &&
+    current.hiddenField?.field !== "city" &&
     recommendationReason(undefined, current.top_priority, savedRadius, current.distanceKm, locale);
   const priorityLabel = getPriorityCategoryLabel(current?.top_priority, locale);
   const reason =
@@ -421,6 +426,7 @@ export function DiscoverScreen() {
   const compatibility = current
     ? computeMatchCompatibility({
         viewerPriorities: profile?.priorityDistribution,
+        viewerPriorityModes: profile?.customization?.priorityModes,
         viewerTopPriority: profile?.topPriority,
         candidatePriorities: current.priorityDistribution,
         candidateTopPriority: current.top_priority,
@@ -750,14 +756,20 @@ export function DiscoverScreen() {
                       prominent
                       name={current.name}
                       age={current.age}
-                      city={current.city}
+                      city={current.hiddenField?.field === "city" ? null : current.city}
                       distanceKm={
-                        distanceReason && !sharedReason ? undefined : current.distanceKm
+                        current.hiddenField?.field === "city" ||
+                        (distanceReason && !sharedReason)
+                          ? undefined
+                          : current.distanceKm
                       }
                       seed={current.id}
                       priority={current.top_priority}
                       verified={current.livenessVerified}
                     />
+                    {current.hiddenField?.field === "city" && (
+                      <HiddenFieldNote block={current.hiddenField} />
+                    )}
                     {reason && (
                       <View
                         style={{
@@ -829,6 +841,7 @@ export function DiscoverScreen() {
                       prompt={current.featured_prompt}
                       compatibility={compatibility}
                       favoriteSong={current.favoriteSong}
+                      hiddenField={current.hiddenField}
                       partnerName={current.name}
                       opener={
                         <MotionPressable

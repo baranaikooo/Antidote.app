@@ -4,7 +4,11 @@
 import { readPriorityDistribution, type PriorityDistribution } from "./priority-distribution";
 import type { SituationScores } from "./situation-scores";
 import { parseFavoriteSong, type FavoriteSong } from "./favorite-song";
-import type { ProfileCustomization } from "./profile-customization";
+import {
+  parseHiddenProfileBlock,
+  type HiddenProfileBlock,
+  type ProfileCustomization,
+} from "./profile-customization";
 import { pickLocaleText, type AppLocale } from "./locale";
 
 export type Answer = "A" | "B";
@@ -930,6 +934,7 @@ export type RecommendationRow = {
   voice_intro_path?: string | null;
   voice_intro_duration?: number | null;
   liveness_verified?: boolean;
+  hidden_field?: unknown;
   distance_km: number | null;
   score: number;
 };
@@ -943,6 +948,7 @@ export type RankedMatch = Omit<
   | "voice_intro_path"
   | "voice_intro_duration"
   | "liveness_verified"
+  | "hidden_field"
 > & {
   city: string;
   distanceKm?: number;
@@ -951,6 +957,7 @@ export type RankedMatch = Omit<
   voiceIntroPath?: string | null;
   voiceIntroDuration?: number | null;
   livenessVerified?: boolean;
+  hiddenField?: HiddenProfileBlock | null;
 };
 
 export const MAX_MATCH_PHOTOS = 6;
@@ -993,6 +1000,7 @@ export function toRankedMatch(row: RecommendationRow): RankedMatch {
     voiceIntroPath,
     voiceIntroDuration,
     livenessVerified: Boolean(row.liveness_verified),
+    hiddenField: parseHiddenProfileBlock(row.hidden_field),
     distanceKm: row.distance_km ?? undefined,
     score: row.score,
   };

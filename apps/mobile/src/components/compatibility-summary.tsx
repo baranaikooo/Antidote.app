@@ -11,6 +11,7 @@ export function CompatibilitySummary({ compatibility }: { compatibility?: MatchC
 
   const {
     sharedPriorities,
+    complementPriorities = [],
     priorities,
     candidateTopHighlights,
     sameTrack,
@@ -45,8 +46,19 @@ export function CompatibilitySummary({ compatibility }: { compatibility?: MatchC
     );
   }
 
+  if (complementPriorities.length > 0) {
+    const joined = complementPriorities.map((label) => label.toLowerCase()).join(" a ");
+    sentences.push(
+      t(
+        `V kategórii ${joined} hľadáš opak a druhý profil ťa dopĺňa.`,
+        `V kategorii ${joined} hledáš opak a druhý profil tě doplňuje.`,
+        `You seek a complement in ${joined} and this profile balances you.`,
+      ),
+    );
+  }
+
   const difference = priorities
-    ?.filter(({ viewer, candidate }) => viewer !== candidate)
+    ?.filter(({ viewer, candidate, mode }) => mode !== "complement" && viewer !== candidate)
     .sort((a, b) => Math.abs(b.viewer - b.candidate) - Math.abs(a.viewer - a.candidate))[0];
   if (difference) {
     const side =

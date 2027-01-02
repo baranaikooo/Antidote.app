@@ -14,7 +14,7 @@ vi.mock("react-native-reanimated", () => ({
   FadeIn: { duration: () => ({ reduceMotion: () => undefined }) },
   ReduceMotion: { System: "system" },
 }));
-vi.mock("lucide-react-native", () => ({ Lock: () => null, Eye: () => null }));
+vi.mock("lucide-react-native", () => ({ Lock: () => null, Eye: () => null, EyeOff: () => null }));
 vi.mock("@/lib/theme-context", () => ({ useAppTheme: () => ({ palette: {} }) }));
 vi.mock("@/lib/haptics", () => ({ useHaptic: () => vi.fn() }));
 vi.mock("@/components/profile-sheet", () => ({
@@ -23,8 +23,11 @@ vi.mock("@/components/profile-sheet", () => ({
   ),
 }));
 vi.mock("@/components/profile-card-details", () => ({
-  MatchCardIdentity: ({ name, verified }: { name: string; verified: boolean }) => (
-    <><span>{name}</span>{verified && <span>Overený</span>}</>
+  HiddenFieldNote: ({ block }: { block: { field: string; reason: string } }) => (
+    <span>{`${block.field}:${block.reason}`}</span>
+  ),
+  MatchCardIdentity: ({ name, city, verified }: { name: string; city?: string | null; verified: boolean }) => (
+    <><span>{name}</span>{city && <span>{city}</span>}{verified && <span>Overený</span>}</>
   ),
   ProfileCardDetails: ({ answer, compatibility }: { answer: string; compatibility?: unknown }) => (
     <span>{compatibility ? "Self-match" : answer}</span>
@@ -57,4 +60,32 @@ it("omits the video action when there are no clips", () => {
   expect(screen.queryByText("Overený")).toBeNull();
   expect(screen.queryByText("Náhľad po súhlase")).toBeNull();
   expect(screen.getByText("Zatiaľ nemáš žiadne videá.")).toBeTruthy();
+});
+
+it("hides city or videos and shows the intentional omission reason when configured", () => {
+  verification.mockReturnValue({ data: { state: "verified" } });
+  const { rerender } = render(
+    <ProfileVisibilityPreview
+      ownerId="owner"
+      profile={profile}
+      videos={["clip"]}
+      hiddenField={{ field: "city", reason: "Pendlujem medzi dvoma mestami." }}
+    />,
+  );
+  expect(screen.queryByText("Nitra")).toBeNull();
+  expect(screen.getByText("city:Pendlujem medzi dvoma mestami.")).toBeTruthy();
+
+  rerender(
+    <ProfileVisibilityPreview
+      ownerId="owner"
+      profile={profile}
+      videos={["clip"]}
+      hiddenField={{ field: "moments", reason: "Po prvej hlasovke." }}
+      priorityModes={["same", "same", "complement", "same", "same"]}
+    />,
+  );
+  expect(screen.getByText("Nitra")).toBeTruthy();
+  expect(screen.getByText("moments:Po prvej hlasovke.")).toBeTruthy();
+  expect(screen.queryByText("Náhľad po súhlase")).toBeNull();
+  expect(screen.getByText("Hľadáš opak: Stabilita")).toBeTruthy();
 });

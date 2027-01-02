@@ -62,6 +62,7 @@ vi.mock("lucide-react-native", () => ({
   Clock: () => null,
   Disc3: () => null,
   ExternalLink: () => null,
+  EyeOff: () => null,
   Mic: () => null,
   Pause: () => null,
   Play: () => null,
