@@ -80,6 +80,7 @@ function RootNavigator() {
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
       <StatusBar style={isDark ? "light" : "dark"} />
+      <UpdateNotice />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -96,7 +97,6 @@ function RootNavigator() {
         <Stack.Screen name="legal/[doc]" options={{ presentation: "modal" }} />
       </Stack>
       <OfflineBanner />
-      <UpdateNotice />
       {user && <ForegroundMessageAlert key={user.id} userId={user.id} />}
     </View>
   );
