@@ -43,3 +43,13 @@ it("distinguishes a shared song from a shared artist", () => {
     `Obaja počúvate rovnakého interpreta – ${song.artist}.`,
   );
 });
+
+it("describes complement alignment when seeking an opposite priority", () => {
+  expect(
+    summary({
+      viewerPriorities: [0, 2, 0, 5, 3],
+      viewerPriorityModes: ["same", "same", "complement", "same", "same"],
+      candidatePriorities: [0, 2, 5, 0, 3],
+    }),
+  ).toContain("V kategórii stabilita hľadáš opak a druhý profil ťa dopĺňa.");
+});

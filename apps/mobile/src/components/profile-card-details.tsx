@@ -6,6 +6,7 @@ import {
   Clock,
   Disc3,
   ExternalLink,
+  EyeOff,
   Pause,
   Play,
   ShieldCheck,
@@ -15,11 +16,13 @@ import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native"
 import Animated, { FadeInUp, ReduceMotion } from "react-native-reanimated";
 import { useFocusEffect } from "expo-router";
 import {
+  hiddenProfileFieldLabel,
   parseWeeklyNote,
   profilePromptQuestion,
   visibleProfileReflection,
   weeklyNoteExpiryLabel,
   type FavoriteSong,
+  type HiddenProfileBlock,
   type MatchCompatibility,
   type WeeklyNote,
 } from "@antidote/shared";
@@ -494,11 +497,67 @@ export function WeeklyNoteCard({ note }: { note: WeeklyNote }) {
   );
 }
 
+export function HiddenFieldNote({ block }: { block: HiddenProfileBlock }) {
+  const { palette } = useAppTheme();
+  const { locale, t } = useAppLocale();
+  const fieldLabel = hiddenProfileFieldLabel(block.field, locale);
+  const heading = t(
+    `${fieldLabel} · vynechané zámerne`,
+    `${fieldLabel} · vynecháno záměrně`,
+    `${fieldLabel} · left blank`,
+  );
+  const reason = block.reason.trim();
+  return (
+    <View
+      accessible
+      accessibilityLabel={reason ? `${heading}. ${reason}` : heading}
+      style={{
+        borderWidth: 1,
+        borderStyle: "dashed",
+        borderColor: palette.cerebralBorder ?? palette.border,
+        backgroundColor: palette.cerebralMuted ?? palette.muted,
+        borderRadius: Radius.md,
+        borderCurve: "continuous",
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        gap: reason ? 5 : 0,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+        <EyeOff size={14} color={palette.mutedForeground} strokeWidth={1.9} />
+        <Text
+          style={{
+            color: palette.mutedForeground,
+            fontSize: 12,
+            fontFamily: typography.strong,
+            letterSpacing: 0.2,
+          }}
+        >
+          {heading}
+        </Text>
+      </View>
+      {reason.length > 0 && (
+        <Text
+          style={{
+            color: palette.foreground,
+            fontSize: 14,
+            lineHeight: 20,
+            fontFamily: typography.body,
+          }}
+        >
+          „{reason}“
+        </Text>
+      )}
+    </View>
+  );
+}
+
 export function ProfileCardDetails({
   answer,
   prompt,
   compatibility,
   favoriteSong,
+  hiddenField,
   partnerName,
   opener,
 }: {
@@ -506,6 +565,7 @@ export function ProfileCardDetails({
   prompt?: string | null;
   compatibility?: MatchCompatibility | null;
   favoriteSong?: FavoriteSong | null;
+  hiddenField?: HiddenProfileBlock | null;
   partnerName?: string;
   opener?: ReactNode;
 }) {
@@ -529,7 +589,10 @@ export function ProfileCardDetails({
   const partnerA11y = partnerName?.trim() || t("druhý profil", "druhý profil", "other profile");
   const hasText = Boolean(activeNote || reflection);
   const hasCommonGround = compatibility && (
-    compatibility.sharedPriorities.length > 0 || compatibility.sameArtist || compatibility.sameTrack
+    compatibility.sharedPriorities.length > 0 ||
+    (compatibility.complementPriorities?.length ?? 0) > 0 ||
+    compatibility.sameArtist ||
+    compatibility.sameTrack
   );
   return (
     <>
@@ -632,9 +695,11 @@ export function ProfileCardDetails({
                   {partnerHeading}
                 </Text>
               </View>
-              {map.map(({ label, viewer, candidate }) => {
+              {map.map(({ label, viewer, candidate, mode, complementAligned }) => {
+                const isComplement = mode === "complement";
                 const isStrongestShared =
-                  maxOverlap > 0 && Math.min(viewer, candidate) === maxOverlap;
+                  !isComplement && maxOverlap > 0 && Math.min(viewer, candidate) === maxOverlap;
+                const highlightSage = isStrongestShared || complementAligned;
                 return (
                   <View
                     key={label}
@@ -649,14 +714,26 @@ export function ProfileCardDetails({
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                       <Text
                         style={{
-                          color: isStrongestShared ? palette.sage : palette.foreground,
+                          color: highlightSage ? palette.sage : palette.foreground,
                           fontFamily: typography.emphasis,
                           fontSize: 14,
                         }}
                       >
                         {label}
                       </Text>
-                      {isStrongestShared && (
+                      {isComplement ? (
+                        <Text
+                          style={{
+                            color: complementAligned ? palette.sage : palette.accentInk,
+                            fontFamily: typography.strong,
+                            fontSize: 12,
+                          }}
+                        >
+                          {complementAligned
+                            ? t("Opak · dopĺňa ťa", "Opak · doplňuje tě", "Opposite · fits")
+                            : t("Hľadáš opak", "Hledáš opak", "Seeking opposite")}
+                        </Text>
+                      ) : isStrongestShared ? (
                         <Text
                           style={{
                             color: palette.sage,
@@ -666,12 +743,12 @@ export function ProfileCardDetails({
                         >
                           {t("Najsilnejšia zhoda", "Nejsilnější shoda", "Strongest match")}
                         </Text>
-                      )}
+                      ) : null}
                     </View>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                       <Text
                         style={{
-                          color: isStrongestShared ? palette.sage : palette.accentInk,
+                          color: highlightSage ? palette.sage : palette.accentInk,
                           fontFamily: typography.strong,
                           minWidth: 14,
                           fontVariant: ["tabular-nums"],
@@ -693,7 +770,7 @@ export function ProfileCardDetails({
                             width: `${viewer * 20}%`,
                             height: 10,
                             borderRadius: Radius.pill,
-                            backgroundColor: isStrongestShared ? palette.sage : palette.accentInk,
+                            backgroundColor: highlightSage ? palette.sage : palette.accentInk,
                           }}
                         />
                       </View>
@@ -711,13 +788,13 @@ export function ProfileCardDetails({
                             width: `${candidate * 20}%`,
                             height: 10,
                             borderRadius: Radius.pill,
-                            backgroundColor: isStrongestShared ? palette.sage : palette.foreground,
+                            backgroundColor: highlightSage ? palette.sage : palette.foreground,
                           }}
                         />
                       </View>
                       <Text
                         style={{
-                          color: isStrongestShared ? palette.sage : palette.foreground,
+                          color: highlightSage ? palette.sage : palette.foreground,
                           fontFamily: typography.strong,
                           minWidth: 14,
                           textAlign: "right",
@@ -732,7 +809,9 @@ export function ProfileCardDetails({
               })}
             </View>
           )}
-          {favoriteSong && (
+          {hiddenField?.field === "song" ? (
+            <HiddenFieldNote block={hiddenField} />
+          ) : favoriteSong ? (
             <ProfileSong
               song={favoriteSong}
               beforePlay={() => pause.current.voice?.()}
@@ -740,7 +819,8 @@ export function ProfileCardDetails({
                 pause.current.song = fn;
               }}
             />
-          )}
+          ) : null}
+          {hiddenField?.field === "moments" && <HiddenFieldNote block={hiddenField} />}
         </ProfileDetailsReveal>
       )}
       {opener && <View style={{ marginTop: "auto" }}>{opener}</View>}

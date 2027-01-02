@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_PRIORITY_MATCH_MODES,
   WEEKLY_NOTE_TTL_MS,
+  applyProfilePrefsToCustomization,
+  encodeProfilePrefs,
   featuredProfileAnswer,
   formatWeeklyNote,
+  parseProfilePrefs,
   parseWeeklyNote,
   readProfileCustomization,
   readWeeklyNote,
+  stripProfilePrefs,
   visibleProfileReflection,
   weeklyNoteExpiryLabel,
 } from "./profile-customization";
@@ -57,5 +62,73 @@ describe("weekly note helpers", () => {
     expect(weeklyNoteExpiryLabel(1)).toBe("Zmizne zajtra");
     expect(weeklyNoteExpiryLabel(3)).toBe("Zostávajú 3 dni");
     expect(weeklyNoteExpiryLabel(7)).toBe("Zostáva 7 dní");
+  });
+});
+
+describe("profile prefs helpers (mirror/complement + hidden field)", () => {
+  it("omits prefs payload when all modes are default and no field is hidden", () => {
+    expect(encodeProfilePrefs(DEFAULT_PRIORITY_MATCH_MODES, null)).toBeNull();
+    const parsed = parseProfilePrefs(null);
+    expect(parsed.priorityModes).toEqual(DEFAULT_PRIORITY_MATCH_MODES);
+    expect(parsed.hiddenField).toBeNull();
+  });
+
+  it("round-trips priority modes and hidden field while stripping metadata from visible answers", () => {
+    const base = readProfileCustomization(
+      { curiosity: "Analógové fotoaparáty" },
+      "curiosity",
+      [0, 1, 2, 3],
+    );
+    const updated = applyProfilePrefsToCustomization(base, {
+      priorityModes: ["same", "same", "complement", "complement", "same"],
+      hiddenField: { field: "city", reason: "  Pendlujem  medzi dvoma mestami. " },
+    });
+
+    expect(updated.answers.curiosity).toBe(
+      "Analógové fotoaparáty\nPrefs [00110|city]: Pendlujem medzi dvoma mestami.",
+    );
+    expect(visibleProfileReflection(updated.answers.curiosity)).toBe("Analógové fotoaparáty");
+    expect(featuredProfileAnswer(updated)).toBe("Analógové fotoaparáty");
+
+    const reparsed = readProfileCustomization(
+      updated.answers,
+      updated.featuredPrompt,
+      updated.videoOrder,
+    );
+    expect(reparsed.priorityModes).toEqual(["same", "same", "complement", "complement", "same"]);
+    expect(reparsed.hiddenField).toEqual({
+      field: "city",
+      reason: "Pendlujem medzi dvoma mestami.",
+    });
+  });
+
+  it("does not expose metadata-only curiosity slot as featured or visible answer", () => {
+    const base = readProfileCustomization({}, null, [0, 1, 2, 3]);
+    const updated = applyProfilePrefsToCustomization(base, {
+      hiddenField: { field: "song", reason: "Hudbu radšej ukážem naživo." },
+    });
+    expect(stripProfilePrefs(updated.answers.curiosity)).toBeNull();
+    expect(visibleProfileReflection(updated.answers.curiosity)).toBeNull();
+    const reparsed = readProfileCustomization(updated.answers, "curiosity", updated.videoOrder);
+    expect(reparsed.featuredPrompt).toBeNull();
+    expect(reparsed.hiddenField).toEqual({
+      field: "song",
+      reason: "Hudbu radšej ukážem naživo.",
+    });
+  });
+
+  it("clears curiosity slot cleanly when prefs reset to defaults without legacy text", () => {
+    const base = readProfileCustomization({}, null, [0, 1, 2, 3]);
+    const withPrefs = applyProfilePrefsToCustomization(base, {
+      priorityModes: ["complement", "same", "same", "same", "same"],
+      hiddenField: { field: "moments", reason: "Po prvej hlasovke." },
+    });
+    const reset = applyProfilePrefsToCustomization(withPrefs, {
+      priorityModes: DEFAULT_PRIORITY_MATCH_MODES,
+      hiddenField: null,
+    });
+    expect(reset.answers.curiosity).toBeUndefined();
+    expect(reset.hiddenField).toBeNull();
+    expect(reset.priorityModes).toEqual(DEFAULT_PRIORITY_MATCH_MODES);
   });
 });

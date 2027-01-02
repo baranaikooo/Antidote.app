@@ -5,12 +5,14 @@ import { useNetworkState } from "expo-network";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import {
+  ArrowLeftRight,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   Clock,
   Compass,
   Eye,
+  EyeOff,
   Film,
   Lock,
   Moon,
@@ -33,10 +35,16 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import {
+  HIDDEN_PROFILE_FIELDS,
+  HIDDEN_REASON_MAX_LENGTH,
+  applyProfilePrefsToCustomization,
+  getPriorityCategories,
   getPriorityCategoryLabel,
+  hiddenProfileFieldLabel,
   PROFILE_PROMPTS,
   profilePromptQuestion,
   REFLECTION_MAX_LENGTH,
+  stripProfilePrefs,
   WEEKLY_NOTE_MAX_LENGTH,
   WEEKLY_NOTE_PROMPT_ID,
   featuredProfileAnswer,
@@ -46,6 +54,9 @@ import {
   readWeeklyNote,
   visibleProfileReflection,
   weeklyNoteExpiryLabel,
+  type HiddenProfileField,
+  type PriorityMatchMode,
+  type PriorityMatchModes,
   type ProfileCustomization,
   type ProfilePrompt,
 } from "@antidote/shared";
@@ -57,6 +68,7 @@ import {
   ProfileDisclosure,
   ProfileName,
 } from "@/components/profile-card-details";
+import { SegmentedToggle, SlidingDigit } from "@/components/segmented-toggle";
 import { ProfileAction, ProfileSheet } from "@/components/profile-sheet";
 import { ProfileVisibilityPreview } from "@/components/profile-visibility-preview";
 import { ResonanceAvatar } from "@/components/resonance-avatar";
@@ -151,9 +163,10 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const weeklyNote = readWeeklyNote(draft);
   const activeWeeklyNote = weeklyNote && !weeklyNote.expired ? weeklyNote : null;
   const [noteText, setNoteText] = useState(activeWeeklyNote?.text ?? "");
+  const [hiddenReason, setHiddenReason] = useState(savedCustomization.hiddenField?.reason ?? "");
   const [legacyAnswersOpen, setLegacyAnswersOpen] = useState(false);
   const legacyPrompts = PROFILE_PROMPTS.filter(
-    ({ id }) => id !== WEEKLY_NOTE_PROMPT_ID && draft.answers[id]?.trim(),
+    ({ id }) => id !== WEEKLY_NOTE_PROMPT_ID && Boolean(visibleProfileReflection(draft.answers[id])),
   );
   const lead = answered.find(({ id }) => id === draft.featuredPrompt) ?? answered[0];
   const rest = answered.filter(({ id }) => id !== lead?.id && id !== WEEKLY_NOTE_PROMPT_ID);
@@ -183,13 +196,26 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   const attachment = attachmentLabels[profile.attachmentStyle ?? "Secure"] ?? attachmentLabels.Secure;
   const cognitiveDepth = Math.round((profile.cognitiveDepth ?? 0.55) * 100);
   const priority = getPriorityCategoryLabel(profile.topPriority, locale);
-  const completedPillars = [
-    Boolean(profile.topPriority),
-    answered.length > 0,
-    filled.length > 0,
-    Boolean(profile.favoriteSong),
-  ].filter(Boolean).length;
+  const priorityCategories = getPriorityCategories(locale);
+  const complementLabels = priorityCategories
+    .filter((_, index) => draft.priorityModes[index] === "complement")
+    .map((category) => category.label);
+  const momentsHidden = draft.hiddenField?.field === "moments";
+  const songHidden = draft.hiddenField?.field === "song";
+  const cityHidden = draft.hiddenField?.field === "city";
+  const pillarStates: readonly ("filled" | "hidden" | "empty")[] = [
+    profile.topPriority ? "filled" : "empty",
+    answered.length > 0 ? "filled" : "empty",
+    filled.length > 0 ? "filled" : momentsHidden ? "hidden" : "empty",
+    profile.favoriteSong ? "filled" : songHidden ? "hidden" : "empty",
+  ];
+  const filledCount = pillarStates.filter((state) => state === "filled").length;
+  const hiddenCount = pillarStates.filter((state) => state === "hidden").length;
+  const completedPillars = filledCount + hiddenCount;
   const completeness = completedPillars * 25;
+  const ringBadgeText =
+    hiddenCount > 0 ? `${filledCount}+${hiddenCount}` : `${completeness} %`;
+  const [ringDetailOpen, setRingDetailOpen] = useState(false);
   const avatarRingSize = 98;
   const avatarStroke = 3.5;
   const avatarRadius = (avatarRingSize - avatarStroke) / 2;
@@ -296,8 +322,42 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
     }
   }
 
+  function togglePriorityMode(index: number, mode: PriorityMatchMode) {
+    if (draft.priorityModes[index] === mode) return;
+    haptic("tick");
+    const nextModes = [...draft.priorityModes] as PriorityMatchModes;
+    nextModes[index] = mode;
+    schedule(applyProfilePrefsToCustomization(draft, { priorityModes: nextModes }));
+  }
+
+  function selectHiddenField(field: HiddenProfileField | null) {
+    if ((draft.hiddenField?.field ?? null) === field) return;
+    haptic("tick");
+    if (!field) {
+      setHiddenReason("");
+      schedule(applyProfilePrefsToCustomization(draft, { hiddenField: null }));
+      return;
+    }
+    const nextReason = draft.hiddenField?.field ? hiddenReason : "";
+    schedule(
+      applyProfilePrefsToCustomization(draft, {
+        hiddenField: { field, reason: nextReason },
+      }),
+    );
+  }
+
+  function updateHiddenReason(text: string) {
+    setHiddenReason(text);
+    if (!draft.hiddenField) return;
+    schedule(
+      applyProfilePrefsToCustomization(draft, {
+        hiddenField: { field: draft.hiddenField.field, reason: text },
+      }),
+    );
+  }
+
   function editAnswer(id: ProfilePrompt, text: string) {
-    if (text.trim() === (draft.answers[id]?.trim() ?? "")) {
+    if (text.trim() === (stripProfilePrefs(draft.answers[id])?.trim() ?? "")) {
       setDraft({ ...draft, answers: { ...draft.answers, [id]: text } });
       return;
     }
@@ -306,7 +366,12 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
       : draft.featuredPrompt === id
         ? null
         : draft.featuredPrompt;
-    schedule({ ...draft, answers: { ...draft.answers, [id]: text }, featuredPrompt });
+    const base = { ...draft, answers: { ...draft.answers, [id]: text }, featuredPrompt };
+    schedule(
+      id === "curiosity"
+        ? applyProfilePrefsToCustomization(base, {})
+        : base,
+    );
   }
 
   function setLeadMoment(slot: number) {
@@ -338,6 +403,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
       setDraft(savedCustomization);
       const savedNote = readWeeklyNote(savedCustomization);
       setNoteText(savedNote && !savedNote.expired ? savedNote.text : "");
+      setHiddenReason(savedCustomization.hiddenField?.reason ?? "");
     }
     setEditorMode(nextMode);
     setEditorSection(section);
@@ -426,34 +492,13 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
   }
 
   const modeButtons = (labels: string[], selected: number, onSelect: (index: number) => void) => (
-    <View style={{ flexDirection: "row", gap: 6 }}>
-      {labels.map((label, index) => (
-        <Pressable
-          key={label}
-          accessibilityRole="button"
-          accessibilityState={{ selected: selected === index }}
-          onPress={() => onSelect(index)}
-          style={{
-            flex: 1,
-            padding: 8,
-            minHeight: 44,
-            justifyContent: "center",
-            borderRadius: Radius.md,
-            backgroundColor: selected === index ? palette.foreground : palette.muted,
-          }}
-        >
-          <Text
-            style={{
-              color: selected === index ? palette.background : palette.foreground,
-              textAlign: "center",
-              fontFamily: typography.strong,
-            }}
-          >
-            {label}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
+    <SegmentedToggle
+      options={[labels[0] ?? "", labels[1] ?? ""] as const}
+      selectedIndex={selected === 1 ? 1 : 0}
+      onSelect={onSelect}
+      height={44}
+      fontSize={14}
+    />
   );
 
   const questions = (
@@ -540,7 +585,7 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                     {promptText}
                   </Text>
                   <TextInput
-                    value={draft.answers[id] ?? ""}
+                    value={stripProfilePrefs(draft.answers[id]) ?? ""}
                     accessibilityLabel={promptText}
                     onChangeText={(text) => editAnswer(id, text)}
                     onBlur={() => void flush()}
@@ -555,6 +600,232 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
       )}
     </View>
   );
+  const priorityModesPanel = (
+    <View style={{ ...panel, gap: 10 }}>
+      <View style={{ gap: 3 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <ArrowLeftRight size={18} color={palette.accentInk} strokeWidth={1.9} />
+          <Text accessibilityRole="header" style={sectionHeading}>
+            {t("Režim priorít", "Režim priorit", "Priority mode")}
+          </Text>
+        </View>
+        <Text style={mutedText}>
+          {t(
+            "Pre každú prioritu vyber rovnakú hodnotu alebo opak.",
+            "U každé priority vyber stejnou hodnotu nebo opak.",
+            "Pick mirror or balancing opposite for each priority.",
+          )}
+        </Text>
+      </View>
+      <View>
+        {priorityCategories.map((category, index) => {
+          const mode = draft.priorityModes[index] ?? "same";
+          const ownTokens = profile.priorityDistribution?.[index];
+          const targetTokens =
+            ownTokens === undefined ? undefined : mode === "complement" ? 5 - ownTokens : ownTokens;
+          const isComplement = mode === "complement";
+          return (
+            <View
+              key={category.id}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                paddingVertical: 8,
+                borderTopWidth: index === 0 ? 0 : 1,
+                borderTopColor: palette.border,
+              }}
+            >
+              <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                <Text
+                  numberOfLines={1}
+                  style={{ color: palette.foreground, fontSize: 14.5, fontFamily: typography.strong }}
+                >
+                  {category.label}
+                </Text>
+                {ownTokens !== undefined && targetTokens !== undefined && (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                    <Text
+                      style={{
+                        color: palette.mutedForeground,
+                        fontSize: 12.5,
+                        lineHeight: 16,
+                        fontFamily: typography.emphasis,
+                        fontVariant: ["tabular-nums"],
+                      }}
+                    >
+                      {`${ownTokens} →`}
+                    </Text>
+                    <SlidingDigit
+                      value={targetTokens}
+                      color={isComplement ? palette.sage : palette.mutedForeground}
+                      fontSize={12.5}
+                      lineHeight={16}
+                    />
+                    <Text
+                      style={{
+                        color: isComplement ? palette.sage : palette.mutedForeground,
+                        fontSize: 12,
+                        lineHeight: 16,
+                        fontFamily: typography.body,
+                      }}
+                    >
+                      {isComplement ? t("opak", "opak", "opp") : t("zhoda", "shoda", "same")}
+                    </Text>
+                  </View>
+                )}
+              </View>
+              <View style={{ width: 152, flexShrink: 0 }}>
+                <SegmentedToggle
+                  options={[
+                    t("Rovnaké", "Stejné", "Same"),
+                    t("Opak", "Opak", "Opposite"),
+                  ] as const}
+                  selectedIndex={isComplement ? 1 : 0}
+                  onSelect={(idx) => togglePriorityMode(index, idx === 1 ? "complement" : "same")}
+                  activeBackgrounds={[palette.foreground, palette.sage]}
+                  activeForegrounds={[palette.background, palette.sageForeground]}
+                  height={40}
+                  fontSize={12.5}
+                  compact
+                  accessibilityPrefix={category.label}
+                />
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+
+  const hiddenFieldPanel = (
+    <View style={{ ...panel, gap: 10 }}>
+      <View style={{ gap: 3 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <EyeOff size={18} color={palette.accentInk} strokeWidth={1.9} />
+          <Text accessibilityRole="header" style={sectionHeading}>
+            {t("Zámerne vynechané pole", "Záměrně vynechané pole", "Intentionally hidden field")}
+          </Text>
+        </View>
+        <Text style={mutedText}>
+          {t(
+            "Skry jedno bežné pole a napíš dôvod priamo do karty.",
+            "Skryj jedno běžné pole a napiš důvod přímo do karty.",
+            "Hide one standard field and write the reason right on the card.",
+          )}
+        </Text>
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {(
+          [
+            [null, t("Nič", "Nic", "None")],
+            ...HIDDEN_PROFILE_FIELDS.map((field) => [field, hiddenProfileFieldLabel(field, locale)] as const),
+          ] as ReadonlyArray<readonly [HiddenProfileField | null, string]>
+        ).map(([field, label]) => {
+          const selected = (draft.hiddenField?.field ?? null) === field;
+          return (
+            <Pressable
+              key={field ?? "none"}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => selectHiddenField(field)}
+              style={{
+                minHeight: 38,
+                paddingHorizontal: 14,
+                borderRadius: Radius.pill,
+                backgroundColor: selected ? palette.foreground : palette.muted,
+                borderWidth: 1,
+                borderColor: selected ? palette.foreground : palette.border,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text
+                style={{
+                  color: selected ? palette.background : palette.foreground,
+                  fontSize: 13.5,
+                  fontFamily: typography.strong,
+                }}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {draft.hiddenField && (
+        <View
+          style={{
+            borderWidth: 1,
+            borderStyle: "dashed",
+            borderColor: palette.cerebralBorder ?? palette.border,
+            backgroundColor: palette.cerebralMuted ?? palette.muted,
+            borderRadius: Radius.md,
+            borderCurve: "continuous",
+            paddingHorizontal: 14,
+            paddingTop: 11,
+            paddingBottom: 9,
+            gap: 6,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+            <EyeOff size={14} color={palette.mutedForeground} strokeWidth={1.9} />
+            <Text
+              style={{
+                flex: 1,
+                color: palette.mutedForeground,
+                fontSize: 12,
+                fontFamily: typography.strong,
+                letterSpacing: 0.2,
+              }}
+            >
+              {t(
+                `${hiddenProfileFieldLabel(draft.hiddenField.field, locale)} · vynechané zámerne`,
+                `${hiddenProfileFieldLabel(draft.hiddenField.field, locale)} · vynecháno záměrně`,
+                `${hiddenProfileFieldLabel(draft.hiddenField.field, locale)} · left blank`,
+              )}
+            </Text>
+            <Text
+              style={{
+                color: palette.mutedForeground,
+                fontSize: 11.5,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {hiddenReason.length}/{HIDDEN_REASON_MAX_LENGTH}
+            </Text>
+          </View>
+          <TextInput
+            value={hiddenReason}
+            accessibilityLabel={t("Dôvod vynechania", "Důvod vynechání", "Reason for hiding")}
+            placeholder={
+              draft.hiddenField.field === "city"
+                ? t("Napr. Pendlujem medzi dvoma mestami.", "Např. Pendluju mezi dvěma městy.", "e.g. I split time between two cities.")
+                : draft.hiddenField.field === "song"
+                  ? t("Napr. Hudbu radšej ukážem naživo.", "Např. Hudbu radši ukážu naživo.", "e.g. I'd rather share music in person.")
+                  : t("Napr. Videá pošlem až po prvej hlasovke.", "Např. Videa pošlu až po první hlasovce.", "e.g. I share videos after the first voice note.")
+            }
+            placeholderTextColor={palette.mutedForeground}
+            onChangeText={updateHiddenReason}
+            onBlur={() => void flush()}
+            multiline
+            maxLength={HIDDEN_REASON_MAX_LENGTH}
+            style={{
+              color: palette.foreground,
+              fontSize: 14.5,
+              lineHeight: 20,
+              fontFamily: typography.body,
+              minHeight: 40,
+              padding: 0,
+              textAlignVertical: "top",
+            }}
+          />
+        </View>
+      )}
+    </View>
+  );
+
   const renderMomentsPanel = (onCollapse?: () => void) => (
     <View style={panel}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -735,27 +1006,38 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               height={avatarRingSize}
               style={{ position: "absolute", top: 0, left: 0 }}
             >
-              <Circle
-                cx={avatarRingSize / 2}
-                cy={avatarRingSize / 2}
-                r={avatarRadius}
-                stroke={palette.border}
-                strokeWidth={avatarStroke}
-                fill="none"
-              />
-              <Circle
-                cx={avatarRingSize / 2}
-                cy={avatarRingSize / 2}
-                r={avatarRadius}
-                stroke={completeness === 100 ? palette.sage : palette.foreground}
-                strokeWidth={avatarStroke}
-                strokeDasharray={`${avatarCircumference} ${avatarCircumference}`}
-                strokeDashoffset={avatarCircumference * (1 - completeness / 100)}
-                strokeLinecap="round"
-                fill="none"
-                rotation={-90}
-                origin={`${avatarRingSize / 2}, ${avatarRingSize / 2}`}
-              />
+              {pillarStates.map((state, idx) => {
+                const gap = 8;
+                const arcLen = avatarCircumference / 4 - gap;
+                const startAngle = -90 + idx * 90 + (gap / avatarCircumference) * 180;
+                const strokeColor =
+                  state === "filled"
+                    ? completeness === 100 && hiddenCount === 0
+                      ? palette.sage
+                      : palette.foreground
+                    : state === "hidden"
+                      ? palette.sage
+                      : palette.border;
+                return (
+                  <Circle
+                    key={idx}
+                    cx={avatarRingSize / 2}
+                    cy={avatarRingSize / 2}
+                    r={avatarRadius}
+                    stroke={strokeColor}
+                    strokeWidth={avatarStroke}
+                    strokeDasharray={
+                      state === "hidden"
+                        ? `5 6 5 6 ${Math.max(0, arcLen - 22)} ${avatarCircumference}`
+                        : `${arcLen} ${avatarCircumference}`
+                    }
+                    strokeLinecap={state === "hidden" ? "butt" : "round"}
+                    fill="none"
+                    rotation={startAngle}
+                    origin={`${avatarRingSize / 2}, ${avatarRingSize / 2}`}
+                  />
+                );
+              })}
             </Svg>
             <View
               style={{
@@ -801,12 +1083,26 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                 <Film size={13} color={palette.foreground} />
               )}
             </View>
-            <View
-              pointerEvents="none"
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                hiddenCount > 0
+                  ? t(
+                      `${filledCount} vyplnené, ${hiddenCount} zámerne skryté`,
+                      `${filledCount} vyplněné, ${hiddenCount} záměrně skryté`,
+                      `${filledCount} filled, ${hiddenCount} hidden on purpose`,
+                    )
+                  : t(`Profil dokončený na ${completeness} %`, `Profil dokončený na ${completeness} %`, `Profile ${completeness}% complete`)
+              }
+              hitSlop={6}
+              onPress={() => {
+                haptic("tick");
+                setRingDetailOpen((open) => !open);
+              }}
               style={{
                 position: "absolute",
                 bottom: -6,
-                backgroundColor: palette.foreground,
+                backgroundColor: hiddenCount > 0 ? palette.sage : palette.foreground,
                 borderRadius: Radius.pill,
                 paddingHorizontal: 9,
                 paddingVertical: 2,
@@ -816,15 +1112,17 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
             >
               <Text
                 style={{
-                  color: palette.background,
+                  color: hiddenCount > 0 ? palette.sageForeground : palette.background,
                   fontSize: 11,
                   fontFamily: typography.strong,
                   fontVariant: ["tabular-nums"],
                 }}
               >
-                {completeness} %
+                {ringDetailOpen && hiddenCount > 0
+                  ? t(`${filledCount} · ${hiddenCount} skryté`, `${filledCount} · ${hiddenCount} skryté`, `${filledCount} · ${hiddenCount} blank`)
+                  : ringBadgeText}
               </Text>
-            </View>
+            </Pressable>
           </MotionPressable>
 
           <View style={{ flex: 1, gap: 8 }}>
@@ -850,7 +1148,11 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                     fontFamily: typography.emphasis,
                   }}
                 >
-                  {priority ? `${priority} · ${profile.city}` : profile.city}
+                  {priority
+                    ? `${priority} · ${cityHidden ? t("Mesto skryté", "Město skryté", "City hidden") : profile.city}`
+                    : cityHidden
+                      ? t("Mesto skryté", "Město skryté", "City hidden")
+                      : profile.city}
                 </Text>
               </View>
               <MotionPressable
@@ -1095,9 +1397,10 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   flex: 1,
                   minWidth: 0,
                   minHeight: 140,
-                  backgroundColor: palette.surface,
+                  backgroundColor: songHidden ? (palette.cerebralMuted ?? palette.muted) : palette.surface,
                   borderWidth: 1,
-                  borderColor: palette.border,
+                  borderStyle: songHidden ? "dashed" : "solid",
+                  borderColor: songHidden ? (palette.cerebralBorder ?? palette.border) : palette.border,
                   borderRadius: Radius.xl,
                   borderCurve: "continuous",
                   padding: 14,
@@ -1105,7 +1408,21 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   gap: 14,
                 }}
               >
-                {profile.favoriteSong?.artworkUrl ? (
+                {songHidden ? (
+                  <View
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: Radius.md,
+                      borderCurve: "continuous",
+                      backgroundColor: palette.muted,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <EyeOff size={20} color={palette.mutedForeground} strokeWidth={1.9} />
+                  </View>
+                ) : profile.favoriteSong?.artworkUrl ? (
                   <Image
                     source={{ uri: profile.favoriteSong.artworkUrl }}
                     style={{
@@ -1147,15 +1464,17 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                   <Text
                     numberOfLines={1}
                     style={{
-                      color: palette.foreground,
-                      fontSize: 16,
+                      color: songHidden ? palette.mutedForeground : palette.foreground,
+                      fontSize: songHidden ? 14 : 16,
                       lineHeight: 20,
-                      fontFamily: typography.title,
+                      fontFamily: songHidden ? typography.strong : typography.title,
                     }}
                   >
-                    {profile.favoriteSong?.title ?? t("Pridať", "Přidat", "Add")}
+                    {songHidden
+                      ? t("Skryté zámerne", "Skryté záměrně", "Hidden on purpose")
+                      : (profile.favoriteSong?.title ?? t("Pridať", "Přidat", "Add"))}
                   </Text>
-                  {!!profile.favoriteSong && (
+                  {!songHidden && !!profile.favoriteSong && (
                     <Text
                       numberOfLines={1}
                       style={{
@@ -1169,6 +1488,103 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
                     </Text>
                   )}
                 </View>
+              </MotionPressable>
+            </View>
+
+            <View style={openSection}>
+              <Text
+                accessibilityRole="header"
+                style={sectionHeading}
+              >
+                {t("Nastavenie odlíšenia", "Nastavení odlišení", "How your profile stands out")}
+              </Text>
+              <MotionPressable
+                accessibilityRole="button"
+                accessibilityLabel={t("Upraviť režim priorít", "Upravit režim priorit", "Edit priority mode")}
+                onPress={() => openEditor("edit", "questions")}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  paddingVertical: 6,
+                }}
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 11,
+                    backgroundColor: palette.muted,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <ArrowLeftRight size={17} color={complementLabels.length ? palette.sage : palette.accentInk} strokeWidth={1.9} />
+                </View>
+                <Text style={{ flex: 1, color: palette.foreground, fontSize: 14.5, fontFamily: typography.strong }}>
+                  {t("Režim priorít", "Režim priorit", "Priority mode")}
+                </Text>
+                <Text
+                  style={{
+                    color: complementLabels.length ? palette.sage : palette.mutedForeground,
+                    fontSize: 13,
+                    fontFamily: typography.strong,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {complementLabels.length
+                    ? t(
+                        complementLabels.length === 1 ? "1 opak" : complementLabels.length <= 4 ? `${complementLabels.length} opaky` : `${complementLabels.length} opakov`,
+                        complementLabels.length === 1 ? "1 opak" : complementLabels.length <= 4 ? `${complementLabels.length} opaky` : `${complementLabels.length} opaků`,
+                        `${complementLabels.length} opposite`,
+                      )
+                    : t("Rovnaké", "Stejné", "Mirror")}
+                </Text>
+                <ChevronRight size={17} color={palette.mutedForeground} />
+              </MotionPressable>
+              <MotionPressable
+                accessibilityRole="button"
+                accessibilityLabel={t("Upraviť zámerne vynechané pole", "Upravit záměrně vynechané pole", "Edit intentionally hidden field")}
+                onPress={() => openEditor("edit", "questions")}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  paddingVertical: 6,
+                }}
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 11,
+                    backgroundColor: palette.muted,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <EyeOff size={17} color={draft.hiddenField ? palette.foreground : palette.accentInk} strokeWidth={1.9} />
+                </View>
+                <Text style={{ flex: 1, color: palette.foreground, fontSize: 14.5, fontFamily: typography.strong }}>
+                  {t("Zámerne vynechané", "Záměrně vynechané", "Intentionally blank")}
+                </Text>
+                <Text
+                  style={{
+                    color: draft.hiddenField ? palette.foreground : palette.mutedForeground,
+                    fontSize: 13,
+                    fontFamily: typography.strong,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {draft.hiddenField
+                    ? t(
+                        `${hiddenProfileFieldLabel(draft.hiddenField.field, locale)} · skryté`,
+                        `${hiddenProfileFieldLabel(draft.hiddenField.field, locale)} · skryté`,
+                        `${hiddenProfileFieldLabel(draft.hiddenField.field, locale)} · hidden`,
+                      )
+                    : t("Nič", "Nic", "None")}
+                </Text>
+                <ChevronRight size={17} color={palette.mutedForeground} />
               </MotionPressable>
             </View>
 
@@ -1379,10 +1795,14 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               <>
                 {renderMomentsPanel()}
                 {questions}
+                {priorityModesPanel}
+                {hiddenFieldPanel}
               </>
             ) : (
               <>
                 {questions}
+                {priorityModesPanel}
+                {hiddenFieldPanel}
                 {renderMomentsPanel()}
               </>
             )
@@ -1393,6 +1813,8 @@ function ProfileContent({ ownerId, profile }: { ownerId: string; profile: AuthUs
               answer={featuredProfileAnswer(draft)}
               prompt={draft.featuredPrompt}
               videos={filled.map((slot) => videos[slot])}
+              hiddenField={draft.hiddenField}
+              priorityModes={draft.priorityModes}
             />
           )}
         </ProfileSheet>

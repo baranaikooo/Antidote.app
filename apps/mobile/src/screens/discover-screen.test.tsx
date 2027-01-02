@@ -145,6 +145,9 @@ vi.mock("@/components/motion-pressable", () => ({
   ),
 }));
 vi.mock("@/components/profile-card-details", () => ({
+  HiddenFieldNote: ({ block }: { block: { field: string; reason: string } }) => (
+    <span>{`${block.field}:${block.reason}`}</span>
+  ),
   MatchCardIdentity: ({ name }: { name: string }) => <span>{name}</span>,
   ProfileCardDetails: () => null,
 }));

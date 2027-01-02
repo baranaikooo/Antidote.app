@@ -1,10 +1,21 @@
-import { visibleProfileReflection, type ProfilePrompt, type UserProfile } from "@antidote/shared";
+import {
+  getPriorityCategories,
+  visibleProfileReflection,
+  type HiddenProfileBlock,
+  type PriorityMatchModes,
+  type ProfilePrompt,
+  type UserProfile,
+} from "@antidote/shared";
 import { Eye, Lock } from "lucide-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useLivenessStatus } from "@/components/didit-verification";
-import { MatchCardIdentity, ProfileCardDetails } from "@/components/profile-card-details";
+import {
+  HiddenFieldNote,
+  MatchCardIdentity,
+  ProfileCardDetails,
+} from "@/components/profile-card-details";
 import { ProfileAction } from "@/components/profile-sheet";
 import { StoryMomentsCard } from "@/components/story-moments-card";
 import { useHaptic } from "@/lib/haptics";
@@ -20,21 +31,32 @@ export function ProfileVisibilityPreview({
   answer,
   prompt,
   videos,
+  hiddenField,
+  priorityModes,
 }: {
   ownerId: string;
   profile: Pick<UserProfile, "name" | "age" | "city" | "favoriteSong">;
   answer?: string | null;
   prompt?: ProfilePrompt | null;
   videos: string[];
+  hiddenField?: HiddenProfileBlock | null;
+  priorityModes?: PriorityMatchModes;
 }) {
   const { palette } = useAppTheme();
-  const { t } = useAppLocale();
+  const { locale, t } = useAppLocale();
   const haptic = useHaptic();
   const verification = useLivenessStatus(ownerId);
   const [showVideos, setShowVideos] = useState(false);
-  const showing = showVideos && videos.length > 0;
+  const cityHidden = hiddenField?.field === "city";
+  const momentsHidden = hiddenField?.field === "moments";
+  const showing = showVideos && videos.length > 0 && !momentsHidden;
   const caption = { color: palette.mutedForeground, fontSize: 14, lineHeight: 20 };
   const heading = { color: palette.foreground, fontFamily: typography.title, fontSize: 19 };
+  const complementLabels = priorityModes
+    ? getPriorityCategories(locale)
+        .filter((_, index) => priorityModes[index] === "complement")
+        .map((category) => category.label)
+    : [];
 
   return (
     <Animated.View key={showing ? "videos" : "card"} entering={reveal} style={{ gap: 14 }}>
@@ -62,34 +84,56 @@ export function ProfileVisibilityPreview({
               prominent
               name={profile.name}
               age={profile.age}
-              city={profile.city}
+              city={cityHidden ? null : profile.city}
               seed={ownerId}
               verified={verification.data?.state === "verified"}
             />
+            {cityHidden && hiddenField && <HiddenFieldNote block={hiddenField} />}
             <ProfileCardDetails
               answer={answer}
               prompt={prompt}
               favoriteSong={profile.favoriteSong}
+              hiddenField={momentsHidden ? null : hiddenField}
             />
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Lock size={20} color={palette.accentInk} />
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={heading}>{t("Videá", "Videa", "Videos")}</Text>
-              <Text style={caption}>
-                {videos.length
-                  ? t(
-                      "Na karte ich nevidno. V rozhovore sa ukážu, až keď obaja súhlasíte.",
-                      "Na kartě nejsou vidět. V rozhovoru se ukážou, až když oba souhlasíte.",
-                      "Hidden on your card. They appear in chat only once both of you agree.",
-                    )
-                  : t("Zatiaľ nemáš žiadne videá.", "Zatím nemáš žádná videa.", "No videos yet.")}
+            {complementLabels.length > 0 && (
+              <Text
+                style={{
+                  color: palette.sage,
+                  fontSize: 12.5,
+                  lineHeight: 18,
+                  fontFamily: typography.emphasis,
+                }}
+              >
+                {t(
+                  `Hľadáš opak: ${complementLabels.join(", ")}`,
+                  `Hledáš opak: ${complementLabels.join(", ")}`,
+                  `Seeking opposite: ${complementLabels.join(", ")}`,
+                )}
               </Text>
-            </View>
+            )}
           </View>
+          {momentsHidden && hiddenField ? (
+            <HiddenFieldNote block={hiddenField} />
+          ) : (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <Lock size={20} color={palette.accentInk} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={heading}>{t("Videá", "Videa", "Videos")}</Text>
+                <Text style={caption}>
+                  {videos.length
+                    ? t(
+                        "Na karte ich nevidno. V rozhovore sa ukážu, až keď obaja súhlasíte.",
+                        "Na kartě nejsou vidět. V rozhovoru se ukážou, až když oba souhlasíte.",
+                        "Hidden on your card. They appear in chat only once both of you agree.",
+                      )
+                    : t("Zatiaľ nemáš žiadne videá.", "Zatím nemáš žádná videa.", "No videos yet.")}
+                </Text>
+              </View>
+            </View>
+          )}
         </>
       )}
-      {videos.length > 0 && (
+      {videos.length > 0 && !momentsHidden && (
         <ProfileAction
           label={
             showing
