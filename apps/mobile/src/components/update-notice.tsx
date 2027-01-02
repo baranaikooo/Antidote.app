@@ -1,6 +1,6 @@
 import { RefreshCw, X } from "lucide-react-native";
 import React from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppUpdates } from "@/lib/app-updates";
 import { useHaptic } from "@/lib/haptics";
@@ -23,9 +23,34 @@ export function UpdateNotice() {
   const { palette } = useAppTheme();
   const { t } = useAppLocale();
   const { top } = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  const stackAction = fontScale >= 1.5;
   const haptic = useHaptic();
 
   if (!showAndroidNotice && !noticeKind) return null;
+
+  const message = showAndroidNotice
+    ? androidDownloadMessage ||
+      t(
+        `Dostupná je verzia ${androidRelease?.name}.`,
+        `Dostupná je verze ${androidRelease?.name}.`,
+        `Version ${androidRelease?.name} is available.`,
+      )
+    : noticeKind === "available"
+      ? t(
+          "K dispozícii je nová verzia.",
+          "K dispozici je nová verze.",
+          "A new version is available.",
+        )
+      : t(
+          "Aplikácia bola aktualizovaná.",
+          "Aplikace byla aktualizována.",
+          "App updated.",
+        );
+  const hasAction = showAndroidNotice || noticeKind === "available";
+  const actionLabel = showAndroidNotice
+    ? t("Stiahnuť", "Stáhnout", "Download")
+    : t("Obnoviť", "Obnovit", "Reload");
 
   return (
     <View
@@ -47,46 +72,62 @@ export function UpdateNotice() {
           borderColor: palette.glassBorder,
           borderRadius: Radius.lg,
           boxShadow: "0 8px 18px -8px #0005",
-          flexDirection: "row",
-          alignItems: "center",
           paddingLeft: 14,
           paddingRight: 4,
           paddingVertical: 4,
-          gap: 8,
+          gap: stackAction ? 2 : 0,
         }}
       >
-        <RefreshCw size={18} color={palette.accentInk} />
-        <Text
-          accessibilityLiveRegion="polite"
-          accessibilityRole="alert"
-          style={{
-            color: palette.foreground,
-            fontFamily: typography.strong,
-            flex: 1,
-            flexShrink: 1,
-            paddingVertical: 6,
-          }}
-        >
-          {showAndroidNotice
-            ? androidDownloadMessage ||
-              t(
-                `Dostupná je verzia ${androidRelease?.name}.`,
-                `Dostupná je verze ${androidRelease?.name}.`,
-                `Version ${androidRelease?.name} is available.`,
-              )
-            : noticeKind === "available"
-              ? t(
-                  "K dispozícii je nová verzia.",
-                  "K dispozici je nová verze.",
-                  "A new version is available.",
-                )
-              : t(
-                  "Aplikácia bola aktualizovaná.",
-                  "Aplikace byla aktualizována.",
-                  "App updated.",
-                )}
-        </Text>
-        {(showAndroidNotice || noticeKind === "available") && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <RefreshCw size={18} color={palette.accentInk} />
+          <Text
+            accessibilityLiveRegion="polite"
+            accessibilityRole="alert"
+            style={{
+              color: palette.foreground,
+              fontFamily: typography.strong,
+              flex: 1,
+              flexShrink: 1,
+              paddingVertical: 6,
+            }}
+          >
+            {message}
+          </Text>
+          {!stackAction && hasAction && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ busy }}
+              disabled={busy}
+              onPress={() => {
+                haptic("medium");
+                void (showAndroidNotice ? downloadAndroidUpdate() : applyUpdate());
+              }}
+              style={{ minHeight: 48, paddingHorizontal: 10, justifyContent: "center" }}
+            >
+              <Text
+                style={{
+                  color: palette.accentInk,
+                  fontFamily: typography.strong,
+                  opacity: busy ? 0.6 : 1,
+                }}
+              >
+                {actionLabel}
+              </Text>
+            </Pressable>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("Zavrieť oznámenie", "Zavřít oznámení", "Dismiss notice")}
+            onPress={() => {
+              haptic("tap");
+              dismissNotice();
+            }}
+            style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
+          >
+            <X size={18} color={palette.mutedForeground} />
+          </Pressable>
+        </View>
+        {stackAction && hasAction && (
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ busy }}
@@ -95,7 +136,13 @@ export function UpdateNotice() {
               haptic("medium");
               void (showAndroidNotice ? downloadAndroidUpdate() : applyUpdate());
             }}
-            style={{ minHeight: 48, paddingHorizontal: 10, justifyContent: "center" }}
+            style={{
+              minHeight: 48,
+              alignSelf: "flex-start",
+              paddingLeft: 26,
+              paddingRight: 12,
+              justifyContent: "center",
+            }}
           >
             <Text
               style={{
@@ -104,23 +151,10 @@ export function UpdateNotice() {
                 opacity: busy ? 0.6 : 1,
               }}
             >
-              {showAndroidNotice
-                ? t("Stiahnuť", "Stáhnout", "Download")
-                : t("Obnoviť", "Obnovit", "Reload")}
+              {actionLabel}
             </Text>
           </Pressable>
         )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("Zavrieť oznámenie", "Zavřít oznámení", "Dismiss notice")}
-          onPress={() => {
-            haptic("tap");
-            dismissNotice();
-          }}
-          style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
-        >
-          <X size={18} color={palette.mutedForeground} />
-        </Pressable>
       </View>
     </View>
   );
